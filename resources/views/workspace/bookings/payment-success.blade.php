@@ -84,7 +84,7 @@
                 <x-ws.card class="flex flex-col justify-between gap-2 px-5 py-3 text-[11.5px] sm:flex-row sm:items-center">
                     <span class="text-[9.5px] font-bold uppercase tracking-[.08em] text-muted">Quick Actions</span>
                     <span class="flex flex-wrap gap-5 font-semibold">
-                        <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.bookings.invoices') ? route('workspace.bookings.invoices') : '#' }}" class="text-wine-dark hover:underline">View in My Bookings &amp; Timeline →</a>
+                        <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.bookings.index') ? route('workspace.bookings.index') : (\Illuminate\Support\Facades\Route::has('workspace.bookings.invoices') ? route('workspace.bookings.invoices') : '#') }}" class="text-wine-dark hover:underline">View in My Bookings &amp; Timeline →</a>
                         <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.budget') ? route('workspace.budget') : '#' }}" class="text-[#8a6410] hover:underline">Go to Payments &amp; Budget Hub</a>
                     </span>
                 </x-ws.card>

@@ -114,7 +114,7 @@ When the afternoon highland mist rolled over the tea terrace, Kusal’s artistic
             </x-ws.card>
 
             <div class="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-                <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.bookings.invoices') ? route('workspace.bookings.invoices') : '#' }}" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-wine"><x-ws.icon name="arrow-left" :size="13" /> Cancel &amp; Return to Bookings</a>
+                <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.bookings.index') ? route('workspace.bookings.index') : (\Illuminate\Support\Facades\Route::has('workspace.bookings.invoices') ? route('workspace.bookings.invoices') : '#') }}" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-wine"><x-ws.icon name="arrow-left" :size="13" /> Cancel &amp; Return to Bookings</a>
                 <div class="flex gap-2"><x-ws.btn size="lg" onclick="showToast('Draft saved')">Save Draft</x-ws.btn><x-ws.btn size="lg" variant="primary" icon="circle-check" id="submit-review">Submit Verified Review</x-ws.btn></div>
             </div>
         </form>

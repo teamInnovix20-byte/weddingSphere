@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\GuestInvitationController;
+use App\Http\Controllers\MyBookingsController;
 use App\Http\Controllers\MyWeddingsController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,7 @@ Route::prefix('workspace')->name('workspace.')->group(function () {
     Route::get('/budget/recommendations', [WorkspaceController::class, 'recommendations'])->name('budget.recommendations');
 
     Route::prefix('bookings')->name('bookings.')->group(function () {
+        Route::get('/', [MyBookingsController::class, 'index'])->name('index');
         Route::get('/checkout', [WorkspaceController::class, 'checkout'])->name('checkout');
         Route::get('/payment-success', [WorkspaceController::class, 'paymentSuccess'])->name('payment-success');
         Route::get('/invoices', [WorkspaceController::class, 'invoices'])->name('invoices');

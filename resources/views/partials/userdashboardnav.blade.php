@@ -63,7 +63,7 @@
                 ['name' => 'Planning Progress', 'icon' => 'chart', 'url' => '#'],
                 ['name' => 'Explore Vendors', 'icon' => 'search', 'url' => $link('vendors.explore')],
                 ['name' => 'Wedding Packages', 'icon' => 'box', 'url' => '#'],
-                ['name' => 'My Bookings', 'icon' => 'calendar', 'url' => $link('workspace.bookings.checkout')],
+                ['name' => 'My Bookings', 'icon' => 'calendar', 'url' => $link('workspace.bookings.index')],
                 ['name' => 'Budget & Expenses', 'icon' => 'credit-card', 'url' => $link('workspace.budget')],
                 ['name' => 'Guest Management', 'icon' => 'users', 'url' => $link('workspace.guests')],
                 ['name' => 'Wishlist', 'icon' => 'heart', 'url' => '#'],
