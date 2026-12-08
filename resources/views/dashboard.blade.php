@@ -1,6 +1,7 @@
 @extends('layouts.dashboard')
 
 @section('title', 'Guest List & RSVP Command Center — WeddingSphere')
+@section('nav', 'Guest Management')
 
 @section('content')
 <div class="space-y-6 max-w-[1400px] mx-auto" id="command-center-app">
@@ -32,14 +33,13 @@
 
         {{-- Action Buttons Toolbar --}}
         <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button"
-                    onclick="showToast('Opening Digital Invitation Studio...')"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-2 text-[12px] font-medium text-ink shadow-2xs hover:bg-bg-soft hover:border-wine/30 hover:text-wine transition cursor-pointer">
+            <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.guests.studio') ? route('workspace.guests.studio') : '#' }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-2 text-[12px] font-medium text-ink shadow-2xs hover:bg-bg-soft hover:border-wine/30 hover:text-wine transition cursor-pointer">
                 <svg class="size-3.5 text-muted group-hover:text-wine" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
                 Invitation Studio
-            </button>
+            </a>
 
             <button type="button"
                     onclick="showToast('CSV Import ready: Select file to upload', 'info')"
@@ -220,10 +220,11 @@
             <span>• Total Dispatched: <strong class="text-ink">138</strong></span>
             <span>• Confirmed Delivered: <strong class="text-ink">134</strong></span>
             <span>• Opened &amp; Read: <strong class="text-ink">118</strong></span>
-            <span class="rounded-full bg-[#fcedef] px-2.5 py-0.5 text-[11px] font-semibold text-[#a53648] hover:bg-[#fad8dd] transition cursor-pointer"
-                  onclick="filterBySearch('bounced'); showToast('Showing bounced/invalid invitation dispatches', 'warning')">
+            <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.guests.dispatch') ? route('workspace.guests.dispatch') : '#' }}"
+               class="rounded-full bg-[#fcedef] px-2.5 py-0.5 text-[11px] font-semibold text-[#a53648] hover:bg-[#fad8dd] transition cursor-pointer"
+               title="View Invitation Dispatch & Delivery Monitor">
                 4 Bounced / Attention Needed
-            </span>
+            </a>
         </div>
     </div>
 
