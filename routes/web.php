@@ -5,8 +5,8 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\PortalController;
 use Illuminate\Support\Facades\Route;
 
-// Home goes straight to the sign-in page
-Route::redirect('/', '/login');
+// Landing page
+Route::view('/', 'home')->name('home');
 
 // Page 1: unified sign-in
 Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -36,5 +36,5 @@ Route::get('/settings/{section}', [AccountController::class, 'settings'])
     ->name('settings.show');
 // Admin: vendor application list (frontend preview only)
 Route::view('/admin/vendor-applications', 'admin.vendor-applications')->name('admin.vendor-applications');
-Route::view('/home', 'home')->name('home');
+Route::redirect('/home', '/');
 Route::view('/vendors', 'vendors.explore')->name('vendors.explore');
