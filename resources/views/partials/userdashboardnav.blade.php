@@ -1,4 +1,10 @@
 {{-- Responsive Collapsible Sidebar for WeddingSphere Dashboard --}}
+@php
+    // Safe link helper: falls back to "#" until the route exists in routes/web.php
+    $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : '#';
+    // A page can choose its highlighted item with  @section('nav', 'My Bookings')
+    $currentNav = trim(View::yieldContent('nav')) ?: 'Guest Management';
+@endphp
 <aside id="dashboard-sidebar"
        class="fixed inset-y-0 left-0 z-50 flex flex-col border-r border-line bg-[#fbf5f3] transition-all duration-300 ease-in-out -translate-x-full lg:translate-x-0"
        aria-label="Dashboard Sidebar">
@@ -8,12 +14,12 @@
         {{-- Header row with Logo and Collapse Toggle --}}
         <div class="flex items-center justify-between min-h-[36px]">
             {{-- Expanded Logo --}}
-            <a href="{{ url('/') }}" class="sidebar-expanded-only flex items-center gap-2 overflow-hidden">
+            <a href="{{ $link('workspace.overview') }}" class="sidebar-expanded-only flex items-center gap-2 overflow-hidden">
                 <img src="{{ asset('images/logo.png') }}" alt="WeddingSphere" class="h-7 w-auto object-contain">
             </a>
 
             {{-- Collapsed Logo --}}
-            <a href="{{ url('/') }}" class="sidebar-collapsed-only hidden mx-auto items-center justify-center" title="WeddingSphere Dashboard">
+            <a href="{{ $link('workspace.overview') }}" class="sidebar-collapsed-only hidden mx-auto items-center justify-center" title="WeddingSphere Dashboard">
                 <img src="{{ asset('images/logo-small.png') }}" alt="WeddingSphere" class="size-8 object-contain">
             </a>
 
@@ -51,25 +57,25 @@
     <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 text-[12.5px] custom-scrollbar">
         @php
             $navItems = [
-                ['name' => 'Overview', 'icon' => 'home', 'url' => '#'],
-                ['name' => 'My Weddings', 'icon' => 'rings', 'url' => '#'],
-                ['name' => 'Wedding Checklist', 'icon' => 'check-square', 'url' => '#'],
+                ['name' => 'Overview', 'icon' => 'home', 'url' => $link('workspace.overview')],
+                ['name' => 'My Weddings', 'icon' => 'rings', 'url' => $link('workspace.weddings')],
+                ['name' => 'Wedding Checklist', 'icon' => 'check-square', 'url' => $link('workspace.checklist')],
                 ['name' => 'Planning Progress', 'icon' => 'chart', 'url' => '#'],
-                ['name' => 'Explore Vendors', 'icon' => 'search', 'url' => '#'],
+                ['name' => 'Explore Vendors', 'icon' => 'search', 'url' => $link('vendors.explore')],
                 ['name' => 'Wedding Packages', 'icon' => 'box', 'url' => '#'],
-                ['name' => 'My Bookings', 'icon' => 'calendar', 'url' => '#'],
-                ['name' => 'Budget & Expenses', 'icon' => 'credit-card', 'url' => '#'],
-                ['name' => 'Guest Management', 'icon' => 'users', 'url' => route('dashboard'), 'active' => true],
+                ['name' => 'My Bookings', 'icon' => 'calendar', 'url' => $link('workspace.bookings.index')],
+                ['name' => 'Budget & Expenses', 'icon' => 'credit-card', 'url' => $link('workspace.budget')],
+                ['name' => 'Guest Management', 'icon' => 'users', 'url' => $link('workspace.guests')],
                 ['name' => 'Wishlist', 'icon' => 'heart', 'url' => '#'],
-                ['name' => 'Messages', 'icon' => 'mail', 'url' => '#'],
+                ['name' => 'Messages', 'icon' => 'mail', 'url' => $link('workspace.messages')],
                 ['name' => 'Reports', 'icon' => 'file-text', 'url' => '#'],
-                ['name' => 'My Profile', 'icon' => 'user', 'url' => '#'],
-                ['name' => 'Settings', 'icon' => 'settings', 'url' => '#'],
+                ['name' => 'My Profile', 'icon' => 'user', 'url' => $link('profile.show')],
+                ['name' => 'Settings', 'icon' => 'settings', 'url' => url('/settings')],
             ];
         @endphp
 
         @foreach ($navItems as $item)
-            @php $isActive = $item['active'] ?? false; @endphp
+            @php $isActive = $item['name'] === $currentNav; @endphp
             <a href="{{ $item['url'] }}"
                class="sidebar-nav-link group relative flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-all duration-150 {{ $isActive ? 'bg-wine text-white shadow-xs' : 'text-[#4e3c42] hover:bg-[#f3e5e2] hover:text-wine' }}"
                data-nav-name="{{ $item['name'] }}">

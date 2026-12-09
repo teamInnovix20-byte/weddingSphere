@@ -18,14 +18,9 @@ Route::get('/portal/{type}', [PortalController::class, 'choose'])
     ->whereIn('type', ['couple', 'vendor'])
     ->name('portal.choose');
 
-// Dashboard / Guest List & RSVP Command Center
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->name('dashboard');
-
-Route::get('/guests', function () {
-    return view('dashboard');
-})->name('guests.index');
+// Redirect legacy dashboard & guests routes to workspace
+Route::redirect('/dashboard', '/workspace/guests')->name('dashboard');
+Route::redirect('/guests', '/workspace/guests')->name('guests.index');
 
 // Profile & Settings (frontend only)
 Route::get('/profile', [AccountController::class, 'profile'])->name('profile.show');
@@ -38,3 +33,6 @@ Route::get('/settings/{section}', [AccountController::class, 'settings'])
 Route::view('/admin/vendor-applications', 'admin.vendor-applications')->name('admin.vendor-applications');
 Route::redirect('/home', '/');
 Route::view('/vendors', 'vendors.explore')->name('vendors.explore');
+
+// Couple workspace + guest invitation routes (frontend user dashboard)
+require __DIR__.'/workspace.php';
