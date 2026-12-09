@@ -29,10 +29,15 @@ Route::redirect('/settings', '/settings/security');
 Route::get('/settings/{section}', [AccountController::class, 'settings'])
     ->whereIn('section', ['security', 'notifications', 'connected', 'billing', 'sessions'])
     ->name('settings.show');
-// Admin: vendor application list (frontend preview only)
+// Admin console (frontend preview only - no controllers, no database)
+Route::redirect('/admin', '/admin/overview');
+Route::view('/admin/overview', 'admin.overview')->name('admin.overview');
+Route::view('/admin/analytics', 'admin.analytics')->name('admin.analytics');
 Route::view('/admin/vendor-applications', 'admin.vendor-applications')->name('admin.vendor-applications');
 Route::redirect('/home', '/');
 Route::view('/vendors', 'vendors.explore')->name('vendors.explore');
+Route::view('/admin/audit', 'admin.audit')->name('admin.audit');
+
 
 // Couple workspace + guest invitation routes (frontend user dashboard)
 require __DIR__.'/workspace.php';
