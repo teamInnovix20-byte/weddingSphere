@@ -1,30 +1,44 @@
 {{-- Admin sidebar: fixed on desktop (lg+), slide-in drawer on tablet / phone --}}
 @php
+    // Resolve a named route, or fall back to "#" while that page is not built yet.
+    // Later admin features only need to register a route with the name shown below
+    // and the sidebar link becomes live automatically (no sidebar edit needed).
+    $to = fn (?string $name) => ($name && \Illuminate\Support\Facades\Route::has($name)) ? route($name) : '#';
+
     $nav = [
         ['title' => 'Core', 'items' => [
-            ['label' => 'Overview', 'icon' => 'layout-grid', 'href' => '#'],
-            ['label' => 'Analytics & Intelligence', 'icon' => 'trending-up', 'href' => '#'],
+            ['label' => 'Overview', 'icon' => 'layout-grid', 'route' => 'admin.overview'],
+            ['label' => 'Analytics & Intelligence', 'icon' => 'trending-up', 'route' => 'admin.analytics'],
         ]],
         ['title' => 'Directory & Governance', 'items' => [
-            ['label' => 'User Management', 'icon' => 'users', 'href' => '#'],
-            ['label' => 'Vendor Applications', 'icon' => 'user-check', 'href' => route('admin.vendor-applications'), 'active' => request()->routeIs('admin.vendor-applications'), 'badge' => '14', 'badgeTone' => 'gold'],
-            ['label' => 'Vendor Management', 'icon' => 'store', 'href' => '#'],
-            ['label' => 'Categories & Subcategories', 'icon' => 'shapes', 'href' => '#'],
+            ['label' => 'User Management', 'icon' => 'users', 'route' => 'admin.users'],
+            ['label' => 'Vendor Applications', 'icon' => 'user-check', 'route' => 'admin.vendor-applications', 'badge' => '14', 'badgeTone' => 'gold'],
+            ['label' => 'Vendor Management', 'icon' => 'store', 'route' => null],
+            ['label' => 'Categories & Subcategories', 'icon' => 'shapes', 'route' => 'admin.categories'],
         ]],
         ['title' => 'Commerce & Escrow', 'items' => [
-            ['label' => 'Bookings Oversight', 'icon' => 'calendar-check', 'href' => '#'],
-            ['label' => 'Payments & Escrow Ledger', 'icon' => 'landmark', 'href' => '#'],
-            ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'href' => '#'],
+            ['label' => 'Bookings Oversight', 'icon' => 'calendar-check', 'route' => null],
+            ['label' => 'Payments & Escrow Ledger', 'icon' => 'landmark', 'route' => null],
+            ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'route' => null],
         ]],
         ['title' => 'Integrity & Compliance', 'items' => [
-            ['label' => 'Reviews & Reports', 'icon' => 'message-alert', 'href' => '#', 'badge' => '3', 'badgeTone' => 'red'],
-            ['label' => 'Document Vault', 'icon' => 'shield-check', 'href' => '#'],
-            ['label' => 'System Activity & Audit Logs', 'icon' => 'history', 'href' => '#'],
+            ['label' => 'Reviews & Reports', 'icon' => 'message-alert', 'route' => null, 'badge' => '3', 'badgeTone' => 'red'],
+            ['label' => 'Document Vault', 'icon' => 'shield-check', 'route' => null],
+            ['label' => 'System Activity & Audit Logs', 'icon' => 'history', 'route' => 'admin.audit'],
         ]],
         ['title' => 'System', 'items' => [
-            ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'href' => '#'],
+            ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'route' => null],
         ]],
     ];
+
+    // add href + active state to every item
+    foreach ($nav as $g => $group) {
+        foreach ($group['items'] as $i => $item) {
+            $name = $item['route'] ?? null;
+            $nav[$g]['items'][$i]['href'] = $to($name);
+            $nav[$g]['items'][$i]['active'] = $name && request()->routeIs($name, $name . '.*');
+        }
+    }
 @endphp
 
 <aside id="adminSidebar"
@@ -54,6 +68,7 @@
                     @php $active = $item['active'] ?? false; @endphp
                     <li>
                         <a href="{{ $item['href'] }}" @if($active) aria-current="page" @endif
+                           @if($item['href'] === '#') data-soon title="This page is built in a later feature" @endif
                            class="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[12.5px] transition
                                   {{ $active ? 'bg-wine font-medium text-white shadow-[0_4px_10px_rgba(115,47,70,.25)]' : 'text-[#4a3a3f] hover:bg-chip hover:text-wine' }}">
                             <x-admin.icon :name="$item['icon']" :size="15" />
@@ -85,3 +100,25 @@
         </div>
     </div>
 </aside>
+
+{{-- Placeholder links (pages not built yet) show a small notice instead of jumping to the top --}}
+<script>
+    (function () {
+        var timer, note;
+        document.querySelectorAll('#adminSidebar a[data-soon]').forEach(function (a) {
+            a.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (!note) {
+                    note = document.createElement('div');
+                    note.setAttribute('role', 'status');
+                    note.className = 'pointer-events-none fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 rounded-lg bg-wine-dark px-4 py-2.5 text-[12px] font-medium text-white shadow-xl transition-opacity duration-300';
+                    document.body.appendChild(note);
+                }
+                note.textContent = a.textContent.trim().replace(/\s+\d+$/, '') + ' - this page is built in a later feature.';
+                note.style.opacity = '1';
+                clearTimeout(timer);
+                timer = setTimeout(function () { note.style.opacity = '0'; }, 2600);
+            });
+        });
+    })();
+</script>
