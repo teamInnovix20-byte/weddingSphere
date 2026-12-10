@@ -19,6 +19,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="{{ asset('css/profile-page.css') }}">
+
+    {{-- extra stylesheet hook for the Settings pages (nothing is pushed on Profile & Identity) --}}
+    @stack('styles')
 </head>
 <body class="pp-body">
 <div class="pp-shell">

@@ -1,15 +1,15 @@
 {{-- Left menu of the Profile screen (logo + 6 links + escrow vault + back link). --}}
 @php
     $section = request()->route('section');
+    $onSettings = request()->routeIs('settings.show');
 
     $items = [
-        ['label' => 'Profile & Identity',       'icon' => 'id-card',      'url' => route('profile.show'),                   'active' => request()->routeIs('profile.show')],
-        // these pages are not part of this task: the link stays visible but only shows a small message
-        ['label' => 'Security & Credentials',   'icon' => 'shield-check', 'url' => '#', 'active' => false, 'toast' => 'Security & Credentials page is coming soon.'],
-        ['label' => 'Notification Preferences', 'icon' => 'sliders',      'url' => '#', 'active' => false, 'toast' => 'Notification Preferences page is coming soon.'],
-        ['label' => 'Connected Accounts', 'icon' => 'share', 'url' => '#', 'active' => false, 'toast' => 'Connected Accounts page is coming soon.'],
-        ['label' => 'Escrow Billing & VAT', 'icon' => 'landmark', 'url' => '#', 'active' => false, 'toast' => 'Escrow Billing & VAT page is coming soon.'],
-        ['label' => 'Session Management', 'icon' => 'monitor', 'url' => '#', 'active' => false, 'toast' => 'Session Management page is coming soon.'],
+        ['label' => 'Profile & Identity',       'icon' => 'id-card',      'url' => route('profile.show'),                'active' => request()->routeIs('profile.show')],
+        ['label' => 'Security & Credentials',   'icon' => 'shield-check', 'url' => route('settings.show', 'security'),      'active' => $onSettings && $section === 'security'],
+        ['label' => 'Notification Preferences', 'icon' => 'sliders',      'url' => route('settings.show', 'notifications'), 'active' => $onSettings && $section === 'notifications'],
+        ['label' => 'Connected Accounts',       'icon' => 'share',        'url' => route('settings.show', 'connected'),     'active' => $onSettings && $section === 'connected'],
+        ['label' => 'Escrow Billing & VAT',     'icon' => 'landmark',     'url' => route('settings.show', 'billing'),       'active' => $onSettings && $section === 'billing'],
+        ['label' => 'Session Management',       'icon' => 'monitor',      'url' => route('settings.show', 'sessions'),      'active' => $onSettings && $section === 'sessions'],
     ];
 @endphp
 
