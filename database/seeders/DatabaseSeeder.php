@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorUnavailableDate;
 use App\Models\Wedding;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -75,19 +76,29 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        $categoryToType = [];
+        foreach (Vendor::CLASSIFICATIONS as $type => $group) {
+            foreach (array_keys($group['categories']) as $catSlug) {
+                $categoryToType[$catSlug] = $type;
+            }
+        }
+
         foreach ($this->sampleVendors() as $index => $item) {
-            Vendor::updateOrCreate(
+            $canonicalCategory = Vendor::normalizeCategory($item['category']) ?? $item['category'];
+            $vendor = Vendor::updateOrCreate(
                 ['slug' => Str::slug($item['name'])],
                 [
                     'user_id' => $vendorUser->id,
                     'business_name' => $item['name'],
-                    'category' => $item['category'],
+                    'vendor_type' => $categoryToType[$canonicalCategory] ?? 'portfolio',
+                    'category' => $canonicalCategory,
                     'location' => $item['location'],
                     'island_wide' => $item['islandWide'],
                     'description' => $item['description'],
                     'starting_price' => $item['price'],
                     'price_note' => $item['priceNote'],
                     'highlights' => $item['highlights'],
+                    'specialties' => $item['specialties'] ?? $item['highlights'],
                     'contact_email' => 'vendor@weddingsphere.lk',
                     'contact_phone' => '+94 77 987 6543',
                     'rating' => $item['rating'],
@@ -96,6 +107,18 @@ class DatabaseSeeder extends Seeder
                     'is_featured' => $index < 6,
                 ]
             );
+
+            foreach ($item['unavailableDates'] ?? [] as $blockedDate) {
+                VendorUnavailableDate::firstOrCreate(
+                    [
+                        'vendor_id' => $vendor->id,
+                        'date' => $blockedDate,
+                    ],
+                    [
+                        'reason' => 'Booked wedding event',
+                    ]
+                );
+            }
         }
     }
 
@@ -157,7 +180,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'name' => 'Galle Fort Heritage Courtyard',
-                'category' => 'venues',
+                'category' => 'wedding-halls',
                 'location' => 'galle',
                 'islandWide' => false,
                 'rating' => 4.9,
@@ -166,6 +189,7 @@ class DatabaseSeeder extends Seeder
                 'priceNote' => 'Courtyard + ceremony setup, 120 guests',
                 'description' => 'A restored colonial courtyard inside the fort walls, ideal for intimate ceremonies under frangipani trees at sunset.',
                 'highlights' => ['Up to 160 guests', 'Sunset ceremonies', 'Heritage setting'],
+                'unavailableDates' => ['2027-01-23'],
             ],
             [
                 'name' => 'Glow Bridal Studio',
@@ -277,7 +301,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'name' => 'Coastal Light Films',
-                'category' => 'photography',
+                'category' => 'videography',
                 'location' => 'galle',
                 'islandWide' => true,
                 'rating' => 4.7,
@@ -286,6 +310,7 @@ class DatabaseSeeder extends Seeder
                 'priceNote' => 'Wedding film, 5-minute highlight',
                 'description' => 'Cinematic wedding films and same-day edits shot along the southern coast and beyond.',
                 'highlights' => ['Same-day edit', 'Drone footage', '4K delivery'],
+                'unavailableDates' => ['2027-01-23', '2027-06-18'],
             ],
             [
                 'name' => 'Jaffna Hearth Kitchen',
@@ -301,7 +326,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'name' => 'Poruwa Dreams Decor',
-                'category' => 'decoration',
+                'category' => 'poruwa-suppliers',
                 'location' => 'kurunegala',
                 'islandWide' => false,
                 'rating' => 4.6,
@@ -361,7 +386,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'name' => 'Baila Beats DJ Collective',
-                'category' => 'music',
+                'category' => 'djs',
                 'location' => 'negombo',
                 'islandWide' => true,
                 'rating' => 4.5,

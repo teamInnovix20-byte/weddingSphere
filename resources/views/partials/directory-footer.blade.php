@@ -29,11 +29,11 @@
 
             <div>
                 <h4 class="mb-3.5 text-[11px] font-bold uppercase tracking-[.06em] text-wine-dark">Key Categories</h4>
-                <a href="{{ route('vendors.explore', ['category' => 'halls']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Heritage &amp; Beach Venues</a>
+                <a href="{{ route('vendors.explore', ['category' => 'wedding-halls']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Heritage &amp; Beach Venues</a>
                 <a href="{{ route('vendors.explore', ['category' => 'photography']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Photography &amp; Cinema</a>
-                <a href="{{ route('vendors.explore', ['category' => 'dressing']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Kandyan &amp; Western Bridal</a>
-                <a href="{{ route('vendors.explore', ['category' => 'poruwa']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Floral &amp; Poruwa Stylists</a>
-                <a href="{{ route('vendors.explore', ['category' => 'bands']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Live Bands &amp; Traditional Drummers</a>
+                <a href="{{ route('vendors.explore', ['category' => 'bridal-dressing']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Kandyan &amp; Western Bridal</a>
+                <a href="{{ route('vendors.explore', ['category' => 'poruwa-suppliers']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Floral &amp; Poruwa Stylists</a>
+                <a href="{{ route('vendors.explore', ['category' => 'music-bands']) }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Live Bands &amp; Traditional Drummers</a>
             </div>
 
             <div>
