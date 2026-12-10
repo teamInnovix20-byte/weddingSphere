@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Vendor;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class VendorDashboardController extends Controller
+{
+    /**
+     * Dashboard modules tailored to each vendor classification.
+     *
+     * @var array<string, list<array{title: string, desc: string, icon: string, badge: string}>>
+     */
+    private const MODULES_BY_TYPE = [
+        'portfolio' => [
+            ['title' => 'Portfolio / Gallery', 'desc' => 'Upload high-resolution wedding albums, ritual highlights, and cover photography.', 'icon' => 'image', 'badge' => 'Studio'],
+            ['title' => 'Packages & Pricing', 'desc' => 'Define tiered LKR packages, add-ons, and custom couple quote templates.', 'icon' => 'package', 'badge' => 'Rates'],
+            ['title' => 'Availability Calendar', 'desc' => 'Sync auspicious Nekath dates and block confirmed celebration dates.', 'icon' => 'calendar', 'badge' => 'Sync'],
+            ['title' => 'Bookings', 'desc' => 'Review incoming couple inquiries, digital contracts, and escrow milestones.', 'icon' => 'rings', 'badge' => 'Active'],
+            ['title' => 'Reviews', 'desc' => 'Track verified couple ratings and showcase testimonials on your storefront.', 'icon' => 'star', 'badge' => 'Trust'],
+        ],
+        'service' => [
+            ['title' => 'Services & Equipment Offered', 'desc' => 'Detail your band lineup, catering menus, hosting style, or security team.', 'icon' => 'music', 'badge' => 'Crew'],
+            ['title' => 'Packages & Pricing', 'desc' => 'Publish per-pax catering rates, performance hours, and overtime fees in LKR.', 'icon' => 'package', 'badge' => 'Rates'],
+            ['title' => 'Availability Calendar', 'desc' => 'Manage date locks across peak Colombo, Kandy, and Galle wedding seasons.', 'icon' => 'calendar', 'badge' => 'Sync'],
+            ['title' => 'Bookings', 'desc' => 'Coordinate run-sheets, venue arrival times, and escrow milestone payouts.', 'icon' => 'rings', 'badge' => 'Active'],
+            ['title' => 'Reviews', 'desc' => 'Collect post-event ratings from couples and planners across Sri Lanka.', 'icon' => 'star', 'badge' => 'Trust'],
+        ],
+        'rental' => [
+            ['title' => 'Equipment Inventory & Quantities', 'desc' => 'Track stock counts for speakers, lighting rigs, marquees, chairs, and generators.', 'icon' => 'package', 'badge' => 'Stock'],
+            ['title' => 'Rental Packages', 'desc' => 'Bundle sound, lighting, or marquee setups with clear daily LKR pricing.', 'icon' => 'wallet', 'badge' => 'Rates'],
+            ['title' => 'Calendar & Stock Availability', 'desc' => 'Prevent overbooking by reserving inventory units per wedding date.', 'icon' => 'calendar', 'badge' => 'Sync'],
+            ['title' => 'Delivery & Setup', 'desc' => 'Configure island-wide transport fees, crew dispatch, and technician support.', 'icon' => 'truck', 'badge' => 'Logistics'],
+            ['title' => 'Bookings', 'desc' => 'Manage venue load-in schedules, rental deposits, and signed agreements.', 'icon' => 'rings', 'badge' => 'Active'],
+            ['title' => 'Reviews', 'desc' => 'Monitor reliability ratings for punctual delivery and on-site technical support.', 'icon' => 'star', 'badge' => 'Trust'],
+        ],
+    ];
+
+    /**
+     * Render the role-specific Vendor Portal dashboard.
+     */
+    public function index(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
+            ? $vendor->vendor_type
+            : 'portfolio';
+
+        return view('vendor.dashboard', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'modules' => self::MODULES_BY_TYPE[$type],
+            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
+        ]);
+    }
+}

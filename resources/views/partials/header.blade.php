@@ -8,8 +8,11 @@
         </a>
 
         {{-- Mode pill (wide screens only) --}}
+        @php
+            $modeBadge = trim($__env->yieldContent('mode_badge')) ?: (auth()->user()?->role === 'vendor' ? 'Vendor Mode' : 'Couple Mode');
+        @endphp
         <span class="hidden items-center gap-[5px] rounded-full bg-[#efe5e3] px-[11px] py-1.5 text-[9.5px] font-bold uppercase tracking-[.06em] text-[#5b4a4f] xl:inline-flex">
-            <x-icon name="swap" :size="11" /> Couple Mode
+            <x-icon name="swap" :size="11" /> {{ $modeBadge }}
         </span>
 
         {{-- Desktop navigation --}}
@@ -46,7 +49,7 @@
     <div id="mobile-menu" data-mobile-menu class="hidden border-t border-line bg-bg shadow-lg shadow-wine/10 lg:hidden">
         <div class="ws-container flex flex-col gap-1 py-3">
             <span class="mb-1 inline-flex w-fit items-center gap-[5px] rounded-full bg-[#efe5e3] px-[11px] py-1.5 text-[9.5px] font-bold uppercase tracking-[.06em] text-[#5b4a4f]">
-                <x-icon name="swap" :size="11" /> Couple Mode
+                <x-icon name="swap" :size="11" /> {{ $modeBadge }}
             </span>
 
             <a href="{{ url('/') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">Home</a>

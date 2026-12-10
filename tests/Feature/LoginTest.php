@@ -52,7 +52,7 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_vendor_user_logs_in_and_redirects_to_portal_with_status(): void
+    public function test_vendor_user_logs_in_and_redirects_to_vendor_dashboard(): void
     {
         $user = User::factory()->create([
             'email' => 'vendor.test@weddingsphere.lk',
@@ -65,8 +65,7 @@ class LoginTest extends TestCase
             'password' => 'VendorPass123!',
         ]);
 
-        $response->assertRedirect(route('portal.index'));
-        $response->assertSessionHas('status');
+        $response->assertRedirect(route('vendor.dashboard'));
         $this->assertAuthenticatedAs($user);
     }
 

@@ -27,8 +27,6 @@ class PortalController extends Controller
             return redirect()->route('register');
         }
 
-        return redirect()
-            ->route('portal.index')
-            ->with('status', 'You selected: Vendor. Vendor onboarding will be built soon.');
+        return redirect()->route('vendor.register');
     }
 }

@@ -48,14 +48,9 @@ class LoginController extends Controller
 
         $user = Auth::user();
 
-        if ($user?->role === 'vendor') {
-            return redirect()
-                ->route('portal.index')
-                ->with('status', 'Signed in as Vendor. The Vendor dashboard is coming soon.');
-        }
-
         $target = match ($user?->role) {
             'admin' => route('admin.overview'),
+            'vendor' => route('vendor.dashboard'),
             default => route('workspace.overview'),
         };
 
