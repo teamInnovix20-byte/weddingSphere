@@ -1,0 +1,332 @@
+/* =========================================================
+   WeddingSphere - Settings pages (plain CSS)
+   File: public/css/settings-pages.css
+
+   Loaded only by the Settings pages (/setting/*) on top of
+   profile-page.css, so the two screens share one design system.
+   Every new class starts with "st-" so it can never clash with
+   the "pp-" classes used by Profile & Identity.
+   ========================================================= */
+
+/* ---------- page rhythm ---------- */
+.st-stack { display: flex; flex-direction: column; gap: 18px; margin-top: 20px; }
+.st-split { display: grid; grid-template-columns: minmax(0, 2.06fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.st-cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+
+.st-body { margin-top: 18px; }
+.st-list { display: flex; flex-direction: column; gap: 9px; margin-top: 18px; }
+.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 18px; }
+.st-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.st-row--inset { margin-top: 8px; }
+.st-grow { flex: 1; min-width: 0; }
+.st-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.st-actions--split { justify-content: space-between; }
+.st-head-aside { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.st-divider { height: 1px; margin: 16px 0; background: #f3eae8; border: 0; }
+
+/* ---------- card extras ---------- */
+.pp-card + .pp-card { margin-top: 0; }
+.st-card-title { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.st-card-desc { margin-top: 1px; font-size: 10px; color: var(--pp-muted); }
+.st-muted { color: var(--pp-muted); }
+.st-strong { font-weight: 600; }
+.st-note { margin-top: 6px; font-size: 10px; line-height: 1.5; color: var(--pp-muted); }
+.st-note--wine { color: var(--pp-wine-dark); font-weight: 600; }
+.st-hint { margin-top: 5px; font-size: 9.5px; color: var(--pp-muted); }
+
+/* icon tile used inside list rows */
+.st-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .8);
+    color: #5c3a45;
+}
+.st-tile--green { background: var(--pp-green-bg); color: var(--pp-green-ink); }
+.st-tile--gold { background: var(--pp-gold-bg); color: #6b4c0a; }
+.st-tile--wine { background: var(--pp-wine-dark); color: #fff; }
+
+.pp-sec-ico--gold { background: var(--pp-gold-bg); color: #6b4c0a; }
+
+/* ---------- extra chip tones (base .pp-chip lives in profile-page.css) ---------- */
+.pp-chip--red { background: #fde3e3; color: #b3262f; }
+.pp-chip--blue { background: #e1ecf8; color: #25507a; }
+
+/* ---------- forms ---------- */
+.st-field-wrap > label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 600; }
+.pp-field select,
+.pp-field textarea {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--pp-ink);
+}
+.pp-field select { appearance: none; cursor: pointer; padding-right: 14px; }
+.pp-field select:disabled { color: var(--pp-muted); cursor: not-allowed; }
+.pp-field textarea { resize: vertical; min-height: 64px; padding: 10px 0; line-height: 1.45; }
+.pp-field--textarea { height: auto; align-items: flex-start; padding: 10px 12px; }
+.pp-field--textarea > svg { margin-top: 2px; }
+.st-select-arrow { color: #8d7f83; pointer-events: none; }
+
+.pp-form-grid .pp-full { grid-column: 1 / -1; }
+
+/* password reveal + form footer */
+.st-eye { display: inline-flex; padding: 2px; background: transparent; color: #4a3a3f; transition: color .2s; }
+.st-eye:hover { color: var(--pp-wine); }
+.st-eye.is-on { color: var(--pp-wine); }
+
+/* password strength meter */
+.st-strength { margin-top: 10px; }
+.st-strength-bars { display: flex; gap: 5px; }
+.st-strength-bars i { display: block; height: 4px; flex: 1; border-radius: 99px; background: #eadedb; transition: background .25s; }
+.st-strength-bars i.is-on { background: var(--pp-green); }
+.st-strength-bars[data-score="1"] i.is-on { background: #c43d4b; }
+.st-strength-bars[data-score="2"] i.is-on { background: var(--pp-gold-ink); }
+.st-strength p { margin-top: 6px; font-size: 9.5px; color: var(--pp-muted); }
+
+/* ---------- switch (matches the look of the profile chips) ---------- */
+.st-switch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; cursor: pointer; }
+.st-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.st-switch i {
+    position: relative;
+    display: block;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: #dccfcc;
+    transition: background .2s;
+}
+.st-switch i::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(42, 26, 31, .2);
+    transition: transform .18s;
+}
+.st-switch input:checked + i { background: var(--pp-wine); }
+.st-switch input:checked + i::after { transform: translateX(18px); }
+.st-switch input:focus-visible + i { box-shadow: 0 0 0 3px rgba(115, 47, 70, .22); }
+
+/* ---------- notification channel matrix ---------- */
+.st-matrix-wrap { margin-top: 18px; overflow-x: auto; }
+.st-matrix { min-width: 560px; }
+.st-matrix-head,
+.st-matrix-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(4, 68px);
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+}
+.st-matrix-head {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--pp-line);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--pp-muted-2);
+}
+.st-matrix-head span:first-child { text-align: left; padding-left: 4px; }
+.st-matrix-row { padding: 12px 0; border-bottom: 1px solid #f3eae8; transition: background .2s; }
+.st-matrix-row:last-child { border-bottom: 0; }
+.st-matrix-row:hover { background: var(--pp-soft); }
+.st-matrix-row > div:first-child { min-width: 0; padding-left: 4px; text-align: left; }
+.st-matrix-row b { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.st-matrix-row small { display: block; margin-top: 1px; font-size: 10px; color: var(--pp-muted); }
+.st-matrix-cell { display: flex; justify-content: center; }
+
+/* ---------- tables (invoices, activity, history) ---------- */
+.st-table-wrap { margin-top: 16px; overflow-x: auto; }
+.st-table { width: 100%; min-width: 520px; border-collapse: collapse; text-align: left; }
+.st-table thead th {
+    padding: 0 10px 9px;
+    border-bottom: 1px solid var(--pp-line);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--pp-muted-2);
+    white-space: nowrap;
+}
+.st-table tbody td {
+    padding: 11px 10px;
+    border-bottom: 1px solid #f3eae8;
+    font-size: 11.5px;
+    vertical-align: middle;
+}
+.st-table tbody tr { transition: background .2s; }
+.st-table tbody tr:hover { background: var(--pp-soft); }
+.st-table tbody tr:last-child td { border-bottom: 0; }
+.st-table th:first-child,
+.st-table td:first-child { padding-left: 0; }
+.st-table th:last-child,
+.st-table td:last-child { padding-right: 0; text-align: right; }
+.st-table .st-nowrap { white-space: nowrap; }
+
+.st-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--pp-wine-dark);
+    transition: background .2s, transform .2s;
+}
+.st-icon-btn:hover { background: #f7ece9; transform: translateY(-1px); }
+
+.st-danger-btn {
+    padding: 6px 11px;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #b3303f;
+    white-space: nowrap;
+    transition: background .2s;
+}
+.st-danger-btn:hover { background: #fbe4e6; }
+
+.st-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--pp-wine-dark);
+    transition: background .2s;
+}
+.st-link-btn:hover { background: #f7ece9; }
+
+/* ---------- current device / highlighted row ---------- */
+.pp-panel.st-current {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px rgba(47, 122, 69, .28), 0 2px 8px rgba(92, 19, 46, .05);
+}
+.st-device-name { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.st-device-name b { font-size: 12.5px; font-weight: 600; }
+
+/* ---------- plan banner ---------- */
+.st-plan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.st-plan-id { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.st-plan-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: var(--pp-wine-dark);
+    color: #fff;
+}
+.st-plan-name { font-family: 'Playfair Display', Georgia, serif; font-size: 18px; font-weight: 600; line-height: 1.2; }
+.st-plan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 3px; font-size: 10.5px; color: var(--pp-muted); }
+.st-plan-meta i { width: 4px; height: 4px; border-radius: 50%; background: var(--pp-muted-2); }
+.st-plan-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
+.st-plan-tags span {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--pp-soft);
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #3d2d32;
+}
+
+/* ---------- recovery codes ---------- */
+.st-codes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.st-code {
+    display: block;
+    padding: 9px 8px;
+    border-radius: 7px;
+    background: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: .07em;
+    text-align: center;
+    color: var(--pp-ink);
+}
+
+/* ---------- segmented control ---------- */
+.st-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: #f7ece9; }
+.st-seg label { position: relative; display: inline-flex; }
+.st-seg input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.st-seg span {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 13px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #7c6a70;
+    cursor: pointer;
+    transition: background .2s, color .2s, box-shadow .2s;
+}
+.st-seg input:checked + span {
+    background: #fff;
+    color: var(--pp-wine-dark);
+    box-shadow: 0 1px 3px rgba(92, 19, 46, .14);
+}
+.st-seg input:focus-visible + span { box-shadow: 0 0 0 3px rgba(115, 47, 70, .18); }
+
+/* ---------- confirmation dialog additions ---------- */
+.st-dialog-text { margin-top: 14px; font-size: 12px; line-height: 1.55; color: var(--pp-muted); }
+.st-dialog-text b { color: var(--pp-ink); font-weight: 600; }
+.st-dialog-box {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--pp-soft);
+    font-size: 11px;
+    line-height: 1.5;
+    color: #3d2d32;
+}
+.st-danger { background: #b3303f !important; }
+.st-danger:hover { background: #97202e !important; box-shadow: 0 6px 16px rgba(179, 48, 63, .28) !important; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1180px) {
+    .st-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+    .st-cols-2 { grid-template-columns: minmax(0, 1fr); }
+    .st-codes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .st-matrix-head,
+    .st-matrix-row { grid-template-columns: minmax(0, 1fr) repeat(4, 56px); }
+}
+
+@media (max-width: 640px) {
+    .st-stack { gap: 14px; margin-top: 16px; }
+    .st-actions { justify-content: stretch; }
+    .st-actions .pp-btn { flex: 1; justify-content: center; }
+    .st-grid { grid-template-columns: minmax(0, 1fr); }
+    .st-codes { grid-template-columns: minmax(0, 1fr); }
+    .st-matrix { min-width: 500px; }
+    .st-matrix-head,
+    .st-matrix-row { grid-template-columns: minmax(0, 1fr) repeat(4, 48px); }
+    .st-plan { align-items: flex-start; }
+    .st-seg { width: 100%; flex-wrap: wrap; }
+    .st-seg label { flex: 1 1 auto; }
+    .st-seg span { width: 100%; justify-content: center; }
+    .pp-card .pp-sec-head { flex-wrap: wrap; }
+}

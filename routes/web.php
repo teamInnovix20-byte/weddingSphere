@@ -22,13 +22,18 @@ Route::get('/portal/{type}', [PortalController::class, 'choose'])
 Route::redirect('/dashboard', '/workspace/guests')->name('dashboard');
 Route::redirect('/guests', '/workspace/guests')->name('guests.index');
 
-// Profile & Settings (frontend only)
-Route::get('/profile', [AccountController::class, 'profile'])->name('profile.show');
-
-Route::redirect('/settings', '/settings/security');
-Route::get('/settings/{section}', [AccountController::class, 'settings'])
+// Profile & Settings (frontend only) - one namespace: /setting/profile | /setting/{section}
+Route::get('/setting/profile', [AccountController::class, 'profile'])->name('profile.show');
+Route::get('/setting/{section}', [AccountController::class, 'settings'])
     ->whereIn('section', ['security', 'notifications', 'connected', 'billing', 'sessions'])
     ->name('settings.show');
+
+// Old URLs keep working (bookmarks and links written by other pages)
+Route::redirect('/profile', '/setting/profile');
+Route::redirect('/setting', '/setting/profile');
+Route::redirect('/settings', '/setting/security');
+Route::get('/settings/{section}', fn (string $section) => redirect('/setting/'.$section))
+    ->whereIn('section', ['security', 'notifications', 'connected', 'billing', 'sessions']);
 // Admin console (frontend preview only - no controllers, no database)
 Route::redirect('/admin', '/admin/overview');
 Route::view('/admin/overview', 'admin.overview')->name('admin.overview');
