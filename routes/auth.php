@@ -1,0 +1,15 @@
+<?php
+
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\PortalController;
+use Illuminate\Support\Facades\Route;
+
+// Page 1: unified sign-in
+Route::get('/login', [LoginController::class, 'show'])->name('login');
+Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+
+// Page 2: portal selection (Bride/Groom or Vendor)
+Route::get('/portal', [PortalController::class, 'index'])->name('portal.index');
+Route::get('/portal/{type}', [PortalController::class, 'choose'])
+    ->whereIn('type', ['couple', 'vendor'])
+    ->name('portal.choose');
