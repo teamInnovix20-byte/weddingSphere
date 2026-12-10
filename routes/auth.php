@@ -1,12 +1,17 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\PortalController;
 use Illuminate\Support\Facades\Route;
 
 // Page 1: unified sign-in
 Route::get('/login', [LoginController::class, 'show'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+
+// Couple (Bride & Groom) registration
+Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
+Route::post('/register', [RegisteredUserController::class, 'store'])->name('register.store');
 
 // Page 2: portal selection (Bride/Groom or Vendor)
 Route::get('/portal', [PortalController::class, 'index'])->name('portal.index');
