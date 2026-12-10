@@ -18,7 +18,7 @@
         {{-- Desktop navigation --}}
         <nav class="ml-2 hidden gap-5 lg:flex xl:ml-3.5 xl:gap-[26px]" aria-label="Main navigation">
             <a href="{{ url('/') }}" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">Home</a>
-            <a href="#" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">Explore Vendors</a>
+            <a href="{{ route('vendors.explore') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('vendors.explore') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">Explore Vendors</a>
             <a href="#" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">How It Works</a>
             <a href="#" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">About Us</a>
         </nav>
@@ -53,7 +53,7 @@
             </span>
 
             <a href="{{ url('/') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">Home</a>
-            <a href="#" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">Explore Vendors</a>
+            <a href="{{ route('vendors.explore') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('vendors.explore') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">Explore Vendors</a>
             <a href="#" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">How It Works</a>
             <a href="#" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">About Us</a>
 
