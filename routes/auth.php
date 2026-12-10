@@ -5,9 +5,10 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\PortalController;
 use Illuminate\Support\Facades\Route;
 
-// Page 1: unified sign-in
+// Page 1: unified sign-in & sign-out
 Route::get('/login', [LoginController::class, 'show'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
 // Couple (Bride & Groom) registration
 Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
