@@ -213,6 +213,8 @@ class ExploreVendorsController extends Controller
             'category' => $vendor->category_label,
             'location' => $vendor->location_label,
             'description' => $vendor->description,
+            'cover_image_url' => $vendor->cover_image_url,
+            'card_gradient' => $vendor->card_gradient,
             'starting_price' => $basePrice,
             'price_note' => $vendor->price_note,
             'rating' => number_format((float) $vendor->rating, 2),

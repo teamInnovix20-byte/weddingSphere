@@ -287,31 +287,46 @@
                                  class="group/card flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_rgba(92,19,46,.07),0_1px_3px_rgba(92,19,46,.05)]
                                         transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_44px_rgba(92,19,46,.14),0_1px_3px_rgba(92,19,46,.06)]
                                         group-data-[view=list]/grid:sm:flex-row">
-                            <div class="group relative h-[190px] shrink-0 overflow-hidden group-data-[view=list]/grid:sm:h-auto group-data-[view=list]/grid:sm:w-[270px]"
+                            <div class="relative h-[200px] shrink-0 overflow-hidden group-data-[view=list]/grid:sm:h-auto group-data-[view=list]/grid:sm:w-[270px]"
                                  style="background: {{ $vendor->card_gradient }}">
                                 @if ($coverUrl)
-                                    <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                                        <img src="{{ $coverUrl }}" alt="" loading="lazy"
-                                             class="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                                             onerror="this.parentElement.remove()">
-                                    </div>
+                                    <img src="{{ $coverUrl }}"
+                                         alt="{{ $vendor->business_name }}"
+                                         loading="lazy"
+                                         class="size-full object-cover object-center transition-transform duration-700 ease-out group-hover/card:scale-105"
+                                         onerror="this.remove()">
                                 @else
                                     <span class="pointer-events-none absolute inset-0 flex items-center justify-center text-white/25" aria-hidden="true">
                                         <x-icon :name="\App\Models\Vendor::DIRECTORY_CATEGORIES[$vendor->canonical_category]['icon'] ?? 'store'" :size="44" />
                                     </span>
                                 @endif
-                                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent group-data-[view=list]/grid:sm:hidden"></div>
+                                {{-- Top scrim for badge legibility & soft bottom white blend into card body --}}
+                                <div class="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/40 via-black/10 to-transparent"></div>
+                                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/35 to-transparent group-data-[view=list]/grid:sm:hidden"></div>
 
-                                <div class="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-                                    <span class="rounded-full bg-white/90 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[.05em] text-wine-dark shadow-xs">
-                                        {{ $vendor->category_label }}
-                                    </span>
-                                    @if ($isBookedOnDate)
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-[#d99a2b] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm">
-                                            <x-icon name="clock" :size="11" /> Booked on {{ $formattedDate }}
+                                <div class="absolute left-3 top-3 flex max-w-[calc(100%-64px)] flex-wrap items-center gap-1.5">
+                                    @if ($filters['date'])
+                                        @if ($isBookedOnDate)
+                                            <span class="inline-flex items-center gap-1 rounded-full bg-[#d99a2b] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm">
+                                                <x-icon name="clock" :size="11" /> Booked {{ $formattedDate }}
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 rounded-full bg-[#2f7544]/92 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur-xs">
+                                                <x-icon name="check" :size="11" /> Available {{ $formattedDate }}
+                                            </span>
+                                        @endif
+                                    @else
+                                        <span class="rounded-full bg-white/92 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[.05em] text-wine-dark shadow-xs backdrop-blur-xs">
+                                            {{ $vendor->category_label }}
+                                        </span>
+                                    @endif
+
+                                    @if ((float) $vendor->rating >= 4.9)
+                                        <span class="rounded-full bg-ink/65 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[.05em] text-white backdrop-blur-sm">
+                                            Top Rated
                                         </span>
                                     @elseif ($vendor->is_featured)
-                                        <span class="rounded-full bg-ink/60 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[.05em] text-white backdrop-blur-sm">
+                                        <span class="rounded-full bg-ink/65 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[.05em] text-white backdrop-blur-sm">
                                             Featured
                                         </span>
                                     @endif
@@ -326,7 +341,7 @@
                                     <x-icon name="heart" :size="15" class="group-aria-pressed:fill-current" />
                                 </button>
 
-                                <div class="absolute bottom-3 right-3 rounded-xl bg-white px-3 py-1.5 text-right shadow-md group-data-[view=list]/grid:sm:bottom-3">
+                                <div class="absolute bottom-3 right-3 rounded-xl bg-white/95 px-3 py-1.5 text-right shadow-md backdrop-blur-xs group-data-[view=list]/grid:sm:bottom-3">
                                     <span class="block text-[10px] text-muted">Starting from</span>
                                     <strong class="block font-serif text-[17px] font-bold leading-tight text-wine-dark">LKR {{ number_format((float) $vendor->starting_price) }}</strong>
                                 </div>

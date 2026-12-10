@@ -602,7 +602,16 @@ function initDirectory(root) {
             const defaultPhone = escapeHtml(root.dataset.userPhone || '');
             const defaultDate = escapeHtml(v.checked_date || dateInput?.value || '');
 
+            const bannerHtml = v.cover_image_url
+                ? `<div class="relative mb-4 h-[176px] overflow-hidden rounded-xl" style="background:${escapeHtml(v.card_gradient || '')}">
+                        <img src="${escapeHtml(v.cover_image_url)}" alt="${escapeHtml(v.name)}" class="size-full object-cover object-center">
+                        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"></div>
+                        <span class="absolute bottom-3 left-3 rounded-full bg-white/92 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.05em] text-wine-dark shadow-xs">${escapeHtml(v.category)}</span>
+                   </div>`
+                : '';
+
             previewBody.innerHTML = `
+                ${bannerHtml}
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="text-[11.5px] font-semibold text-gold-ink">${escapeHtml(v.category)} • ${escapeHtml(v.location)}</p>

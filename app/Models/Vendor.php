@@ -116,34 +116,34 @@ class Vendor extends Model
     ];
 
     /**
-     * UI metadata (icon, unit noun, gradient, ordering) for the 22 directory categories.
+     * UI metadata (icon, unit noun, gradient, default photo, ordering) for the 22 directory categories.
      *
-     * @var array<string, array{label: string, noun: string, icon: string, gradient: string, extra: bool}>
+     * @var array<string, array{label: string, noun: string, icon: string, gradient: string, image: string, extra: bool}>
      */
     public const DIRECTORY_CATEGORIES = [
-        'wedding-halls' => ['label' => 'Wedding Halls', 'noun' => 'venues', 'icon' => 'building', 'gradient' => 'linear-gradient(160deg,#a9808a 0%,#7d3b50 55%,#5c132e 100%)', 'extra' => false],
-        'photography' => ['label' => 'Photography', 'noun' => 'studios', 'icon' => 'camera', 'gradient' => 'linear-gradient(160deg,#d9a37f 0%,#8a4a5e 60%,#5c132e 100%)', 'extra' => false],
-        'videography' => ['label' => 'Videography', 'noun' => 'creators', 'icon' => 'video', 'gradient' => 'linear-gradient(160deg,#d8be98 0%,#8c6958 100%)', 'extra' => false],
-        'catering' => ['label' => 'Catering', 'noun' => 'suppliers', 'icon' => 'utensils', 'gradient' => 'linear-gradient(160deg,#f3b58a 0%,#b3566f 100%)', 'extra' => false],
-        'floral-decorations' => ['label' => 'Floral Decor', 'noun' => 'florists', 'icon' => 'flower', 'gradient' => 'linear-gradient(160deg,#e8b4c2 0%,#a35a74 100%)', 'extra' => false],
-        'makeup-artists' => ['label' => 'Makeup & Hair', 'noun' => 'artists', 'icon' => 'brush', 'gradient' => 'linear-gradient(160deg,#ffd9a0 0%,#e8896b 100%)', 'extra' => false],
-        'bridal-dressing' => ['label' => 'Bridal Dressing', 'noun' => 'stylists', 'icon' => 'user', 'gradient' => 'linear-gradient(160deg,#c4a1b3 0%,#732f46 100%)', 'extra' => false],
-        'poruwa-suppliers' => ['label' => 'Poruwa Decor', 'noun' => 'artisans', 'icon' => 'landmark', 'gradient' => 'linear-gradient(160deg,#d2b8a8 0%,#7a5360 100%)', 'extra' => false],
+        'wedding-halls' => ['label' => 'Wedding Halls', 'noun' => 'venues', 'icon' => 'building', 'gradient' => 'linear-gradient(160deg,#a9808a 0%,#7d3b50 55%,#5c132e 100%)', 'image' => 'images/vendors/venue-grand-ballroom.jpg', 'extra' => false],
+        'photography' => ['label' => 'Photography', 'noun' => 'studios', 'icon' => 'camera', 'gradient' => 'linear-gradient(160deg,#d9a37f 0%,#8a4a5e 60%,#5c132e 100%)', 'image' => 'images/vendors/photo-kandyan-poruwa.jpg', 'extra' => false],
+        'videography' => ['label' => 'Videography', 'noun' => 'creators', 'icon' => 'video', 'gradient' => 'linear-gradient(160deg,#d8be98 0%,#8c6958 100%)', 'image' => 'images/vendors/photo-beach-sunset.jpg', 'extra' => false],
+        'catering' => ['label' => 'Catering', 'noun' => 'suppliers', 'icon' => 'utensils', 'gradient' => 'linear-gradient(160deg,#f3b58a 0%,#b3566f 100%)', 'image' => 'images/vendors/venue-heritage-courtyard.jpg', 'extra' => false],
+        'floral-decorations' => ['label' => 'Floral Decor', 'noun' => 'florists', 'icon' => 'flower', 'gradient' => 'linear-gradient(160deg,#e8b4c2 0%,#a35a74 100%)', 'image' => 'images/vendors/floral-poruwa-decor.jpg', 'extra' => false],
+        'makeup-artists' => ['label' => 'Makeup & Hair', 'noun' => 'artists', 'icon' => 'brush', 'gradient' => 'linear-gradient(160deg,#ffd9a0 0%,#e8896b 100%)', 'image' => 'images/vendors/bridal-makeup-jewellery.jpg', 'extra' => false],
+        'bridal-dressing' => ['label' => 'Bridal Dressing', 'noun' => 'stylists', 'icon' => 'user', 'gradient' => 'linear-gradient(160deg,#c4a1b3 0%,#732f46 100%)', 'image' => 'images/vendors/bridal-makeup-jewellery.jpg', 'extra' => false],
+        'poruwa-suppliers' => ['label' => 'Poruwa Decor', 'noun' => 'artisans', 'icon' => 'landmark', 'gradient' => 'linear-gradient(160deg,#d2b8a8 0%,#7a5360 100%)', 'image' => 'images/vendors/floral-poruwa-decor.jpg', 'extra' => false],
 
-        'decorations' => ['label' => 'Decorations', 'noun' => 'designers', 'icon' => 'sparkles', 'gradient' => 'linear-gradient(160deg,#d6c0a0 0%,#8a6a4e 100%)', 'extra' => true],
-        'wedding-cakes' => ['label' => 'Wedding Cake', 'noun' => 'bakers', 'icon' => 'cake', 'gradient' => 'linear-gradient(160deg,#f0c9a8 0%,#c57a8c 100%)', 'extra' => true],
-        'djs' => ['label' => 'Wedding DJs', 'noun' => 'artists', 'icon' => 'headphones', 'gradient' => 'linear-gradient(160deg,#9c7d8a 0%,#4f1f33 100%)', 'extra' => true],
-        'music-bands' => ['label' => 'Music Bands', 'noun' => 'bands', 'icon' => 'music', 'gradient' => 'linear-gradient(160deg,#b9a38d 0%,#5b4a4f 100%)', 'extra' => true],
-        'dance-groups' => ['label' => 'Dance Troupes', 'noun' => 'troupes', 'icon' => 'users', 'gradient' => 'linear-gradient(160deg,#e3b99a 0%,#b0647c 100%)', 'extra' => true],
-        'sound-systems' => ['label' => 'Sound System', 'noun' => 'providers', 'icon' => 'volume-2', 'gradient' => 'linear-gradient(160deg,#9c8b92 0%,#4f2f3c 100%)', 'extra' => true],
-        'lighting' => ['label' => 'Lighting Sets', 'noun' => 'crews', 'icon' => 'sun', 'gradient' => 'linear-gradient(160deg,#f2d9b8 0%,#9a6b3e 100%)', 'extra' => true],
-        'luxury-cars' => ['label' => 'Luxury Cars', 'noun' => 'fleets', 'icon' => 'car', 'gradient' => 'linear-gradient(160deg,#b59a98 0%,#5c3b46 100%)', 'extra' => true],
-        'tent-rental' => ['label' => 'Marquees / Tents', 'noun' => 'setups', 'icon' => 'tent', 'gradient' => 'linear-gradient(160deg,#c9b49c 0%,#7b5a44 100%)', 'extra' => true],
-        'furniture-rental' => ['label' => 'Furniture Hire', 'noun' => 'sets', 'icon' => 'armchair', 'gradient' => 'linear-gradient(160deg,#cbb8a9 0%,#78555c 100%)', 'extra' => true],
-        'generator-rental' => ['label' => 'Generators', 'noun' => 'units', 'icon' => 'plug', 'gradient' => 'linear-gradient(160deg,#a3989a 0%,#4c3b42 100%)', 'extra' => true],
-        'security-services' => ['label' => 'VIP Security', 'noun' => 'firms', 'icon' => 'shield-check', 'gradient' => 'linear-gradient(160deg,#8d7d84 0%,#3f2731 100%)', 'extra' => true],
-        'event-hosts' => ['label' => 'Hosts & MCs', 'noun' => 'hosts', 'icon' => 'mic', 'gradient' => 'linear-gradient(160deg,#d8b99c 0%,#8d4e62 100%)', 'extra' => true],
-        'honeymoon-packages' => ['label' => 'Honeymoon', 'noun' => 'tours', 'icon' => 'plane', 'gradient' => 'linear-gradient(160deg,#e9c6a8 0%,#a66376 100%)', 'extra' => true],
+        'decorations' => ['label' => 'Decorations', 'noun' => 'designers', 'icon' => 'sparkles', 'gradient' => 'linear-gradient(160deg,#d6c0a0 0%,#8a6a4e 100%)', 'image' => 'images/vendors/floral-poruwa-decor.jpg', 'extra' => true],
+        'wedding-cakes' => ['label' => 'Wedding Cake', 'noun' => 'bakers', 'icon' => 'cake', 'gradient' => 'linear-gradient(160deg,#f0c9a8 0%,#c57a8c 100%)', 'image' => 'images/vendors/wedding-cake-luxury.jpg', 'extra' => true],
+        'djs' => ['label' => 'Wedding DJs', 'noun' => 'artists', 'icon' => 'headphones', 'gradient' => 'linear-gradient(160deg,#9c7d8a 0%,#4f1f33 100%)', 'image' => 'images/vendors/venue-grand-ballroom.jpg', 'extra' => true],
+        'music-bands' => ['label' => 'Music Bands', 'noun' => 'bands', 'icon' => 'music', 'gradient' => 'linear-gradient(160deg,#b9a38d 0%,#5b4a4f 100%)', 'image' => 'images/vendors/venue-heritage-courtyard.jpg', 'extra' => true],
+        'dance-groups' => ['label' => 'Dance Troupes', 'noun' => 'troupes', 'icon' => 'users', 'gradient' => 'linear-gradient(160deg,#e3b99a 0%,#b0647c 100%)', 'image' => 'images/vendors/photo-kandyan-poruwa.jpg', 'extra' => true],
+        'sound-systems' => ['label' => 'Sound System', 'noun' => 'providers', 'icon' => 'volume-2', 'gradient' => 'linear-gradient(160deg,#9c8b92 0%,#4f2f3c 100%)', 'image' => 'images/vendors/venue-grand-ballroom.jpg', 'extra' => true],
+        'lighting' => ['label' => 'Lighting Sets', 'noun' => 'crews', 'icon' => 'sun', 'gradient' => 'linear-gradient(160deg,#f2d9b8 0%,#9a6b3e 100%)', 'image' => 'images/vendors/venue-heritage-courtyard.jpg', 'extra' => true],
+        'luxury-cars' => ['label' => 'Luxury Cars', 'noun' => 'fleets', 'icon' => 'car', 'gradient' => 'linear-gradient(160deg,#b59a98 0%,#5c3b46 100%)', 'image' => 'images/vendors/photo-church-gala.jpg', 'extra' => true],
+        'tent-rental' => ['label' => 'Marquees / Tents', 'noun' => 'setups', 'icon' => 'tent', 'gradient' => 'linear-gradient(160deg,#c9b49c 0%,#7b5a44 100%)', 'image' => 'images/vendors/venue-beach-resort.jpg', 'extra' => true],
+        'furniture-rental' => ['label' => 'Furniture Hire', 'noun' => 'sets', 'icon' => 'armchair', 'gradient' => 'linear-gradient(160deg,#cbb8a9 0%,#78555c 100%)', 'image' => 'images/vendors/venue-heritage-courtyard.jpg', 'extra' => true],
+        'generator-rental' => ['label' => 'Generators', 'noun' => 'units', 'icon' => 'plug', 'gradient' => 'linear-gradient(160deg,#a3989a 0%,#4c3b42 100%)', 'image' => 'images/vendors/venue-beach-resort.jpg', 'extra' => true],
+        'security-services' => ['label' => 'VIP Security', 'noun' => 'firms', 'icon' => 'shield-check', 'gradient' => 'linear-gradient(160deg,#8d7d84 0%,#3f2731 100%)', 'image' => 'images/vendors/venue-grand-ballroom.jpg', 'extra' => true],
+        'event-hosts' => ['label' => 'Hosts & MCs', 'noun' => 'hosts', 'icon' => 'mic', 'gradient' => 'linear-gradient(160deg,#d8b99c 0%,#8d4e62 100%)', 'image' => 'images/vendors/photo-kandyan-poruwa.jpg', 'extra' => true],
+        'honeymoon-packages' => ['label' => 'Honeymoon', 'noun' => 'tours', 'icon' => 'plane', 'gradient' => 'linear-gradient(160deg,#e9c6a8 0%,#a66376 100%)', 'image' => 'images/vendors/photo-tea-highlands.jpg', 'extra' => true],
     ];
 
     /**
@@ -249,28 +249,32 @@ class Vendor extends Model
     }
 
     /**
-     * Public URL for the vendor's cover image, or null if none uploaded.
+     * Public URL for the vendor's cover image, falling back to the category's editorial photo.
      */
     protected function coverImageUrl(): Attribute
     {
         return Attribute::get(function (): ?string {
             $path = $this->cover_image_path ?: ($this->starter_samples[0] ?? null);
 
-            if (! $path) {
-                return null;
+            if ($path) {
+                if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+                    return $path;
+                }
+
+                if (str_starts_with($path, 'images/') || str_starts_with($path, '/images/')) {
+                    $relative = ltrim($path, '/');
+
+                    if (file_exists(public_path($relative))) {
+                        return asset($relative);
+                    }
+                } else {
+                    return Storage::disk('public')->url($path);
+                }
             }
 
-            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-                return $path;
-            }
+            $defaultRel = self::DIRECTORY_CATEGORIES[$this->canonical_category]['image'] ?? null;
 
-            if (str_starts_with($path, 'images/') || str_starts_with($path, '/images/')) {
-                $relative = ltrim($path, '/');
-
-                return file_exists(public_path($relative)) ? asset($relative) : null;
-            }
-
-            return Storage::disk('public')->url($path);
+            return ($defaultRel && file_exists(public_path($defaultRel))) ? asset($defaultRel) : null;
         });
     }
 
