@@ -18,16 +18,17 @@ class PortalController extends Controller
 
     /**
      * Remember which portal the visitor picked (couple or vendor).
-     * The real next screens will be added later.
      */
     public function choose(Request $request, string $type): RedirectResponse
     {
         $request->session()->put('portal_type', $type);
 
-        $label = $type === 'couple' ? 'Bride / Groom' : 'Vendor';
+        if ($type === 'couple') {
+            return redirect()->route('register');
+        }
 
         return redirect()
             ->route('portal.index')
-            ->with('status', "You selected: {$label}. The next screen will be built soon.");
+            ->with('status', 'You selected: Vendor. Vendor onboarding will be built soon.');
     }
 }
