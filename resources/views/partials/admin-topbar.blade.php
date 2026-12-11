@@ -16,7 +16,7 @@
 
         <span class="hidden items-center gap-1.5 rounded-full bg-[#f6f1e8] px-3 py-1.5 text-[10px] font-semibold text-[#5b4a3a] xl:inline-flex">
             <i class="inline-block size-1.5 rounded-full bg-[#2f8f5b]"></i>
-            Escrow Node: Operational <span class="text-muted-2">&bull;</span> DB Sync: 100% <span class="text-muted-2">&bull;</span> Colombo UTC+05:30
+            Payment Service: Operational <span class="text-muted-2">&bull;</span> DB Sync: 100% <span class="text-muted-2">&bull;</span> Colombo UTC+05:30
         </span>
 
         <div class="ml-auto flex items-center gap-2 sm:gap-3">
