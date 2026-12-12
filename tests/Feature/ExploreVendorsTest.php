@@ -1,0 +1,237 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Models\Vendor;
+use App\Models\VendorUnavailableDate;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ExploreVendorsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createVendor(array $overrides = []): Vendor
+    {
+        $owner = User::factory()->create(['role' => 'vendor']);
+
+        return Vendor::create(array_merge([
+            'user_id' => $owner->id,
+            'business_name' => 'Test Studio '.uniqid(),
+            'slug' => 'test-studio-'.uniqid(),
+            'vendor_type' => 'portfolio',
+            'category' => 'photography',
+            'location' => 'colombo',
+            'island_wide' => false,
+            'description' => 'Editorial wedding photography and candid coverage.',
+            'starting_price' => 120000,
+            'price_note' => 'Full-day package',
+            'highlights' => ['Drone shots', 'Online gallery'],
+            'specialties' => ['Kandyan Poruwa', 'Drone Cinema'],
+            'contact_phone' => '+94 77 123 4567',
+            'contact_email' => 'studio@example.lk',
+            'rating' => 4.85,
+            'reviews_count' => 40,
+            'verification_status' => 'approved',
+            'is_featured' => false,
+        ], $overrides));
+    }
+
+    public function test_empty_database_shows_no_demo_vendors_and_renders_empty_state(): void
+    {
+        $response = $this->get(route('vendors.explore'));
+
+        $response->assertOk();
+        $response->assertSee('0 Verified Vendors');
+        $response->assertSee('No vendors match your filters');
+        $response->assertDontSee('Golden Moments Photography');
+        $response->assertDontSee('Shenali &amp; Dinuka', false);
+    }
+
+    public function test_directory_shows_only_approved_vendors(): void
+    {
+        $this->createVendor(['business_name' => 'Approved Lens Studio', 'verification_status' => 'approved']);
+        $this->createVendor(['business_name' => 'Pending Secret Studio', 'verification_status' => 'pending']);
+
+        $response = $this->get(route('vendors.explore'));
+
+        $response->assertOk();
+        $response->assertSee('Approved Lens Studio');
+        $response->assertDontSee('Pending Secret Studio');
+        $response->assertSee('1 Verified Vendor');
+    }
+
+    public function test_search_category_location_budget_rating_and_specialty_filters(): void
+    {
+        $this->createVendor([
+            'business_name' => 'Kandy Royal Poruwa Films',
+            'category' => 'photography',
+            'location' => 'kandy',
+            'island_wide' => false,
+            'starting_price' => 95000,
+            'rating' => 4.92,
+            'specialties' => ['Kandyan Poruwa', 'Aerial Drone'],
+        ]);
+
+        $this->createVendor([
+            'business_name' => 'Colombo Islandwide Cinema',
+            'category' => 'photography',
+            'location' => 'colombo',
+            'island_wide' => true,
+            'starting_price' => 180000,
+            'rating' => 4.70,
+            'specialties' => ['Fine Art'],
+        ]);
+
+        $this->createVendor([
+            'business_name' => 'Galle Fort Grand Hall',
+            'category' => 'wedding-halls',
+            'location' => 'galle',
+            'island_wide' => false,
+            'starting_price' => 650000,
+            'rating' => 4.95,
+            'specialties' => ['Sunset Courtyard'],
+        ]);
+
+        // Keyword search
+        $this->get(route('vendors.explore', ['q' => 'Poruwa']))
+            ->assertOk()
+            ->assertSee('Kandy Royal Poruwa Films')
+            ->assertDontSee('Galle Fort Grand Hall');
+
+        // Category alias support (venues -> wedding-halls)
+        $this->get(route('vendors.explore', ['category' => 'venues']))
+            ->assertOk()
+            ->assertSee('Galle Fort Grand Hall')
+            ->assertDontSee('Kandy Royal Poruwa Films');
+
+        // Location filter includes island-wide vendors
+        $this->get(route('vendors.explore', ['location' => 'kandy']))
+            ->assertOk()
+            ->assertSee('Kandy Royal Poruwa Films')
+            ->assertSee('Colombo Islandwide Cinema')
+            ->assertDontSee('Galle Fort Grand Hall');
+
+        // Max budget filter
+        $this->get(route('vendors.explore', ['max_budget' => 100000]))
+            ->assertOk()
+            ->assertSee('Kandy Royal Poruwa Films')
+            ->assertDontSee('Colombo Islandwide Cinema')
+            ->assertDontSee('Galle Fort Grand Hall');
+
+        // 4.8+ Top rated filter
+        $this->get(route('vendors.explore', ['top_rated' => '1']))
+            ->assertOk()
+            ->assertSee('Kandy Royal Poruwa Films')
+            ->assertSee('Galle Fort Grand Hall')
+            ->assertDontSee('Colombo Islandwide Cinema');
+
+        // Specialty filter
+        $this->get(route('vendors.explore', ['specialty' => 'Sunset Courtyard']))
+            ->assertOk()
+            ->assertSee('Galle Fort Grand Hall')
+            ->assertDontSee('Kandy Royal Poruwa Films');
+    }
+
+    public function test_date_availability_filter_excludes_booked_vendors(): void
+    {
+        $openVendor = $this->createVendor(['business_name' => 'Open Date Studio']);
+        $bookedVendor = $this->createVendor(['business_name' => 'Booked Date Studio']);
+
+        VendorUnavailableDate::create([
+            'vendor_id' => $bookedVendor->id,
+            'date' => '2027-02-14',
+            'reason' => 'Confirmed booking',
+        ]);
+
+        $response = $this->get(route('vendors.explore', [
+            'date' => '2027-02-14',
+            'available_only' => '1',
+        ]));
+
+        $response->assertOk();
+        $response->assertSee($openVendor->business_name);
+        $response->assertDontSee($bookedVendor->business_name);
+    }
+
+    public function test_sort_by_price_ascending_and_descending(): void
+    {
+        $cheap = $this->createVendor(['business_name' => 'Budget Florist', 'starting_price' => 50000]);
+        $expensive = $this->createVendor(['business_name' => 'Luxury Estate', 'starting_price' => 800000]);
+
+        $this->get(route('vendors.explore', ['sort' => 'price-asc']))
+            ->assertOk()
+            ->assertSeeInOrder([$cheap->business_name, $expensive->business_name]);
+
+        $this->get(route('vendors.explore', ['sort' => 'price-desc']))
+            ->assertOk()
+            ->assertSeeInOrder([$expensive->business_name, $cheap->business_name]);
+    }
+
+    public function test_authenticated_user_can_save_and_filter_saved_shortlist(): void
+    {
+        $couple = User::factory()->create(['role' => 'couple']);
+        $savedVendor = $this->createVendor(['business_name' => 'Saved Dream Studio']);
+        $otherVendor = $this->createVendor(['business_name' => 'Other Studio']);
+
+        $this->actingAs($couple)
+            ->postJson(route('vendors.save.toggle', $savedVendor))
+            ->assertOk()
+            ->assertJson([
+                'saved' => true,
+                'count' => 1,
+                'vendor_id' => $savedVendor->id,
+            ]);
+
+        $this->assertDatabaseHas('saved_vendors', [
+            'user_id' => $couple->id,
+            'vendor_id' => $savedVendor->id,
+        ]);
+
+        $this->actingAs($couple)
+            ->get(route('vendors.explore', ['saved_only' => '1']))
+            ->assertOk()
+            ->assertSee('Saved Dream Studio')
+            ->assertDontSee($otherVendor->business_name);
+    }
+
+    public function test_compare_and_show_and_inquiry_endpoints(): void
+    {
+        $v1 = $this->createVendor(['business_name' => 'Alpha Studio', 'starting_price' => 90000]);
+        $v2 = $this->createVendor(['business_name' => 'Beta Studio', 'starting_price' => 140000]);
+
+        // Compare endpoint
+        $this->getJson(route('vendors.compare', ['ids' => "{$v1->id},{$v2->id}"]))
+            ->assertOk()
+            ->assertJsonCount(2, 'vendors')
+            ->assertJsonPath('vendors.0.name', 'Alpha Studio')
+            ->assertJsonPath('vendors.1.name', 'Beta Studio');
+
+        // Show JSON endpoint
+        $this->getJson(route('vendors.show', $v1))
+            ->assertOk()
+            ->assertJsonPath('name', 'Alpha Studio')
+            ->assertJsonCount(3, 'packages');
+
+        // Inquiry persistence endpoint
+        $this->postJson(route('vendors.inquire', $v1), [
+            'couple_name' => 'Nimali & Kasun',
+            'email' => 'nimali@example.lk',
+            'phone' => '+94 77 555 8899',
+            'wedding_date' => now()->addMonths(4)->toDateString(),
+            'package_tier' => 'Signature',
+            'message' => 'We would love to check your availability for our Colombo Poruwa ceremony.',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('ok', true);
+
+        $this->assertDatabaseHas('vendor_inquiries', [
+            'vendor_id' => $v1->id,
+            'couple_name' => 'Nimali & Kasun',
+            'email' => 'nimali@example.lk',
+            'package_tier' => 'Signature',
+            'status' => 'new',
+        ]);
+    }
+}

@@ -17,5 +17,13 @@ if (toggle && menu) {
     // close with Esc, after tapping a link, or when the screen grows to desktop size
     document.addEventListener('keydown', (e) => e.key === 'Escape' && setOpen(false));
     menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setOpen(false)));
-    window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => e.matches && setOpen(false));
+    const desktopQuery = toggle.classList.contains('xl:hidden') ? '(min-width: 1280px)' : '(min-width: 1024px)';
+    window.matchMedia(desktopQuery).addEventListener('change', (e) => e.matches && setOpen(false));
+}
+
+// ---------------------------------------------------------
+// Explore Vendors directory interactivity
+// ---------------------------------------------------------
+if (document.querySelector('[data-directory]')) {
+    import('./explore-vendors.js');
 }

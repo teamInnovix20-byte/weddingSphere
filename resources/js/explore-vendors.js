@@ -1,372 +1,746 @@
 // ---------------------------------------------------------
-// Explore Vendors (frontend only)
-// Filters, sorts and paginates the sample vendors from ./vendor-data.js in the browser.
-// The state lives in the URL (?category=...&location=...&date=...&q=...&price=...&rating=...&sort=...&page=...)
-// so the homepage form can pass values over and a result page can be shared / refreshed.
+// Curated Wedding Directory (Explore Vendors) - Backend Connected
+// Progressive enhancement over real Laravel server-side filtering, search,
+// sorting, pagination, persistent shortlist saving, side-by-side comparison,
+// and live quote/availability inquiry submission.
 // ---------------------------------------------------------
-import { vendors } from './vendor-data.js';
+const root = document.querySelector('[data-directory]');
+if (root) {
+    initDirectory(root);
+}
 
-const PAGE_SIZE = 6;
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
 
-const PRICE_RANGES = {
-    'under-100k': [0, 99999],
-    '100k-300k': [100000, 300000],
-    '300k-750k': [300001, 750000],
-    'over-750k': [750001, Infinity],
-};
+function initDirectory(root) {
+    const $ = (sel, scope = root) => scope.querySelector(sel);
+    const $$ = (sel, scope = root) => [...scope.querySelectorAll(sel)];
+    const press = (btn, on) => btn && btn.setAttribute('aria-pressed', String(on));
 
-// placeholder picture colours + icon per category (no vendor photos exist yet)
-const CATEGORY_STYLE = {
-    venues: { bg: 'linear-gradient(160deg,#a9808a 0%,#7d3b50 50%,#5c132e 100%)', icon: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>' },
-    photography: { bg: 'linear-gradient(160deg,#c9a89a 0%,#8a4a5e 100%)', icon: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>' },
-    catering: { bg: 'linear-gradient(160deg,#d9a37f 0%,#8a4a5e 100%)', icon: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>' },
-    decoration: { bg: 'linear-gradient(160deg,#e8b4c2 0%,#a35a74 100%)', icon: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/><path d="M12 7.5V9"/><path d="M7.5 12H9"/><path d="M16.5 12H15"/><path d="M12 16.5V15"/><path d="m8 8 1.88 1.88"/><path d="M14.12 9.88 16 8"/><path d="m8 16 1.88-1.88"/><path d="M14.12 14.12 16 16"/>' },
-    bridal: { bg: 'linear-gradient(160deg,#c4a1b3 0%,#732f46 100%)', icon: '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>' },
-    beauty: { bg: 'linear-gradient(160deg,#e3b99a 0%,#b0647c 100%)', icon: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>' },
-    music: { bg: 'linear-gradient(160deg,#9c7d8a 0%,#4f1f33 100%)', icon: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
-    cakes: { bg: 'linear-gradient(160deg,#f0c9a8 0%,#c57a8c 100%)', icon: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/>' },
-    transport: { bg: 'linear-gradient(160deg,#b59a98 0%,#5c3b46 100%)', icon: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>' },
-    invitations: { bg: 'linear-gradient(160deg,#d6c0a0 0%,#8a6a4e 100%)', icon: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>' },
-};
-const FALLBACK_STYLE = CATEGORY_STYLE.venues;
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const baseUrl = root.dataset.baseUrl || '/vendors';
+    const compareUrl = root.dataset.compareUrl || '/vendors/compare';
+    const budgetMax = Number(root.dataset.budgetMax || 1000000);
 
-const root = document.querySelector('[data-explore-vendors]');
-if (root) init(root);
-
-function init(root) {
-    const $ = (sel) => root.querySelector(sel);
-    const $$ = (sel) => [...root.querySelectorAll(sel)];
-
-    const form = $('[data-vendor-search-form]');
-    const keywordInput = $('[data-keyword]');
-    const sortSelect = $('[data-sort]');
-    const grid = $('[data-grid]');
-    const emptyBox = $('[data-empty]');
-    const countEl = $('[data-count]');
-    const chipsEl = $('[data-chips]');
-    const pagerEl = $('[data-pagination]');
-    const cardTpl = $('#vendor-card-template');
-    const dialog = $('[data-dialog]');
-    const toast = $('[data-toast]');
-    const resultsEl = $('[data-results]');
-    const filterToggle = $('[data-filter-toggle]');
-    const filterPanel = $('[data-filter-panel]');
-    const filterBadge = $('[data-filter-badge]');
-
-    // labels come from the dropdowns, so Blade stays the single place that defines them
-    const optionLabels = (select) =>
-        Object.fromEntries([...select.options].filter((o) => o.value).map((o) => [o.value, o.textContent.trim()]));
-    const categoryLabels = optionLabels(form.elements.category);
-    const locationLabels = optionLabels(form.elements.location);
-
-    const SORTS = ['recommended', 'rating', 'reviews', 'price-asc', 'price-desc'];
-    const RATINGS = ['3.5', '4', '4.5', '4.8'];
-
-    // ---------- state (read from the URL) ----------
-    const state = readStateFromUrl();
-    syncControlsFromState();
-    render();
-
-    // ---------- events ----------
-    form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        state.category = form.elements.category.value;
-        state.location = form.elements.location.value;
-        state.date = form.elements.date.value;
-        state.page = 1;
-        const total = render();
-        showToast(total === 0 ? 'No vendors found. Try changing your search.' : `Showing ${total} vendor${total === 1 ? '' : 's'}${describeSearch()}.`);
-        resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
-    let keywordTimer;
-    keywordInput.addEventListener('input', () => {
-        clearTimeout(keywordTimer);
-        keywordTimer = setTimeout(() => {
-            state.q = keywordInput.value.trim();
-            state.page = 1;
-            render();
-        }, 150);
-    });
-
-    sortSelect.addEventListener('change', () => {
-        state.sort = SORTS.includes(sortSelect.value) ? sortSelect.value : 'recommended';
-        state.page = 1;
-        render();
-    });
-
-    $$('input[name="price"]').forEach((r) => r.addEventListener('change', () => { state.price = r.value; state.page = 1; render(); }));
-    $$('input[name="rating"]').forEach((r) => r.addEventListener('change', () => { state.rating = r.value; state.page = 1; render(); }));
-
-    $$('[data-reset]').forEach((btn) => btn.addEventListener('click', () => {
-        resetState();
-        syncControlsFromState();
-        render();
-        showToast('Filters cleared. Showing all vendors.');
-    }));
-
-    filterToggle.addEventListener('click', () => {
-        const open = filterPanel.classList.toggle('hidden') === false;
-        filterToggle.setAttribute('aria-expanded', String(open));
-    });
-
-    // details popup
-    grid.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-f="details"]');
-        if (btn) openDialog(Number(btn.closest('[data-vendor-id]').dataset.vendorId));
-    });
-    $$('[data-dialog-close]').forEach((b) => b.addEventListener('click', () => dialog.close()));
-    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
-
-    // ---------- state helpers ----------
-    function readStateFromUrl() {
-        const p = new URLSearchParams(window.location.search);
-        const pick = (key, allowed) => (allowed.includes(p.get(key)) ? p.get(key) : '');
-        const date = /^\d{4}-\d{2}-\d{2}$/.test(p.get('date') || '') ? p.get('date') : '';
-        const page = parseInt(p.get('page'), 10);
-        return {
-            category: pick('category', Object.keys(categoryLabels)),
-            location: pick('location', Object.keys(locationLabels)),
-            date,
-            q: (p.get('q') || '').trim().slice(0, 80),
-            price: pick('price', Object.keys(PRICE_RANGES)),
-            rating: pick('rating', RATINGS),
-            sort: pick('sort', SORTS) || 'recommended',
-            page: page > 0 ? page : 1,
-        };
-    }
-
-    function resetState() {
-        Object.assign(state, { category: '', location: '', date: '', q: '', price: '', rating: '', sort: 'recommended', page: 1 });
-    }
-
-    function syncControlsFromState() {
-        form.elements.category.value = state.category;
-        form.elements.location.value = state.location;
-        form.elements.date.value = state.date;
-        keywordInput.value = state.q;
-        sortSelect.value = state.sort;
-        $$('input[name="price"]').forEach((r) => (r.checked = r.value === state.price));
-        $$('input[name="rating"]').forEach((r) => (r.checked = r.value === state.rating));
-    }
-
-    function writeUrl() {
-        const p = new URLSearchParams();
-        ['category', 'location', 'date', 'q', 'price', 'rating'].forEach((k) => state[k] && p.set(k, state[k]));
-        if (state.sort !== 'recommended') p.set('sort', state.sort);
-        if (state.page > 1) p.set('page', String(state.page));
-        const qs = p.toString();
-        history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''));
-    }
-
-    // ---------- filtering + sorting ----------
-    function matches(v) {
-        if (state.category && v.category !== state.category) return false;
-        if (state.location && v.location !== state.location && !v.islandWide) return false;
-        if (state.rating && v.rating < parseFloat(state.rating)) return false;
-        if (state.price) {
-            const [min, max] = PRICE_RANGES[state.price];
-            if (v.price < min || v.price > max) return false;
-        }
-        if (state.q) {
-            const haystack = [v.name, v.description, categoryLabels[v.category], locationLabels[v.location], ...v.highlights].join(' ').toLowerCase();
-            if (!state.q.toLowerCase().split(/\s+/).every((word) => haystack.includes(word))) return false;
-        }
-        return true;
-    }
-
-    function sorted(list) {
-        const copy = [...list];
-        const by = {
-            recommended: () => 0,
-            rating: (a, b) => b.rating - a.rating || b.reviews - a.reviews,
-            reviews: (a, b) => b.reviews - a.reviews,
-            'price-asc': (a, b) => a.price - b.price,
-            'price-desc': (a, b) => b.price - a.price,
-        }[state.sort];
-        // Array.prototype.sort is stable, so equal items keep the "recommended" order
-        return copy.sort(by);
-    }
-
-    // ---------- rendering ----------
-    function render() {
-        const results = sorted(vendors.filter(matches));
-        const total = results.length;
-        const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-        state.page = Math.min(Math.max(1, state.page), pages);
-        const start = (state.page - 1) * PAGE_SIZE;
-        const pageItems = results.slice(start, start + PAGE_SIZE);
-
-        grid.replaceChildren(...pageItems.map(buildCard));
-        grid.hidden = total === 0;
-        emptyBox.hidden = total !== 0;
-
-        countEl.textContent = total === 0
-            ? '0 vendors found'
-            : `Showing ${start + 1}\u2013${start + pageItems.length} of ${total} vendor${total === 1 ? '' : 's'}`;
-
-        renderChips();
-        renderPagination(pages);
-
-        const sidebarFilters = [state.price, state.rating].filter(Boolean).length;
-        filterBadge.textContent = String(sidebarFilters);
-        filterBadge.classList.toggle('hidden', sidebarFilters === 0);
-
-        writeUrl();
-        return total;
-    }
-
-    function buildCard(v) {
-        const node = cardTpl.content.firstElementChild.cloneNode(true);
-        const set = (name, text) => (node.querySelector(`[data-f="${name}"]`).textContent = text);
-        const style = CATEGORY_STYLE[v.category] || FALLBACK_STYLE;
-
-        node.dataset.vendorId = v.id;
-        const img = node.querySelector('[data-f="image"]');
-        img.style.background = style.bg;
-        img.setAttribute('aria-label', `Photo placeholder for ${v.name}`);
-        node.querySelector('[data-f="icon"]').innerHTML = style.icon;
-        set('category', categoryLabels[v.category] || v.category);
-        set('name', v.name);
-        set('location', locationLabels[v.location] || v.location);
-        node.querySelector('[data-f="travel"]').hidden = !v.islandWide;
-        set('rating', v.rating.toFixed(1));
-        set('reviews', `(${v.reviews} reviews)`);
-        set('description', v.description);
-        set('price', formatPrice(v.price));
-        set('priceNote', v.priceNote);
-        node.querySelector('[data-f="details"]').setAttribute('aria-label', `View details for ${v.name}`);
-        return node;
-    }
-
-    function renderChips() {
-        const chips = [];
-        if (state.category) chips.push(['category', categoryLabels[state.category]]);
-        if (state.location) chips.push(['location', locationLabels[state.location]]);
-        if (state.date) chips.push(['date', `Wedding date: ${formatDate(state.date)}`]);
-        if (state.q) chips.push(['q', `\u201C${state.q}\u201D`]);
-        if (state.price) chips.push(['price', priceLabel(state.price)]);
-        if (state.rating) chips.push(['rating', `${state.rating}+ rating`]);
-
-        chipsEl.replaceChildren(...chips.map(([key, label]) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'inline-flex items-center gap-1.5 rounded-full bg-chip px-2.5 py-1 text-[11px] font-medium text-wine-dark transition hover:bg-[#efe1de] focus-visible:ring-[3px] focus-visible:ring-wine/30 focus-visible:outline-none';
-            b.setAttribute('aria-label', `Remove filter: ${label}`);
-            b.innerHTML = `<span></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
-            b.firstElementChild.textContent = label;
-            b.addEventListener('click', () => {
-                state[key] = '';
-                state.page = 1;
-                syncControlsFromState();
-                render();
-            });
-            return b;
-        }));
-    }
-
-    function renderPagination(pages) {
-        pagerEl.replaceChildren();
-        pagerEl.hidden = pages <= 1;
-        if (pages <= 1) return;
-
-        const base = 'inline-flex size-9 items-center justify-center rounded-lg text-[12px] font-semibold transition focus-visible:ring-[3px] focus-visible:ring-wine/30 focus-visible:outline-none';
-        const idle = 'bg-white text-[#4a3a3f] shadow-[0_4px_12px_rgba(92,19,46,.07)] hover:bg-chip hover:text-wine';
-        const active = 'bg-wine text-white shadow-md shadow-wine/25';
-        const arrow = (d) => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-
-        const add = (html, label, page, { current = false, disabled = false } = {}) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.innerHTML = html;
-            b.setAttribute('aria-label', label);
-            b.className = `${base} ${current ? active : idle} ${disabled ? 'pointer-events-none opacity-40' : ''}`;
-            if (current) b.setAttribute('aria-current', 'page');
-            if (disabled) b.disabled = true;
-            b.addEventListener('click', () => goToPage(page));
-            pagerEl.append(b);
-        };
-
-        add(arrow('m15 18-6-6 6-6'), 'Previous page', state.page - 1, { disabled: state.page === 1 });
-
-        // show every page when there are few; otherwise first, last and the pages around the current one
-        const shown = pages <= 7
-            ? new Set(Array.from({ length: pages }, (_, i) => i + 1))
-            : new Set([1, pages, state.page - 1, state.page, state.page + 1]);
-        let last = 0;
-        for (let n = 1; n <= pages; n++) {
-            if (!shown.has(n)) continue;
-            if (n - last > 1) {
-                const gap = document.createElement('span');
-                gap.textContent = '\u2026';
-                gap.className = 'px-1 text-muted';
-                pagerEl.append(gap);
-            }
-            add(String(n), `Page ${n}`, n, { current: n === state.page });
-            last = n;
-        }
-
-        add(arrow('m9 18 6-6-6-6'), 'Next page', state.page + 1, { disabled: state.page === pages });
-    }
-
-    function goToPage(page) {
-        state.page = page;
-        render();
-        resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    // ---------- details popup ----------
-    function openDialog(id) {
-        const v = vendors.find((x) => x.id === id);
-        if (!v) return;
-        const style = CATEGORY_STYLE[v.category] || FALLBACK_STYLE;
-        const set = (name, text) => (dialog.querySelector(`[data-d="${name}"]`).textContent = text);
-
-        dialog.querySelector('[data-d="image"]').style.background = style.bg;
-        dialog.querySelector('[data-d="icon"]').innerHTML = style.icon;
-        set('category', categoryLabels[v.category] || v.category);
-        set('name', v.name);
-        set('location', (locationLabels[v.location] || v.location) + (v.islandWide ? ' \u00B7 travels island-wide' : ''));
-        set('rating', v.rating.toFixed(1));
-        set('reviews', `(${v.reviews} reviews)`);
-        set('description', v.description);
-        set('price', formatPrice(v.price));
-        set('priceNote', v.priceNote);
-        dialog.querySelector('[data-d="highlights"]').replaceChildren(...v.highlights.map((h) => {
-            const li = document.createElement('li');
-            li.className = 'rounded-full bg-success-bg px-2.5 py-1 text-[10.5px] font-semibold text-success-ink';
-            li.textContent = h;
-            return li;
-        }));
-        dialog.showModal();
-    }
-
-    // ---------- small utilities ----------
-    function describeSearch() {
-        const parts = [];
-        if (state.category) parts.push(`for ${categoryLabels[state.category]}`);
-        if (state.location) parts.push(`in ${locationLabels[state.location]}`);
-        return parts.length ? ` ${parts.join(' ')}` : '';
-    }
-
-    let toastTimer;
-    function showToast(message) {
-        toast.textContent = message;
-        toast.setAttribute('data-show', '');
+    // ---------- Toast helper ----------
+    const toastEl = document.querySelector('[data-toast]');
+    let toastTimer = null;
+    function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-visible');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.removeAttribute('data-show'), 3200);
+        toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2600);
     }
 
-    function formatPrice(n) {
-        return `LKR ${n.toLocaleString('en-US')}`;
-    }
+    // ---------- Persistent UI state across server refreshes ----------
+    let currentView = 'grid';
+    const compareMap = new Map(); // vendorId (string) => { id, name, bg }
+    const MAX_COMPARE = 4;
+    let activeAbort = null;
 
-    function priceLabel(key) {
-        return { 'under-100k': 'Under LKR 100,000', '100k-300k': 'LKR 100,000\u2013300,000', '300k-750k': 'LKR 300,000\u2013750,000', 'over-750k': 'Over LKR 750,000' }[key];
-    }
+    // ---------- Form & control references ----------
+    const form = $('[data-search-form]');
+    const queryInput = $('[data-query-input]');
+    const queryClearBtn = $('[data-query-clear]');
+    const regionSelect = $('[data-region-select]');
+    const dateInput = $('[data-date-input]');
+    const budgetSlider = $('[data-budget-slider]');
+    const budgetReadout = $('[data-budget-readout]');
+    const budgetPresets = $$('[data-budget-preset]');
+    const availCheckbox = $('[data-avail-toggle] input');
+    const hiddenCategory = $('[data-hidden-category]');
+    const hiddenSpecialty = $('[data-hidden-specialty]');
+    const hiddenTopRated = $('[data-hidden-top-rated]');
+    const hiddenSavedOnly = $('[data-hidden-saved-only]');
+    const hiddenSort = $('[data-hidden-sort]');
 
-    function formatDate(iso) {
+    const savedHeaderBtn = document.querySelector('[data-saved-filter]');
+    const savedCountBadge = document.querySelector('[data-saved-count]');
+    const tray = $('[data-compare-tray]');
+    const compareModal = document.querySelector('[data-compare-modal]');
+    const compareBody = document.querySelector('[data-compare-body]');
+    const previewModal = document.querySelector('[data-preview-modal]');
+    const previewBody = document.querySelector('[data-preview-body]');
+
+    const fmtLKR = (val) =>
+        val >= budgetMax
+            ? `Any Budget (Up to LKR ${budgetMax.toLocaleString('en-US')}+)`
+            : `Up to LKR ${Number(val).toLocaleString('en-US')}`;
+
+    const fmtDate = (iso) => {
+        if (!iso) return 'Selected Date';
         const [y, m, d] = iso.split('-').map(Number);
-        return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+        return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+        });
+    };
+
+    function updateBudgetUI(val) {
+        const num = Number(val);
+        if (budgetReadout) budgetReadout.textContent = fmtLKR(num);
+        if (budgetSlider) budgetSlider.value = String(num);
+        budgetPresets.forEach((btn) => {
+            press(btn, Number(btn.dataset.budgetPreset) === num);
+        });
     }
+
+    function updateDateLabels() {
+        const val = dateInput?.value || '';
+        const text = val ? fmtDate(val) : 'Selected Date';
+        $$('[data-date-label]').forEach((el) => (el.textContent = text));
+    }
+
+    function buildQueryUrl(page = null) {
+        const params = new URLSearchParams();
+        const q = (queryInput?.value || '').trim();
+        const location = regionSelect?.value || 'all';
+        const date = dateInput?.value || '';
+        const maxBudget = Number(budgetSlider?.value || budgetMax);
+        const category = (hiddenCategory?.value || '').trim();
+        const specialty = (hiddenSpecialty?.value || '').trim();
+        const topRated = hiddenTopRated?.value === '1';
+        const savedOnly = hiddenSavedOnly?.value === '1';
+        const sort = (hiddenSort?.value || '').trim();
+        const availableOnly = Boolean(availCheckbox?.checked);
+
+        if (q) params.set('q', q);
+        if (category) params.set('category', category);
+        if (location && location !== 'all') params.set('location', location);
+        if (date) params.set('date', date);
+        if (maxBudget < budgetMax) params.set('max_budget', String(maxBudget));
+        if (availableOnly && date) params.set('available_only', '1');
+        if (topRated) params.set('top_rated', '1');
+        if (savedOnly) params.set('saved_only', '1');
+        if (specialty) params.set('specialty', specialty);
+        if (sort && sort !== 'recommended') params.set('sort', sort);
+        if (page && Number(page) > 1) params.set('page', String(page));
+
+        const qs = params.toString();
+        return qs ? `${baseUrl}?${qs}` : baseUrl;
+    }
+
+    function syncControlsFromUrl(urlString) {
+        const url = new URL(urlString, window.location.origin);
+        const p = url.searchParams;
+
+        if (queryInput) queryInput.value = p.get('q') || '';
+        if (queryClearBtn) queryClearBtn.hidden = !(queryInput?.value || '').length;
+        if (regionSelect) regionSelect.value = p.get('location') || 'all';
+        if (dateInput) dateInput.value = p.get('date') || '';
+        updateDateLabels();
+
+        const mb = p.get('max_budget') ? Number(p.get('max_budget')) : budgetMax;
+        updateBudgetUI(mb);
+
+        if (availCheckbox) availCheckbox.checked = p.get('available_only') === '1';
+        if (hiddenCategory) hiddenCategory.value = p.get('category') || '';
+        if (hiddenSpecialty) hiddenSpecialty.value = p.get('specialty') || '';
+        if (hiddenTopRated) hiddenTopRated.value = p.get('top_rated') === '1' ? '1' : '';
+        if (hiddenSavedOnly) hiddenSavedOnly.value = p.get('saved_only') === '1' ? '1' : '';
+        if (hiddenSort) hiddenSort.value = p.get('sort') || '';
+
+        const activeCat = hiddenCategory?.value || '';
+        $$('[data-cat]').forEach((tile) => {
+            if (tile.dataset.cat !== '') {
+                press(tile, tile.dataset.cat === activeCat);
+            }
+        });
+
+        press(savedHeaderBtn, hiddenSavedOnly?.value === '1');
+    }
+
+    function restoreGridViewAndCompareCheckboxes() {
+        const grid = $('[data-grid]');
+        if (grid) {
+            grid.dataset.view = currentView;
+        }
+        $$('[data-view]').forEach((btn) => {
+            if (btn !== grid) press(btn, btn.dataset.view === currentView);
+        });
+        $$('[data-compare]').forEach((box) => {
+            box.checked = compareMap.has(box.dataset.compare);
+        });
+    }
+
+    async function loadDirectoryUrl(urlString, { scrollToResults = false, pushHistory = false } = {}) {
+        const resultsRegion = $('[data-results-region]');
+        const specialtiesRegion = $('[data-specialties-region]');
+        if (!resultsRegion) {
+            window.location.href = urlString;
+            return;
+        }
+
+        if (activeAbort) activeAbort.abort();
+        activeAbort = new AbortController();
+
+        resultsRegion.style.opacity = '0.55';
+        resultsRegion.style.transition = 'opacity 150ms ease';
+
+        try {
+            const response = await fetch(urlString, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html' },
+                signal: activeAbort.signal,
+            });
+            if (!response.ok) throw new Error('Failed to load directory');
+
+            const html = await response.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+
+            const nextResults = doc.querySelector('[data-results-region]');
+            const nextSpecialties = doc.querySelector('[data-specialties-region]');
+            const nextBreadcrumb = doc.querySelector('nav[aria-label="Breadcrumb"]');
+            const currentBreadcrumb = document.querySelector('nav[aria-label="Breadcrumb"]');
+
+            if (nextResults) {
+                resultsRegion.innerHTML = nextResults.innerHTML;
+            }
+            if (specialtiesRegion && nextSpecialties) {
+                specialtiesRegion.innerHTML = nextSpecialties.innerHTML;
+            }
+            if (currentBreadcrumb && nextBreadcrumb) {
+                currentBreadcrumb.innerHTML = nextBreadcrumb.innerHTML;
+            }
+
+            if (pushHistory) {
+                window.history.pushState({}, '', urlString);
+            } else {
+                window.history.replaceState({}, '', urlString);
+            }
+
+            syncControlsFromUrl(urlString);
+            restoreGridViewAndCompareCheckboxes();
+
+            if (scrollToResults) {
+                resultsRegion.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                window.location.href = urlString;
+            }
+        } finally {
+            resultsRegion.style.opacity = '1';
+        }
+    }
+
+    // ---------- Debounced search & slider handlers ----------
+    let searchTimer = null;
+    queryInput?.addEventListener('input', () => {
+        if (queryClearBtn) queryClearBtn.hidden = !queryInput.value.length;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            loadDirectoryUrl(buildQueryUrl());
+        }, 300);
+    });
+
+    queryClearBtn?.addEventListener('click', () => {
+        if (queryInput) {
+            queryInput.value = '';
+            queryInput.focus();
+        }
+        queryClearBtn.hidden = true;
+        loadDirectoryUrl(buildQueryUrl());
+    });
+
+    form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadDirectoryUrl(buildQueryUrl(), { scrollToResults: true, pushHistory: true });
+    });
+
+    regionSelect?.addEventListener('change', () => {
+        loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+    });
+
+    dateInput?.addEventListener('change', () => {
+        updateDateLabels();
+        loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+    });
+
+    let budgetTimer = null;
+    budgetSlider?.addEventListener('input', () => {
+        updateBudgetUI(budgetSlider.value);
+        clearTimeout(budgetTimer);
+        budgetTimer = setTimeout(() => {
+            loadDirectoryUrl(buildQueryUrl());
+        }, 250);
+    });
+
+    budgetPresets.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            updateBudgetUI(btn.dataset.budgetPreset);
+            loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+        });
+    });
+
+    availCheckbox?.addEventListener('change', () => {
+        if (availCheckbox.checked && !dateInput?.value) {
+            availCheckbox.checked = false;
+            dateInput?.focus();
+            showToast('Please select a wedding date first to filter availability');
+            return;
+        }
+        loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+    });
+
+    // ---------- Category expand toggle & category selection ----------
+    const toggleCatsBtn = $('[data-toggle-cats]');
+    const extraCats = $$('[data-cat-extra]');
+    let catsExpanded = toggleCatsBtn?.getAttribute('aria-expanded') === 'true';
+
+    toggleCatsBtn?.addEventListener('click', () => {
+        catsExpanded = !catsExpanded;
+        extraCats.forEach((tile) => (tile.hidden = !catsExpanded));
+        toggleCatsBtn.setAttribute('aria-expanded', String(catsExpanded));
+        const labelSpan = toggleCatsBtn.querySelector('[data-toggle-cats-label]');
+        if (labelSpan) {
+            labelSpan.textContent = catsExpanded ? 'Show fewer categories' : 'Show all 22 categories';
+        }
+    });
+
+    root.addEventListener('click', (e) => {
+        // Category tile click (toggle off if clicking already active category)
+        const catBtn = e.target.closest('[data-cat]');
+        if (catBtn) {
+            const clicked = catBtn.dataset.cat;
+            const current = hiddenCategory?.value || '';
+            if (hiddenCategory) hiddenCategory.value = clicked === current ? '' : clicked;
+            if (hiddenSpecialty) hiddenSpecialty.value = '';
+            loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+            return;
+        }
+
+        // Specialty pill click
+        const specBtn = e.target.closest('[data-spec]');
+        if (specBtn) {
+            if (hiddenSpecialty) hiddenSpecialty.value = specBtn.dataset.spec || '';
+            loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+            return;
+        }
+
+        // 4.8+ Rated toggle
+        const ratingBtn = e.target.closest('[data-rating-filter]');
+        if (ratingBtn) {
+            const next = hiddenTopRated?.value !== '1';
+            if (hiddenTopRated) hiddenTopRated.value = next ? '1' : '';
+            loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+            return;
+        }
+
+        // Grid / List view toggle
+        const viewBtn = e.target.closest('[data-view]');
+        if (viewBtn && !viewBtn.hasAttribute('data-grid')) {
+            currentView = viewBtn.dataset.view;
+            restoreGridViewAndCompareCheckboxes();
+            return;
+        }
+
+        // Chip removal, reset links, pagination links
+        const ajaxLink = e.target.closest('[data-chip-link], [data-reset-link], [data-page-link]');
+        if (ajaxLink) {
+            e.preventDefault();
+            const isPage = ajaxLink.hasAttribute('data-page-link');
+            loadDirectoryUrl(ajaxLink.href, { scrollToResults: isPage, pushHistory: true });
+            return;
+        }
+
+        // Save heart toggle -> POST /vendors/{vendor}/save
+        const heart = e.target.closest('[data-save]');
+        if (heart) {
+            handleToggleSave(heart);
+            return;
+        }
+
+        // View Packages -> GET /vendors/{slug}
+        const viewVendorBtn = e.target.closest('[data-view-vendor]');
+        if (viewVendorBtn) {
+            e.preventDefault();
+            openVendorQuickView(viewVendorBtn.dataset.detailUrl);
+        }
+    });
+
+    // Sort dropdown (delegated because results region refreshes)
+    root.addEventListener('change', (e) => {
+        const sortSel = e.target.closest('[data-sort]');
+        if (sortSel) {
+            if (hiddenSort) hiddenSort.value = sortSel.value === 'recommended' ? '' : sortSel.value;
+            loadDirectoryUrl(buildQueryUrl(), { pushHistory: true });
+            return;
+        }
+
+        // Compare checkboxes
+        const box = e.target.closest('[data-compare]');
+        if (box) {
+            const id = box.dataset.compare;
+            if (box.checked) {
+                if (compareMap.size >= MAX_COMPARE) {
+                    box.checked = false;
+                    showToast(`You can compare up to ${MAX_COMPARE} vendors at a time`);
+                    return;
+                }
+                compareMap.set(id, { id, name: box.dataset.name, bg: box.dataset.bg });
+            } else {
+                compareMap.delete(id);
+            }
+            renderTray();
+        }
+    });
+
+    // Header Saved Shortlist filter button
+    savedHeaderBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        const next = hiddenSavedOnly?.value !== '1';
+        if (hiddenSavedOnly) hiddenSavedOnly.value = next ? '1' : '';
+        press(savedHeaderBtn, next);
+        loadDirectoryUrl(buildQueryUrl(), { scrollToResults: next, pushHistory: true });
+        if (next) showToast('Showing your saved vendors');
+    });
+
+    // Browser Back / Forward support
+    window.addEventListener('popstate', () => {
+        loadDirectoryUrl(window.location.href, { pushHistory: false });
+    });
+
+    // ---------- Persistent Save Shortlist (Backend POST) ----------
+    async function handleToggleSave(heart) {
+        const saveUrl = heart.dataset.saveUrl;
+        if (!saveUrl) return;
+
+        heart.disabled = true;
+        try {
+            const res = await fetch(saveUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            if (!res.ok) throw new Error('Save failed');
+            const data = await res.json();
+
+            press(heart, Boolean(data.saved));
+
+            if (savedCountBadge) {
+                savedCountBadge.textContent = String(data.count);
+                savedCountBadge.hidden = data.count === 0;
+            }
+            if (savedHeaderBtn) {
+                savedHeaderBtn.setAttribute('aria-label', `Saved vendors (${data.count})`);
+            }
+
+            showToast(
+                data.saved
+                    ? `Saved ${data.vendor_name} to shortlist`
+                    : `Removed ${data.vendor_name} from shortlist`
+            );
+
+            // If viewing saved-only shortlist and user unsaved an item, refresh list from backend
+            if (!data.saved && hiddenSavedOnly?.value === '1') {
+                loadDirectoryUrl(buildQueryUrl());
+            }
+        } catch {
+            showToast('Could not update saved shortlist. Please try again.');
+        } finally {
+            heart.disabled = false;
+        }
+    }
+
+    // ---------- Compare Tray & Backend Compare Modal ----------
+    function renderTray() {
+        if (!tray) return;
+        const selected = [...compareMap.values()];
+        tray.hidden = selected.length === 0;
+        if (!selected.length) return;
+
+        const noun = tray.dataset.noun || 'Vendors';
+        $('[data-tray-title]', tray).textContent = `${selected.length} ${selected.length === 1 ? noun.replace(/s$/, '') : noun} Selected`;
+        $('[data-tray-count]', tray).textContent = `${selected.length} of ${MAX_COMPARE} Max`;
+        $('[data-tray-names]', tray).textContent = selected.map((v) => v.name).join(' • ');
+        $('[data-tray-n]', tray).textContent = String(selected.length);
+        $('[data-tray-go]', tray).disabled = selected.length < 2;
+
+        const avatars = $('[data-tray-avatars]', tray);
+        avatars.replaceChildren(
+            ...selected.map((v) => {
+                const dot = document.createElement('span');
+                dot.className =
+                    'inline-flex size-9 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold text-white shadow-sm';
+                dot.style.background = v.bg;
+                dot.textContent = v.name.trim().charAt(0);
+                return dot;
+            })
+        );
+    }
+
+    $('[data-tray-clear]', tray ?? root)?.addEventListener('click', () => {
+        compareMap.clear();
+        $$('[data-compare]').forEach((c) => (c.checked = false));
+        renderTray();
+    });
+
+    $('[data-tray-go]', tray ?? root)?.addEventListener('click', async () => {
+        if (compareMap.size < 2 || !compareModal || !compareBody) return;
+
+        const ids = [...compareMap.keys()].join(',');
+        const params = new URLSearchParams({ ids });
+        if (dateInput?.value) params.set('date', dateInput.value);
+
+        compareBody.innerHTML = '<p class="py-8 text-center text-[13px] text-muted">Loading live comparison data...</p>';
+        compareModal.hidden = false;
+
+        try {
+            const res = await fetch(`${compareUrl}?${params.toString()}`, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) throw new Error('Compare failed');
+            const { vendors } = await res.json();
+
+            if (!vendors || vendors.length < 2) {
+                compareBody.innerHTML = '<p class="py-6 text-center text-[13px] text-muted">Select at least two approved vendors to compare.</p>';
+                return;
+            }
+
+            const headers = vendors
+                .map((v) => `<td class="font-serif text-[16px] font-semibold text-wine-dark">${escapeHtml(v.name)}</td>`)
+                .join('');
+            const categories = vendors.map((v) => `<td class="text-muted">${escapeHtml(v.category)}</td>`).join('');
+            const prices = vendors
+                .map(
+                    (v) =>
+                        `<td><strong class="font-semibold text-ink">LKR ${Number(v.starting_price).toLocaleString('en-US')}</strong>${
+                            v.price_note ? `<span class="mt-0.5 block text-[11px] text-muted">${escapeHtml(v.price_note)}</span>` : ''
+                        }</td>`
+                )
+                .join('');
+            const ratings = vendors
+                .map(
+                    (v) =>
+                        `<td><strong class="text-ink">★ ${escapeHtml(v.rating)}</strong> <span class="text-muted">(${escapeHtml(v.reviews_count)} reviews)</span></td>`
+                )
+                .join('');
+            const locs = vendors.map((v) => `<td class="text-muted">${escapeHtml(v.location)}</td>`).join('');
+            const avail = vendors
+                .map((v) => {
+                    if (!v.checked_date) return '<td class="text-muted">Select a wedding date to check</td>';
+                    return `<td>${v.is_available ? `Open on ${escapeHtml(fmtDate(v.checked_date))}` : `Booked on ${escapeHtml(fmtDate(v.checked_date))}`}</td>`;
+                })
+                .join('');
+            const tags = vendors
+                .map((v) => `<td class="text-muted">${escapeHtml((v.tags || []).join(', ') || '—')}</td>`)
+                .join('');
+
+            compareBody.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="ux-compare-table">
+                        <tbody>
+                            <tr><th>Vendor</th>${headers}</tr>
+                            <tr><th>Category</th>${categories}</tr>
+                            <tr><th>Starting Price</th>${prices}</tr>
+                            <tr><th>Rating</th>${ratings}</tr>
+                            <tr><th>Coverage Area</th>${locs}</tr>
+                            <tr><th>Availability</th>${avail}</tr>
+                            <tr><th>Specialties</th>${tags}</tr>
+                        </tbody>
+                    </table>
+                </div>`;
+        } catch {
+            compareBody.innerHTML = '<p class="py-6 text-center text-[13px] text-[#b3303f]">Unable to load comparison right now. Please try again.</p>';
+        }
+    });
+
+    // ---------- Quick-View Vendor Modal & Real Quote Inquiry Form ----------
+    async function openVendorQuickView(detailUrl) {
+        if (!detailUrl || !previewModal || !previewBody) return;
+
+        const url = new URL(detailUrl, window.location.origin);
+        if (dateInput?.value) url.searchParams.set('date', dateInput.value);
+
+        previewBody.innerHTML = '<p class="py-10 text-center text-[13px] text-muted">Loading vendor packages...</p>';
+        previewModal.hidden = false;
+
+        try {
+            const res = await fetch(url.toString(), {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) throw new Error('Load failed');
+            const v = await res.json();
+
+            const tagPills = (v.tags || [])
+                .map(
+                    (t) =>
+                        `<span class="rounded-md bg-[#f3efe9] px-2.5 py-1 text-[11px] font-medium text-[#5b4a4f]">${escapeHtml(t)}</span>`
+                )
+                .join('');
+
+            const packageCards = (v.packages || [])
+                .map(
+                    (pkg) => `
+                    <div class="rounded-lg bg-white p-3 shadow-xs ${pkg.featured ? 'ux-pkg-featured' : ''}">
+                        <span class="block text-[11px] font-semibold ${pkg.featured ? 'text-wine' : 'text-muted'}">${escapeHtml(pkg.tier)}</span>
+                        <strong class="mt-1 block font-serif text-[16px] text-wine-dark">LKR ${Number(pkg.price).toLocaleString('en-US')}</strong>
+                        <span class="mt-1 block text-[11px] text-muted">${escapeHtml(pkg.summary)}</span>
+                    </div>`
+                )
+                .join('');
+
+            const availText = v.checked_date
+                ? v.is_available
+                    ? `Available for ${escapeHtml(fmtDate(v.checked_date))}`
+                    : `Booked on ${escapeHtml(fmtDate(v.checked_date))} — ask about alternate dates`
+                : 'Select a wedding date to verify live availability';
+
+            const defaultName = escapeHtml(root.dataset.userName || '');
+            const defaultEmail = escapeHtml(root.dataset.userEmail || '');
+            const defaultPhone = escapeHtml(root.dataset.userPhone || '');
+            const defaultDate = escapeHtml(v.checked_date || dateInput?.value || '');
+
+            const bannerHtml = v.cover_image_url
+                ? `<div class="relative mb-4 h-[176px] overflow-hidden rounded-xl" style="background:${escapeHtml(v.card_gradient || '')}">
+                        <img src="${escapeHtml(v.cover_image_url)}" alt="${escapeHtml(v.name)}" class="size-full object-cover object-center">
+                        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"></div>
+                        <span class="absolute bottom-3 left-3 rounded-full bg-white/92 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.05em] text-wine-dark shadow-xs">${escapeHtml(v.category)}</span>
+                   </div>`
+                : '';
+
+            previewBody.innerHTML = `
+                ${bannerHtml}
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="text-[11.5px] font-semibold text-gold-ink">${escapeHtml(v.category)} • ${escapeHtml(v.location)}</p>
+                        <h3 class="mt-1 font-serif text-[22px] font-bold text-wine-dark">${escapeHtml(v.name)}</h3>
+                    </div>
+                    <span class="inline-flex items-center gap-1 rounded-lg bg-gold-bg/70 px-2.5 py-1 text-[12px] font-bold text-ink">
+                        ★ ${escapeHtml(v.rating)} <span class="font-medium text-muted">(${escapeHtml(v.reviews_count)})</span>
+                    </span>
+                </div>
+                <p class="mt-3 text-[13px] leading-relaxed text-muted">${escapeHtml(v.description || '')}</p>
+                ${tagPills ? `<div class="mt-4 flex flex-wrap gap-2">${tagPills}</div>` : ''}
+                <div class="ux-pkg-box">
+                    <h4 class="text-[12px] font-bold uppercase tracking-[.05em] text-wine-dark">Packages &amp; Pricing</h4>
+                    <div class="mt-3 grid gap-2.5 sm:grid-cols-3">${packageCards}</div>
+                </div>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted">
+                    <span>${availText}</span>
+                    ${v.contact_phone ? `<span class="font-medium text-ink">${escapeHtml(v.contact_phone)}</span>` : ''}
+                </div>
+                <form data-inquiry-form action="${escapeHtml(v.inquire_url)}" method="POST" class="mt-5 space-y-3 border-t border-line pt-4">
+                    <h4 class="text-[13px] font-bold text-wine-dark">Request Availability &amp; Quote</h4>
+                    <div data-inquiry-error hidden class="rounded-lg bg-[#fde3e3] px-3 py-2 text-[12px] font-medium text-[#b3303f]"></div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <input type="text" name="couple_name" value="${defaultName}" required placeholder="Your name (e.g. Amaya & Kavinda)"
+                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
+                        <input type="email" name="email" value="${defaultEmail}" required placeholder="Email address"
+                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <input type="tel" name="phone" value="${defaultPhone}" required placeholder="Phone / WhatsApp"
+                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
+                        <input type="date" name="wedding_date" value="${defaultDate}"
+                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
+                        <select name="package_tier" class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
+                            <option value="Essential">Essential Tier</option>
+                            <option value="Signature" selected>Signature Tier</option>
+                            <option value="Complete">Complete Tier</option>
+                        </select>
+                    </div>
+                    <textarea name="message" rows="3" required minlength="10"
+                              placeholder="Share your venue, guest count, ceremony type, and any questions..."
+                              class="w-full rounded-lg bg-[#f6f2ee] p-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15"></textarea>
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" data-modal-close class="h-10 rounded-full bg-chip px-4 text-[12px] font-semibold text-wine-dark hover:bg-[#ead8d4]">Cancel</button>
+                        <button type="submit" data-inquiry-submit
+                                class="inline-flex h-10 items-center rounded-full bg-wine-dark px-5 text-[12.5px] font-semibold text-white transition hover:bg-wine disabled:opacity-60">
+                            Send Inquiry
+                        </button>
+                    </div>
+                </form>`;
+        } catch {
+            previewBody.innerHTML = '<p class="py-8 text-center text-[13px] text-[#b3303f]">Unable to load vendor details. Please try again.</p>';
+        }
+    }
+
+    // Submit real quote inquiry -> POST /vendors/{vendor}/inquire
+    document.addEventListener('submit', async (e) => {
+        const inqForm = e.target.closest('[data-inquiry-form]');
+        if (!inqForm) return;
+        e.preventDefault();
+
+        const submitBtn = inqForm.querySelector('[data-inquiry-submit]');
+        const errBox = inqForm.querySelector('[data-inquiry-error]');
+        if (errBox) errBox.hidden = true;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Sending...';
+        }
+
+        try {
+            const formData = new FormData(inqForm);
+            const res = await fetch(inqForm.action, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: formData,
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                const firstErr = data.errors
+                    ? Object.values(data.errors).flat()[0]
+                    : data.message || 'Please check the form fields.';
+                if (errBox) {
+                    errBox.textContent = firstErr;
+                    errBox.hidden = false;
+                }
+                return;
+            }
+
+            if (previewModal) previewModal.hidden = true;
+            showToast(data.message || 'Inquiry sent successfully!');
+        } catch {
+            if (errBox) {
+                errBox.textContent = 'Network error. Please try again.';
+                errBox.hidden = false;
+            }
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Send Inquiry';
+            }
+        }
+    });
+
+    // Close modals on backdrop, close button, or Escape
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-modal-close]')) {
+            const backdrop = e.target.closest('.ux-modal-backdrop');
+            if (backdrop) backdrop.hidden = true;
+            return;
+        }
+        if (e.target.classList.contains('ux-modal-backdrop')) {
+            e.target.hidden = true;
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if (compareModal) compareModal.hidden = true;
+            if (previewModal) previewModal.hidden = true;
+        }
+    });
+
+    // Initial UI sync
+    updateBudgetUI(budgetSlider?.value || budgetMax);
+    updateDateLabels();
+    renderTray();
 }
