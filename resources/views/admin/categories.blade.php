@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Nuptial Category & Taxonomy Hierarchy - WeddingSphere Admin')
+@section('title', 'Categories & Subcategories - WeddingSphere Admin')
 
 @section('content')
 
@@ -31,28 +31,26 @@
 <div class="-mx-4 -mt-5 border-b border-line/50 bg-white px-4 pb-3.5 pt-[18px] sm:-mx-6 sm:px-6">
     <div class="mx-auto max-w-[1040px]">
         <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
-            <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin Console</a>
-            <x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
-            <a href="#" data-toast="Directory &amp; Governance - this section index is built in a later feature." class="transition hover:text-wine">Directory &amp; Governance</a>
+            <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin</a>
             <x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
             <strong class="font-semibold text-wine-dark">Categories &amp; Subcategories</strong>
         </nav>
 
         <div class="mt-1 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0 lg:flex-1">
-                <h1 class="font-serif text-[24px] font-semibold leading-[1.15] text-wine-dark sm:text-[26px] lg:whitespace-nowrap lg:text-[26px]">Nuptial Category &amp; Taxonomy Hierarchy</h1>
-                <p class="mt-1.5 text-[12.5px] leading-[1.55] text-[#4d4044] lg:max-w-[560px]">Configure and manage Sri Lanka's <span id="hdrCatCount">22</span> bespoke wedding service categories, subcategory specializations, platform commission rates, and mandatory artisan qualification rules.</p>
+                <h1 class="font-serif text-[24px] font-semibold leading-[1.15] text-wine-dark sm:text-[26px] lg:whitespace-nowrap">Categories &amp; Subcategories</h1>
+                <p class="mt-1.5 text-[12.5px] leading-[1.55] text-[#4d4044] lg:max-w-[560px]">Manage WeddingSphere's wedding service categories, subcategories, commission rates, and vendor requirements.</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-1 lg:shrink-0 lg:pt-1.5">
                 <button type="button" id="btnExport" class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
-                    <x-admin.icon name="download" :size="13" class="text-muted" /> Export Schema (JSON)
+                    <x-admin.icon name="download" :size="13" class="text-muted" /> Export Categories
                 </button>
-                <button type="button" id="btnReorder" aria-pressed="false" class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9] aria-pressed:bg-gold-bg aria-pressed:text-gold-ink">
-                    <x-admin.icon name="arrow-up-down" :size="13" class="text-muted" /> Reorder Display
+                <button type="button" id="btnReorder" aria-pressed="false" class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9] aria-pressed:bg-chip aria-pressed:text-ink">
+                    <x-admin.icon name="arrow-up-down" :size="13" class="text-muted" /> Reorder Categories
                 </button>
                 <button type="button" id="btnCreate" class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-4 text-[12px] font-medium text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                    <x-admin.icon name="circle-plus" :size="14" /> Create New Category
+                    <x-admin.icon name="circle-plus" :size="14" /> Add New Category
                 </button>
             </div>
         </div>
@@ -62,34 +60,34 @@
 <div class="mx-auto max-w-[1040px]">
 
     {{-- ================= Stat cards ================= --}}
-    <section class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Taxonomy summary">
+    <section class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Category summary">
         <article class="relative overflow-hidden rounded-xl bg-white px-[13px] pb-3 pt-[19px] shadow-[0_1px_3px_rgba(92,19,46,.06)]">
             <span class="pointer-events-none absolute -bottom-5 -right-3 size-[58px] rounded-full bg-[#f2edef]"></span>
-            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-[#f8e9e8] text-wine-dark"><x-admin.icon name="workflow" :size="15" /></span>
-            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Master Categories</p>
+            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-bg-soft text-wine"><x-admin.icon name="workflow" :size="15" /></span>
+            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Total Categories</p>
             <p class="mt-1.5 flex items-baseline gap-2">
                 <span id="statMaster" class="font-serif text-[26px] font-semibold leading-none text-wine-dark">22</span>
-                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-[#3b7a52]"><x-admin.icon name="circle-check" :size="11" /> 100% Active</span>
+                <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3b7a52]"><x-admin.icon name="circle-check" :size="11" /> 100% Active</span>
             </p>
-            <p class="mt-2 text-[10.5px] text-muted">Tier-1 catalog taxonomy coverage</p>
+            <p class="mt-2 text-[10.5px] text-muted">All categories currently active</p>
         </article>
 
         <article class="relative overflow-hidden rounded-xl bg-white px-[13px] pb-3 pt-[19px] shadow-[0_1px_3px_rgba(92,19,46,.06)]">
             <span class="pointer-events-none absolute -bottom-5 -right-3 size-[58px] rounded-full bg-[#f2edef]"></span>
-            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-gold-bg text-gold-ink"><x-admin.icon name="nodes" :size="15" /></span>
-            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Specialized Subcategories</p>
+            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-bg-soft text-wine"><x-admin.icon name="nodes" :size="15" /></span>
+            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Total Subcategories</p>
             <p class="mt-1.5 flex items-baseline gap-2">
-                <span id="statSubs" class="font-serif text-[26px] font-semibold leading-none text-gold-ink">148</span>
+                <span id="statSubs" class="font-serif text-[26px] font-semibold leading-none text-wine-dark">148</span>
                 <span class="text-[10px] text-muted">Across 9 provinces</span>
             </p>
-            <p class="mt-2 text-[10.5px] text-muted">+6 added this fiscal quarter</p>
+            <p class="mt-2 text-[10.5px] text-muted">+6 added this quarter</p>
         </article>
 
         <article class="relative overflow-hidden rounded-xl bg-white px-[13px] pb-3 pt-[19px] shadow-[0_1px_3px_rgba(92,19,46,.06)]">
             <span class="pointer-events-none absolute -bottom-5 -right-3 size-[58px] rounded-full bg-[#f2edef]"></span>
-            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-[#f8e9e8] text-wine-dark"><x-admin.icon name="percent" :size="15" /></span>
-            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Active Commission Corridor</p>
-            <p class="mt-1 flex items-baseline gap-1.5 font-serif font-semibold leading-none text-ink">
+            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-bg-soft text-wine"><x-admin.icon name="percent" :size="15" /></span>
+            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Commission Rate Range</p>
+            <p class="mt-1 flex items-baseline gap-1.5 font-serif font-semibold leading-none text-wine-dark">
                 <span id="statMin" class="text-[29px]">8.0%</span>
                 <span class="font-sans text-[10px] font-normal text-muted">to</span>
                 <span id="statMax" class="text-[29px]">12.0%</span>
@@ -98,14 +96,14 @@
         </article>
 
         <article class="relative overflow-hidden rounded-xl bg-white px-[13px] pb-3 pt-[19px] shadow-[0_1px_3px_rgba(92,19,46,.06)]">
-            <span class="pointer-events-none absolute -bottom-5 -right-3 size-[58px] rounded-full bg-[#fdf4df]"></span>
-            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-[#fbeee6] text-[#c8872a]"><x-admin.icon name="shield-check" :size="15" /></span>
-            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Mandatory Vetting Rules</p>
+            <span class="pointer-events-none absolute -bottom-5 -right-3 size-[58px] rounded-full bg-[#f2edef]"></span>
+            <span class="absolute right-3.5 top-3.5 inline-flex size-[30px] items-center justify-center rounded-lg bg-bg-soft text-wine"><x-admin.icon name="shield-check" :size="15" /></span>
+            <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Required Verification Rules</p>
             <p class="mt-1.5 flex items-center gap-2">
-                <span class="font-serif text-[26px] font-semibold leading-none text-[#d0902c]">18</span>
-                <span class="rounded bg-gold-bg px-1.5 py-[2px] text-[9px] font-bold text-gold-ink">DRC / CAA</span>
+                <span class="font-serif text-[26px] font-semibold leading-none text-wine-dark">18</span>
+                <span class="rounded bg-chip px-1.5 py-[2px] text-[9px] font-semibold text-muted">DRC / CAA</span>
             </p>
-            <p class="mt-2 text-[10.5px] text-muted">82% categories require state licensure</p>
+            <p class="mt-2 text-[10.5px] text-muted">82% of categories require regulatory licensing</p>
         </article>
     </section>
 
@@ -114,18 +112,18 @@
 
         {{-- ---------- LEFT COLUMN ---------- --}}
         <div class="min-w-0">
-            <section class="rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Master directory">
+            <section class="rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Category directory">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="flex flex-wrap items-center gap-2 font-serif text-[19px] font-medium leading-none text-wine-dark">
-                        Master Directory
-                        <span id="dirBadge" class="rounded-full bg-[#f6ebd2] px-2 py-[3px] font-sans text-[9.5px] font-bold text-gold-ink">22 Categories</span>
+                        Category Directory
+                        <span id="dirBadge" class="rounded-full bg-chip px-2 py-[3px] font-sans text-[9.5px] font-semibold text-muted">22 categories</span>
                     </h2>
-                    <span class="text-[10.5px] font-semibold text-muted">Drag to re-rank</span>
+                    <span class="text-[10.5px] font-medium text-muted">Drag to reorder categories</span>
                 </div>
 
                 <label class="mt-3 flex h-8 items-center gap-2.5 rounded-lg bg-field px-3 ring-1 ring-line/60 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/15">
                     <x-admin.icon name="search" :size="13" class="text-muted" />
-                    <input id="dirSearch" type="search" autocomplete="off" placeholder="Filter by category, compliance rule, tag..."
+                    <input id="dirSearch" type="search" autocomplete="off" placeholder="Search categories..."
                            class="min-w-0 flex-1 border-0 bg-transparent text-[11px] text-ink outline-none placeholder:text-muted-2">
                 </label>
 
@@ -133,23 +131,23 @@
 
                 <div id="dirEmpty" hidden class="px-4 py-10 text-center">
                     <p class="font-serif text-[16px] font-medium text-wine-dark">No categories match</p>
-                    <p class="mt-1 text-[11px] text-muted">Try another name, compliance rule or facet tag.</p>
+                    <p class="mt-1 text-[11px] text-muted">Try another name, rule or search filter.</p>
                 </div>
 
                 <div class="mt-3 flex items-center justify-between gap-3 px-0.5 text-[10.5px]">
-                    <span id="dirShowing" class="text-muted">Showing 7 of 22 Categories</span>
-                    <button type="button" id="dirToggle" class="inline-flex items-center gap-1 font-bold text-wine-dark transition hover:text-wine">
-                        <span id="dirToggleLabel">View All 22 Categories</span> <x-admin.icon name="arrow-right" :size="12" />
+                    <span id="dirShowing" class="text-muted">Showing 7 of 22 categories</span>
+                    <button type="button" id="dirToggle" class="inline-flex items-center gap-1 font-semibold text-wine-dark transition hover:text-wine">
+                        <span id="dirToggleLabel">View all 22 categories</span> <x-admin.icon name="arrow-right" :size="12" />
                     </button>
                 </div>
             </section>
 
-            <section class="mt-3 rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Regional compliance breakdown">
+            <section class="mt-3 rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Regional verification overview">
                 <div class="flex items-start justify-between gap-3">
-                    <h2 class="text-[13.5px] font-semibold text-wine-dark">Regional Compliance Breakdown</h2>
-                    <x-admin.icon name="shield-check" :size="15" class="text-gold-ink" />
+                    <h2 class="text-[13.5px] font-semibold text-wine-dark">Regional Verification Overview</h2>
+                    <x-admin.icon name="shield-check" :size="15" class="text-muted-2" />
                 </div>
-                <p class="mt-1.5 text-[10.5px] leading-relaxed text-muted">Cross-verifying 481 artisans registered in Western, Southern &amp; Central provinces against Sri Lanka Tourism Development Authority (SLTDA) registries.</p>
+                <p class="mt-1.5 text-[10.5px] leading-relaxed text-muted">Checking 481 artisans registered in the Western, Southern and Central provinces against Sri Lanka Tourism Development Authority (SLTDA) registries.</p>
                 <div class="mt-2.5 flex h-[7px] overflow-hidden rounded-full bg-chip">
                     <span class="bg-[#2f7a55]" style="width:78%"></span>
                     <span class="bg-[#d9962b]" style="width:14%"></span>
@@ -167,26 +165,30 @@
         <section class="min-w-0 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] sm:p-[18px]" aria-label="Category editor">
 
             {{-- header --}}
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
-                <span id="edIcon" class="inline-flex size-[38px] shrink-0 items-center justify-center rounded-xl bg-wine-dark text-white sm:mt-[3px]"></span>
+            <div class="flex flex-col gap-3">
+                <div class="flex items-start gap-3">
+                    <span id="edIcon" class="inline-flex size-[38px] shrink-0 items-center justify-center rounded-xl bg-wine-dark text-white sm:mt-[3px]"></span>
 
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-start justify-between gap-3">
-                        <h2 id="edTitle" class="max-w-[240px] font-serif text-[22px] font-semibold leading-[1.15] text-wine-dark sm:text-[23px]">Heritage Venues &amp; Luxury Estates</h2>
-                        <span class="mt-1 w-[66px] shrink-0 rounded-2xl bg-[#e1ede5] px-2 py-1 text-[9.5px] font-bold leading-[1.2] text-[#3b7a52]"><span id="edStatus">Active</span><br>Tier-1</span>
-                    </div>
-                    <div class="mt-1 flex items-start gap-2.5 text-[9px] leading-[1.3]">
-                        <span id="edSlug" class="w-[88px] break-words font-mono font-bold text-gold-ink">slug: heritage-venues</span>
-                        <i class="mt-1.5 size-[3px] shrink-0 rounded-full bg-muted-2"></i>
-                        <span id="edSid" class="w-[84px] break-words font-medium text-muted">System ID: #WSL-CAT-001</span>
-                        <i class="mt-1.5 size-[3px] shrink-0 rounded-full bg-muted-2"></i>
-                        <span class="w-[92px] font-semibold text-[#3b7a52]">Synced with Escrow Node</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-start justify-between gap-3">
+                            <h2 id="edTitle" class="max-w-[360px] font-serif text-[22px] font-semibold leading-[1.15] text-wine-dark sm:text-[23px]">Heritage Venues &amp; Luxury Estates</h2>
+                            <span class="mt-1 shrink-0 rounded-lg bg-[#e8efe9] px-2.5 py-1 text-[9.5px] font-semibold leading-[1.2] text-[#4f6f58]"><span id="edStatus">Active</span></span>
+                        </div>
+                        <div class="mt-1.5 flex flex-wrap items-start gap-x-2 gap-y-1 text-[9px] leading-[1.3]">
+                            <span id="edSlug" class="break-words font-mono font-medium text-muted-2">slug: heritage-venues</span>
+                            <i class="mt-1.5 size-[3px] shrink-0 rounded-full bg-muted-2/60"></i>
+                            <span id="edSid" class="break-words font-medium text-muted">Category ID: #WSL-CAT-001</span>
+                            <i class="mt-1.5 size-[3px] shrink-0 rounded-full bg-muted-2/60"></i>
+                            <span class="font-medium text-muted">Tier-1</span>
+                            <i class="mt-1.5 size-[3px] shrink-0 rounded-full bg-muted-2/60"></i>
+                            <span class="inline-flex items-center gap-1 font-medium text-muted"><i class="size-[4px] shrink-0 rounded-full bg-[#2f8f5b]"></i> Payment Settings Synced</span>
+                        </div>
                     </div>
                 </div>
 
-                <div role="tablist" class="flex w-full shrink-0 items-stretch gap-1 rounded-xl bg-[#f2ede5] p-1.5 sm:w-[166px]">
-                    <button type="button" role="tab" id="tabConfig" aria-selected="true" class="min-w-0 rounded-lg px-1.5 text-center text-[12px] leading-[1.2] text-muted transition aria-selected:bg-white aria-selected:px-3 aria-selected:py-2 aria-selected:text-[10.5px] aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-sm">Configuration</button>
-                    <button type="button" role="tab" id="tabHistory" aria-selected="false" class="min-w-0 flex-1 rounded-lg px-1.5 text-center text-[13px] leading-[1.2] text-muted transition aria-selected:bg-white aria-selected:px-3 aria-selected:py-2 aria-selected:text-[10.5px] aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-sm">Audit History</button>
+                <div role="tablist" class="flex w-full shrink-0 items-stretch gap-1 rounded-xl bg-[#f2ede5] p-1.5 sm:w-[248px] sm:self-end">
+                    <button type="button" role="tab" id="tabConfig" aria-selected="true" class="min-w-0 flex-1 whitespace-nowrap rounded-lg px-1.5 text-center text-[12px] leading-[1.2] text-muted transition aria-selected:bg-white aria-selected:px-2.5 aria-selected:py-2 aria-selected:text-[10.5px] aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-sm">Category Details</button>
+                    <button type="button" role="tab" id="tabHistory" aria-selected="false" class="min-w-0 flex-1 whitespace-nowrap rounded-lg px-1.5 text-center text-[12px] leading-[1.2] text-muted transition aria-selected:bg-white aria-selected:px-2.5 aria-selected:py-2 aria-selected:text-[10.5px] aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-sm">Change History</button>
                 </div>
             </div>
 
@@ -198,72 +200,72 @@
                     <div>
                         <label for="fName" class="block text-[10.5px] font-semibold text-ink">Category Name (English) <span class="text-[#c43d4b]">*</span></label>
                         <input id="fName" type="text" autocomplete="off" class="mt-1.5 h-[30px] w-full rounded-md border-0 bg-white px-3 text-[12px] text-ink outline-none ring-1 ring-transparent transition focus:ring-2 focus:ring-wine/25 aria-invalid:ring-2 aria-invalid:ring-[#c43d4b]/50">
-                        <p class="mt-1.5 text-[10px] text-muted">Primary display across international booking interfaces</p>
+                        <p class="mt-1.5 text-[10px] text-muted">Shown across the booking interfaces</p>
                     </div>
                     <div>
                         <label for="fSinhala" class="block text-[10.5px] font-semibold text-ink">Category Name (Sinhala Display)</label>
                         <input id="fSinhala" type="text" autocomplete="off" lang="si" class="mt-1.5 h-[30px] w-full rounded-md border-0 bg-white px-3 text-[12px] text-ink outline-none ring-1 ring-transparent transition focus:ring-2 focus:ring-wine/25">
-                        <p class="mt-1.5 text-[10px] text-muted">Rendered for local couple concierge portals</p>
+                        <p class="mt-1.5 text-[10px] text-muted">Shown to local couples</p>
                     </div>
                     <div>
                         <div class="flex items-baseline justify-between gap-2">
-                            <label for="fComm" class="text-[10.5px] font-semibold text-ink">Default Platform Commission Rate</label>
-                            <span class="text-[8.5px] font-bold text-gold-ink">Category Standard</span>
+                            <label for="fComm" class="text-[10.5px] font-semibold text-ink">Default Commission Rate</label>
+                            <span class="text-[8.5px] font-medium text-muted-2">Category default</span>
                         </div>
                         <div class="relative mt-1.5">
                             <input id="fComm" type="number" min="0" max="30" step="0.5" inputmode="decimal" class="h-[30px] w-full rounded-md border-0 bg-white pl-3 pr-8 text-[12.5px] font-semibold text-ink outline-none ring-1 ring-transparent transition focus:ring-2 focus:ring-wine/25 aria-invalid:ring-2 aria-invalid:ring-[#c43d4b]/50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
                             <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-ink">%</span>
                         </div>
-                        <p class="mt-1.5 text-[10px] text-muted">Auto-deducted at post-event milestone clearance</p>
+                        <p class="mt-1.5 text-[10px] text-muted">Deducted automatically after the event</p>
                     </div>
-                    <div>
-                        <label for="fMile" class="block text-[10.5px] font-semibold text-ink">Escrow Settlement Milestone</label>
+                    <div class="sm:col-span-2">
+                        <label for="fMile" class="block text-[10.5px] font-semibold text-ink">Booking Payment Schedule</label>
                         <div class="relative mt-1.5 flex h-[30px] items-center justify-between gap-2 rounded-md bg-white px-3 ring-1 ring-transparent transition focus-within:ring-2 focus-within:ring-wine/25">
-                            <span id="mileName" class="truncate text-[10.5px] font-bold text-ink">SafeHaven 3-Step Milestone</span>
-                            <span id="mileChip" class="shrink-0 rounded bg-gold-bg px-2 py-[2px] text-[9.5px] font-bold text-gold-ink">40% / 40% / 20%</span>
-                            <select id="fMile" aria-label="Escrow settlement milestone" class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-                                <option value="3">SafeHaven 3-Step Milestone</option>
-                                <option value="2">SafeHaven 2-Step Milestone</option>
-                                <option value="1">SafeHaven Single Release</option>
+                            <span id="mileName" class="truncate text-[10.5px] font-semibold text-ink">Three-Stage Payment Schedule</span>
+                            <span id="mileChip" class="shrink-0 rounded bg-chip px-1.5 py-[2px] text-[9px] font-semibold text-ink sm:px-2 sm:text-[9.5px]">40% / 40% / 20%</span>
+                            <select id="fMile" aria-label="Booking payment schedule" class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+                                <option value="3">Three-Stage Payment Schedule</option>
+                                <option value="2">Two-Stage Payment Schedule</option>
+                                <option value="1">Single Release Payment Schedule</option>
                             </select>
                         </div>
                         <p id="mileNote" class="mt-1.5 text-[10px] text-muted">Deposit 40% &bull; 30d Prior 40% &bull; Post-Event 20%</p>
                     </div>
                 </div>
 
-                {{-- mandatory qualification gates --}}
+                {{-- required vendor qualifications --}}
                 <div class="mt-6 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div class="min-w-0">
-                        <h3 class="font-serif text-[20px] font-medium leading-tight text-wine-dark">Mandatory Qualification Gates</h3>
-                        <p class="mt-0.5 max-w-[360px] text-[10.5px] leading-snug text-muted">Vendors cannot submit listings under this master category without passing these regulatory checks.</p>
+                        <h3 class="font-serif text-[20px] font-medium leading-tight text-wine-dark">Required Vendor Qualifications</h3>
+                        <p class="mt-0.5 max-w-[360px] text-[10.5px] leading-snug text-muted">Vendors cannot list under this category until these checks are met.</p>
                     </div>
-                    <span class="inline-flex w-[148px] shrink-0 items-center gap-1.5 rounded-xl bg-gold-bg px-2.5 py-1.5 text-[9px] font-bold uppercase leading-[1.25] tracking-[.06em] text-[#b0701a]">
-                        <x-admin.icon name="gavel" :size="11" class="shrink-0" /> <span>Mandatory<br>Enforcement</span>
+                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-chip px-2.5 py-1.5 text-[9px] font-semibold uppercase leading-[1.25] tracking-[.06em] text-muted">
+                        <x-admin.icon name="gavel" :size="11" class="shrink-0" /> <span>Required for all vendors</span>
                     </span>
                 </div>
                 <div id="edGates" class="mt-2.5 grid gap-2 sm:grid-cols-3"></div>
 
-                {{-- specialized subcategories --}}
+                {{-- subcategories --}}
                 <div class="mt-6 flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h3 class="font-serif text-[20px] font-medium leading-tight text-wine-dark">Specialized Subcategories</h3>
-                        <p id="subCaption" class="mt-0.5 text-[10.5px] text-muted">4 active specializations driving bespoke client matching and targeted SEO.</p>
+                        <h3 class="font-serif text-[20px] font-medium leading-tight text-wine-dark">Subcategories</h3>
+                        <p id="subCaption" class="mt-0.5 text-[10.5px] text-muted">4 active subcategories used to match couples with the right vendors.</p>
                     </div>
                     <button type="button" id="btnAddSub" class="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg bg-[#f2ede5] px-3.5 text-[12px] font-medium text-wine-dark transition hover:bg-[#ebe4d9]">
                         <x-admin.icon name="plus" :size="13" /> Add Subcategory
                     </button>
                 </div>
                 <div id="edSubs" class="mt-2 space-y-[5px]"></div>
-                <div id="edSubsEmpty" hidden class="mt-2 rounded-lg bg-[#fdf1ee] px-4 py-6 text-center text-[11px] text-muted">No subcategories yet. Use <strong class="text-wine-dark">Add Subcategory</strong> to create the first specialization.</div>
+                <div id="edSubsEmpty" hidden class="mt-2 rounded-lg bg-[#fdf1ee] px-4 py-6 text-center text-[11px] text-muted">No subcategories yet. Use <strong class="text-wine-dark">Add Subcategory</strong> to create the first one.</div>
 
-                {{-- facet tags --}}
+                {{-- search filters --}}
                 <div class="mt-6 flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h3 class="font-serif text-[20px] font-medium leading-tight text-wine-dark">Custom Attribute Tags for Directory Search</h3>
-                        <p class="mt-0.5 text-[10.5px] text-muted">Taxonomy facets presented to couples in frontend filters for this category.</p>
+                        <h3 class="font-serif text-[20px] font-medium leading-tight text-wine-dark">Category Search Filters</h3>
+                        <p class="mt-0.5 text-[10.5px] text-muted">Search filters couples can use for this category.</p>
                     </div>
-                    <button type="button" id="btnFacetSchema" class="mt-1 inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-semibold text-gold-ink transition hover:text-wine">
-                        <x-admin.icon name="sliders-h" :size="13" /> Manage Facet Schema
+                    <button type="button" id="btnFacetSchema" class="mt-1 inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-semibold text-wine-dark transition hover:text-wine">
+                        <x-admin.icon name="sliders-h" :size="13" /> Manage Search Filters
                     </button>
                 </div>
                 <div id="edTags" class="mt-3 flex flex-wrap gap-x-2 gap-y-1.5"></div>
@@ -276,7 +278,7 @@
                     <div class="flex flex-wrap items-center gap-1 sm:ml-auto sm:gap-[5px]">
                         <button type="button" id="btnDiscard" class="inline-flex h-[34px] items-center rounded-lg bg-[#f2ede5] px-4 text-[12.5px] font-medium text-ink transition hover:bg-[#ebe4d9]">Discard Changes</button>
                         <button type="button" id="btnSave" class="inline-flex h-[34px] items-center gap-2 rounded-lg bg-wine-dark px-5 text-[12.5px] font-medium text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                            <x-admin.icon name="save" :size="14" /> Save Category Hierarchy
+                            <x-admin.icon name="save" :size="14" /> Save Category Changes
                         </button>
                     </div>
                 </div>
@@ -287,9 +289,9 @@
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <h3 class="font-serif text-[20px] font-medium leading-tight text-wine-dark">Change History</h3>
-                        <p class="mt-0.5 text-[10.5px] text-muted">Append-only record of configuration changes to this category.</p>
+                        <p class="mt-0.5 text-[10.5px] text-muted">Record of changes made to this category.</p>
                     </div>
-                    <a href="{{ route('admin.audit') }}" class="mt-1 inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-semibold text-gold-ink transition hover:text-wine">Open full Audit Log <x-admin.icon name="arrow-right" :size="12" /></a>
+                    <a href="{{ route('admin.audit') }}" class="mt-1 inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-semibold text-wine-dark transition hover:text-wine">Open full Audit Log <x-admin.icon name="arrow-right" :size="12" /></a>
                 </div>
                 <ol id="histList" class="mt-3 space-y-2"></ol>
             </div>
@@ -301,7 +303,7 @@
 <dialog id="catDialog" class="m-auto w-[min(92vw,440px)] rounded-2xl bg-white p-0 text-ink shadow-[0_24px_60px_rgba(92,19,46,.30)] backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]">
     <form id="catForm" novalidate class="p-5">
         <h3 class="font-serif text-[20px] font-semibold text-wine-dark">Create New Category</h3>
-        <p class="mt-1 text-[11.5px] text-muted">Adds a Tier-1 master category to the directory (browser only, not saved).</p>
+        <p class="mt-1 text-[11.5px] text-muted">Adds a category to the directory (browser only, not saved).</p>
         <div class="mt-4 space-y-3">
             <div>
                 <label for="ncName" class="block text-[11px] font-semibold">Category Name (English) <span class="text-[#c43d4b]">*</span></label>
@@ -330,7 +332,7 @@
 <dialog id="subDialog" class="m-auto w-[min(92vw,440px)] rounded-2xl bg-white p-0 text-ink shadow-[0_24px_60px_rgba(92,19,46,.30)] backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]">
     <form id="subForm" novalidate class="p-5">
         <h3 id="subDlgTitle" class="font-serif text-[20px] font-semibold text-wine-dark">Add Subcategory</h3>
-        <p class="mt-1 text-[11.5px] text-muted">Specialization under <strong id="subDlgParent" class="text-ink"></strong>. Applied when you save the category.</p>
+        <p class="mt-1 text-[11.5px] text-muted">Subcategory under <strong id="subDlgParent" class="text-ink"></strong>. Applied when you save the category.</p>
         <div class="mt-4 space-y-3">
             <div>
                 <label for="sbName" class="block text-[11px] font-semibold">Subcategory Name <span class="text-[#c43d4b]">*</span></label>
@@ -357,13 +359,13 @@
 
 <dialog id="tagDialog" class="m-auto w-[min(92vw,380px)] rounded-2xl bg-white p-0 text-ink shadow-[0_24px_60px_rgba(92,19,46,.30)] backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]">
     <form id="tagForm" novalidate class="p-5">
-        <h3 class="font-serif text-[20px] font-semibold text-wine-dark">Add Facet Tag</h3>
-        <p class="mt-1 text-[11.5px] text-muted">A filter facet couples can use when searching this category.</p>
-        <label for="tgName" class="mt-4 block text-[11px] font-semibold">Facet Label <span class="text-[#c43d4b]">*</span></label>
+        <h3 class="font-serif text-[20px] font-semibold text-wine-dark">Add Search Filter</h3>
+        <p class="mt-1 text-[11.5px] text-muted">A search filter couples can use for this category.</p>
+        <label for="tgName" class="mt-4 block text-[11px] font-semibold">Filter Name <span class="text-[#c43d4b]">*</span></label>
         <input id="tgName" type="text" autocomplete="off" class="mt-1.5 h-9 w-full rounded-lg bg-field px-3 text-[12px] outline-none ring-1 ring-line/70 focus:bg-white focus:ring-2 focus:ring-wine/25 aria-invalid:ring-2 aria-invalid:ring-[#c43d4b]/50" placeholder="e.g. Rooftop Terrace Available">
         <div class="mt-5 flex justify-end gap-2">
             <button type="button" data-close class="h-9 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium transition hover:bg-[#ebe4d9]">Cancel</button>
-            <button type="submit" class="h-9 rounded-lg bg-wine-dark px-4 text-[12px] font-medium text-white transition hover:bg-wine">Add Tag</button>
+            <button type="submit" class="h-9 rounded-lg bg-wine-dark px-4 text-[12px] font-medium text-white transition hover:bg-wine">Add Filter</button>
         </div>
     </form>
 </dialog>
@@ -405,22 +407,22 @@
     function pc(n) { return (Math.round(n * 10) / 10).toFixed(1); }
 
     var RULES = {
-        caa:  { t: 'CAA Rule Enforced',        i: 'shield-alert', c: 'text-[#c43d4b]' },
-        nek:  { t: 'Astrological Nekath Rule', i: 'clock',        c: 'text-[#d0902c]' },
-        phi:  { t: 'PHI Audit Rule',           i: 'shield-check', c: 'text-[#d0902c]' },
-        expl: { t: 'Explosives Licence Rule',  i: 'shield-alert', c: 'text-[#c43d4b]' },
-        reg:  { t: 'Registrar General Rule',   i: 'shield-check', c: 'text-[#d0902c]' }
+        caa:  { t: 'CAA Rule Enforced',        i: 'shield-alert', c: 'text-muted' },
+        nek:  { t: 'Astrological Nekath Rule', i: 'clock',        c: 'text-muted' },
+        phi:  { t: 'PHI Audit Rule',           i: 'shield-check', c: 'text-muted' },
+        expl: { t: 'Explosives Licence Rule',  i: 'shield-alert', c: 'text-muted' },
+        reg:  { t: 'Registrar General Rule',   i: 'shield-check', c: 'text-muted' }
     };
     var MILESTONES = {
-        '3': { name: 'SafeHaven 3-Step Milestone', chip: '40% / 40% / 20%', note: 'Deposit 40% \u2022 30d Prior 40% \u2022 Post-Event 20%' },
-        '2': { name: 'SafeHaven 2-Step Milestone', chip: '50% / 50%',       note: 'Deposit 50% \u2022 Post-Event 50%' },
-        '1': { name: 'SafeHaven Single Release',   chip: '100%',            note: 'Full release on event completion' }
+        '3': { name: 'Three-Stage Payment Schedule', chip: '40% / 40% / 20%', note: 'Deposit 40% \u2022 30d Prior 40% \u2022 Post-Event 20%' },
+        '2': { name: 'Two-Stage Payment Schedule',   chip: '50% / 50%',       note: 'Deposit 50% \u2022 Post-Event 50%' },
+        '1': { name: 'Single Release Payment Schedule', chip: '100%',         note: 'Full release on event completion' }
     };
 
     var G_STD = [
-        { t: 'Business Registration (BR)', d: 'Valid Sri Lanka BR certificate and tax registration on file.', i: 'id-card', on: true },
-        { t: 'Public Liability Insurance', d: 'Min. LKR 10M coverage against client property incidentals.', i: 'shield-check', on: true },
-        { t: 'NIC / KYC Verification',     d: 'Owner identity verified through the KYC lead queue.', i: 'badge-check', on: true }
+        { t: 'Business Registration (BR)', d: 'Business registration certificate and tax registration on file.', i: 'id-card', on: true },
+        { t: 'Public Liability Insurance', d: 'Minimum LKR 10M cover for client property incidents.', i: 'shield-check', on: true },
+        { t: 'NIC / KYC Verification',     d: 'Owner identity verified through the KYC review queue.', i: 'badge-check', on: true }
     ];
     var TAG_STD = [
         { t: 'Island-wide Travel Available', i: 'map-pin' },
@@ -468,9 +470,9 @@
         ], {
             slug: 'heritage-venues',
             gates: [
-                { t: 'SLTDA Tourist Board',        d: 'Official hotel & banquet registration certificate audit.', i: 'badge-check', on: true },
-                { t: 'Civil Liability Insurance',  d: 'Min. LKR 25M coverage against property/guest incidentals.', i: 'shield-check', on: true },
-                { t: 'Noise Ordinance Sign-off',   d: 'CEA Sri Lanka acoustic sound limit permits past 10:00 PM.', i: 'volume', on: true }
+                { t: 'SLTDA Registration',         d: 'Hotel and banquet registration certificate on file.', i: 'badge-check', on: true },
+                { t: 'Public Liability Insurance', d: 'Minimum LKR 25M cover for property and guest incidents.', i: 'shield-check', on: true },
+                { t: 'Noise Compliance Approval',  d: 'Environmental Authority sound permit for music after 10:00 PM.', i: 'volume', on: true }
             ],
             tags: [
                 { t: 'Guest Capacity (50 - 1500)', i: 'users' }, { t: 'Dedicated Poruwa Space', i: 'castle' }, { t: 'In-House Banqueting Only', i: 'utensils' },
@@ -491,7 +493,7 @@
             gates: [
                 { t: 'PHI Food Safety Audit',      d: 'Public Health Inspector kitchen certification, renewed yearly.', i: 'shield-check', on: true },
                 { t: 'Food Handler Medical Cards', d: 'Valid medical certificates for all service staff.', i: 'badge-check', on: true },
-                { t: 'Civil Liability Insurance',  d: 'Min. LKR 15M coverage against food-borne incidents.', i: 'shield-check', on: true }
+                { t: 'Public Liability Insurance', d: 'Min. LKR 15M coverage against food-borne incidents.', i: 'shield-check', on: true }
             ]
         }),
         mkMain('Astrological Nekath & Poruwa Gurunnanse', 'sparkles', 'Astrologers', 82, 8.0, null, mkSubs('Horoscope Matching (Porondam)|Auspicious Nekath Selection|Ceremony Gurunnanse Services', 7))
@@ -563,10 +565,11 @@
         var min = Math.min.apply(null, CATS.map(function (c) { return c.comm; }));
         var max = Math.max.apply(null, CATS.map(function (c) { return c.comm; }));
         var n = CATS.length;
-        $('#statMaster').textContent = n; $('#hdrCatCount').textContent = n;
+        $('#statMaster').textContent = n;
+        var hc = $('#hdrCatCount'); if (hc) hc.textContent = n;
         $('#statSubs').textContent = SUB_BASE + (total - BASE_TOTAL);
         $('#statMin').textContent = pc(min) + '%'; $('#statMax').textContent = pc(max) + '%';
-        els.badge.textContent = n + ' Categories';
+        els.badge.textContent = n + ' categories';
     }
 
     /* ======================================================================
@@ -581,13 +584,13 @@
         var sel = c.id === state.sel, r = c.rule ? RULES[c.rule] : null;
         return '<div data-cat="' + c.id + '" draggable="true" tabindex="0" role="button" aria-label="Edit ' + esc(c.name) + '" class="group flex cursor-pointer items-center gap-2 rounded-xl px-2 py-[7px] transition-colors hover:bg-[#f6ebe8] ' + (sel ? 'bg-[#f2eef0]' : 'bg-bg-soft') + '">' +
             '<span class="inline-flex w-3 shrink-0 cursor-grab justify-center text-[#cdbfc3] group-hover:text-muted-2">' + ico('grip-vertical', 12) + '</span>' +
-            '<span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg ' + (sel ? 'bg-wine-dark text-white' : 'bg-white text-gold-ink shadow-[0_1px_2px_rgba(92,19,46,.08)]') + '">' + ico(c.icon, 15) + '</span>' +
+            '<span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg ' + (sel ? 'bg-wine-dark text-white' : 'bg-white text-muted-2 shadow-[0_1px_2px_rgba(92,19,46,.08)]') + '">' + ico(c.icon, 15) + '</span>' +
             '<span class="min-w-0 flex-1">' +
                 '<span class="flex items-center gap-1.5 text-[12.5px] font-semibold leading-tight ' + (sel ? 'text-wine-dark' : 'text-ink') + '"><span class="truncate">' + esc(c.name) + '</span>' + (sel ? '<i class="size-[5px] shrink-0 rounded-full bg-[#2f8f5b]"></i>' : '') + '</span>' +
-                '<span class="mt-0.5 block text-[10px] leading-snug text-muted">' + c.subs.length + ' Subcategories <b class="mx-0.5 text-muted-2">&bull;</b> ' + c.vendors + ' ' + esc(c.noun) + ' <b class="mx-0.5 text-muted-2">&bull;</b> <b class="font-bold text-gold-ink">' + pc(c.comm) + '% Comm.</b></span>' +
-                (r ? '<span class="mt-0.5 flex items-center gap-1 text-[10px] font-semibold ' + r.c + '">' + ico(r.i, 10) + r.t + '</span>' : '') +
+                '<span class="mt-0.5 block text-[10px] leading-snug text-muted">' + c.subs.length + ' subcategories <b class="mx-0.5 text-muted-2/60">&bull;</b> ' + c.vendors + ' ' + esc(c.noun) + ' <b class="mx-0.5 text-muted-2/60">&bull;</b> <span class="font-semibold text-muted">' + pc(c.comm) + '% Comm.</span></span>' +
+                (r ? '<span class="mt-0.5 flex items-center gap-1 text-[10px] font-medium ' + r.c + '">' + ico(r.i, 10) + r.t + '</span>' : '') +
             '</span>' +
-            '<span class="shrink-0 rounded-full bg-[#dfe9e0] px-2.5 py-[3px] text-[9.5px] font-bold text-[#4f6f58]">Active</span>' +
+            '<span class="shrink-0 rounded-full bg-[#eef3ef] px-2.5 py-[3px] text-[9.5px] font-semibold text-[#55705d]">Active</span>' +
             ico('chevron-right', 12, sel ? 'text-wine-dark' : 'text-muted-2') +
         '</div>';
     }
@@ -596,10 +599,10 @@
         var shown = (q || state.showAll) ? all : all.slice(0, 7);
         els.list.innerHTML = shown.map(rowHtml).join('');
         els.empty.hidden = shown.length > 0;
-        els.showing.textContent = 'Showing ' + shown.length + ' of ' + CATS.length + ' Categories';
+        els.showing.textContent = 'Showing ' + shown.length + ' of ' + CATS.length + ' categories';
         var canToggle = !q && CATS.length > 7;
         els.toggle.style.display = canToggle ? '' : 'none';
-        els.toggleLabel.textContent = state.showAll ? 'Show Fewer' : 'View All ' + CATS.length + ' Categories';
+        els.toggleLabel.textContent = state.showAll ? 'Show fewer' : 'View all ' + CATS.length + ' categories';
     }
 
     /* ======================================================================
@@ -611,7 +614,7 @@
         $('#edIcon').innerHTML = ico(d.icon, 19);
         $('#edTitle').textContent = d.name || 'Untitled Category';
         $('#edSlug').textContent = 'slug: ' + d.slug;
-        $('#edSid').textContent = 'System ID: #WSL-CAT-' + ('00' + (idxOf(d.id) + 1)).slice(-3);
+        $('#edSid').textContent = 'Category ID: #WSL-CAT-' + ('00' + (idxOf(d.id) + 1)).slice(-3);
     }
     function renderMilestone() {
         var m = MILESTONES[state.draft.milestone];
@@ -629,14 +632,14 @@
     }
     function renderSubs() {
         var subs = state.draft.subs, active = subs.filter(function (s) { return s.on; }).length;
-        els.subCaption.textContent = active + ' active specialization' + (active === 1 ? '' : 's') + ' driving bespoke client matching and targeted SEO.';
+        els.subCaption.textContent = active + ' active subcategor' + (active === 1 ? 'y' : 'ies') + ' used to match couples with the right vendors.';
         els.subsEmpty.hidden = subs.length > 0;
         els.subs.innerHTML = subs.map(function (s) {
             return '<div data-sub="' + s.id + '" draggable="true" class="group flex items-center gap-2 rounded-lg bg-[#fdf1ee] px-2 py-[6px]">' +
                 '<span class="inline-flex w-3 shrink-0 cursor-grab justify-center text-[#cdbfc3] group-hover:text-muted-2">' + ico('grip-vertical', 12) + '</span>' +
-                '<span class="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white text-gold-ink shadow-[0_1px_2px_rgba(92,19,46,.08)]">' + ico(s.icon || state.draft.icon, 13) + '</span>' +
+                '<span class="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white text-muted-2 shadow-[0_1px_2px_rgba(92,19,46,.08)]">' + ico(s.icon || state.draft.icon, 13) + '</span>' +
                 '<span class="min-w-0 flex-1">' +
-                    '<span class="flex flex-wrap items-center gap-x-2"><span class="text-[11.5px] font-bold leading-tight text-ink ' + (s.on ? '' : 'opacity-50') + '">' + esc(s.name) + '</span><span class="rounded bg-white px-1.5 py-[1px] text-[9px] font-bold text-gold-ink">' + s.count + ' Venues</span></span>' +
+                    '<span class="flex flex-wrap items-center gap-x-2"><span class="text-[11.5px] font-bold leading-tight text-ink ' + (s.on ? '' : 'opacity-50') + '">' + esc(s.name) + '</span><span class="rounded bg-white px-1.5 py-[1px] text-[9px] font-semibold text-muted">' + s.count + ' Venues</span></span>' +
                     '<span class="mt-0.5 block truncate text-[10px] text-muted">' + esc(s.desc) + '</span>' +
                 '</span>' +
                 '<button type="button" data-sub-edit="' + s.id + '" aria-label="Edit ' + esc(s.name) + '" class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted transition hover:bg-white hover:text-wine">' + ico('pen', 13) + '</button>' +
@@ -649,17 +652,17 @@
             return '<span class="inline-flex h-[26px] items-center gap-2 rounded-lg bg-bg-soft px-3 text-[10.5px] font-medium text-ink">' + ico(t.i, 12, 'text-muted') + esc(t.t) +
                 '<button type="button" data-tag-del="' + i + '" aria-label="Remove ' + esc(t.t) + '" class="text-muted-2 transition hover:text-[#c43d4b]">' + ico('x', 11) + '</button></span>';
         }).join('') +
-        '<button type="button" id="btnAddTag" class="inline-flex h-[26px] items-center gap-1.5 rounded-lg bg-gold-bg px-3 text-[10.5px] font-bold text-gold-ink transition hover:bg-[#fbe0a8]">' + ico('plus', 11) + 'Add Facet Tag</button>';
+        '<button type="button" id="btnAddTag" class="inline-flex h-[26px] items-center gap-1.5 rounded-lg bg-chip px-3 text-[10.5px] font-semibold text-muted transition hover:bg-[#efe4e1] hover:text-ink">' + ico('plus', 11) + 'Add Search Filter</button>';
     }
     var HIST_USERS = ['Dr. Lasantha Alwis', 'S. Perera', 'Nirmani Jayawardena', 'M. Fernando'];
     function renderHistory() {
         var d = state.draft, m = MILESTONES[d.milestone];
         var rows = [
             ['Oct 18, 2025 \u2022 08:12:40', 'Commission rate confirmed at ' + pc(d.comm) + '%', HIST_USERS[0], 'AUD-98230'],
-            ['Oct 16, 2025 \u2022 14:03:11', 'Settlement milestone set to ' + m.name, HIST_USERS[3], 'AUD-98104'],
-            ['Oct 12, 2025 \u2022 11:47:25', 'Qualification gate re-validated: ' + d.gates[0].t, HIST_USERS[1], 'AUD-97788'],
-            ['Oct 09, 2025 \u2022 16:20:02', 'Subcategory list reviewed (' + d.subs.length + ' active specializations)', HIST_USERS[2], 'AUD-97412'],
-            ['Sep 28, 2025 \u2022 09:30:55', 'Category created and synced with Escrow Node', HIST_USERS[0], 'AUD-96001']
+            ['Oct 16, 2025 \u2022 14:03:11', 'Payment schedule set to ' + m.name, HIST_USERS[3], 'AUD-98104'],
+            ['Oct 12, 2025 \u2022 11:47:25', 'Qualification re-verified: ' + d.gates[0].t, HIST_USERS[1], 'AUD-97788'],
+            ['Oct 09, 2025 \u2022 16:20:02', 'Subcategories reviewed (' + d.subs.length + ' active)', HIST_USERS[2], 'AUD-97412'],
+            ['Sep 28, 2025 \u2022 09:30:55', 'Category created', HIST_USERS[0], 'AUD-96001']
         ];
         els.hist.innerHTML = rows.map(function (r) {
             return '<li class="flex items-start gap-3 rounded-xl bg-[#fcf6f3] px-3.5 py-3"><span class="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-wine-dark shadow-sm">' + ico('history', 12) + '</span>' +
@@ -726,7 +729,7 @@
         container.addEventListener('dragend', function () { drag = null; container.querySelectorAll('.opacity-40').forEach(function (n) { n.classList.remove('opacity-40'); }); });
     }
     wireDrag(els.list, 'data-cat', function (from, to) {
-        if (move(CATS, from, to)) { renderList(); renderEditor(); toast('Display order updated - category re-ranked.'); return true; }
+        if (move(CATS, from, to)) { renderList(); renderEditor(); toast('Display order updated.'); return true; }
     });
     wireDrag(els.subs, 'data-sub', function (from, to) {
         if (move(state.draft.subs, from, to)) { setDirty(true); renderSubs(); toast('Subcategory order changed (save to apply).'); return true; }
@@ -752,16 +755,16 @@
     });
     els.tags.addEventListener('click', function (e) {
         var d = e.target.closest('[data-tag-del]');
-        if (d) { var t = state.draft.tags.splice(+d.dataset.tagDel, 1)[0]; setDirty(true); renderTags(); toast('Removed facet "' + t.t + '".'); return; }
+        if (d) { var t = state.draft.tags.splice(+d.dataset.tagDel, 1)[0]; setDirty(true); renderTags(); toast('Removed search filter "' + t.t + '".'); return; }
         if (e.target.closest('#btnAddTag')) { $('#tgName').value = ''; $('#tgName').removeAttribute('aria-invalid'); $('#tagDialog').showModal(); $('#tgName').focus(); }
     });
     $('#tagForm').addEventListener('submit', function (e) {
         e.preventDefault();
         var v = $('#tgName').value.trim();
         if (!v) { $('#tgName').setAttribute('aria-invalid', 'true'); return; }
-        state.draft.tags.push({ t: v, i: 'badge-check' }); setDirty(true); renderTags(); $('#tagDialog').close(); toast('Facet "' + v + '" added.');
+        state.draft.tags.push({ t: v, i: 'badge-check' }); setDirty(true); renderTags(); $('#tagDialog').close(); toast('Search filter "' + v + '" added.');
     });
-    $('#btnFacetSchema').addEventListener('click', function () { toast('Facet schema manager - built in a later feature.'); });
+    $('#btnFacetSchema').addEventListener('click', function () { toast('Search filter manager - built in a later feature.'); });
 
     /* ---- subcategory modal (add / edit / delete) ---- */
     var subDlg = $('#subDialog');
@@ -804,7 +807,7 @@
         d.name = d.name.trim(); d.slug = slugify(d.name) || d.slug;
         CATS[idxOf(d.id)] = clone(d); setDirty(false);
         renderHeader(); renderList(); renderStats(); renderHistory();
-        toast('Category hierarchy saved (browser only).');
+        toast('Category changes saved (browser only).');
     });
     $('#btnDiscard').addEventListener('click', function () {
         if (!state.dirty) { toast('No unsaved changes.'); return; }
@@ -837,7 +840,7 @@
         this.setAttribute('aria-pressed', String(state.reorder));
         els.list.classList.toggle('ring-2', state.reorder); els.list.classList.toggle('ring-gold-bg', state.reorder); els.list.classList.toggle('p-1', state.reorder);
         if (state.reorder) { els.search.value = ''; state.q = ''; renderList(); els.list.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-        toast(state.reorder ? 'Reorder mode on - drag the grip handles in the Master Directory.' : 'Reorder mode off.');
+        toast(state.reorder ? 'Reorder mode on - drag the grip handles in the Category Directory.' : 'Reorder mode off.');
     });
 
     var catDlg = $('#catDialog');
