@@ -30,10 +30,6 @@
     @endif
 
     <div>
-        <p class="mb-2 flex flex-wrap items-center gap-2">
-            <x-ws.badge tone="gold" class="normal-case">Live Relay Telemetry</x-ws.badge>
-            <span class="inline-flex items-center gap-1.5 text-[10.5px] text-muted"><span class="size-1.5 rounded-full bg-[#2f9e5b]"></span> SMTP Engine Synchronized: AWS SES &amp; Postmark Dual-Homed</span>
-        </p>
         <x-ws.page-header title="Invitation Dispatch &amp; Real-Time Delivery Monitor"
             subtitle="Track delivery receipts, open telemetry and bounce diagnostics for {{ $wedding->bride_name ?: 'the bride' }} &amp; {{ $wedding->groom_name ?: 'the groom' }}'s wedding.">
             <x-ws.btn href="{{ route('workspace.guests.export') }}" icon="download">Export Guest CSV</x-ws.btn>
