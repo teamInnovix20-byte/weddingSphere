@@ -37,17 +37,17 @@
         <div class="pp-top">
             <label class="pp-search">
                 <x-pf-icon name="search" :size="14" />
-                <input type="search" placeholder="Search settings, contracts, escrow IDs..." aria-label="Search">
+                <input type="search" placeholder="Search settings..." aria-label="Search">
             </label>
 
             <div class="pp-top-right">
-                <span class="pp-solvency"><x-pf-icon name="shield-check" :size="13" /> Escrow Solvency 100%</span>
-                <span class="pp-tz"><x-pf-icon name="clock" :size="14" /> Colombo UTC+05:30</span>
+                <span class="pp-solvency"><x-pf-icon name="shield-check" :size="13" /> Escrow Funds Safe</span>
+                <span class="pp-tz"><x-pf-icon name="clock" :size="14" /> Colombo time</span>
                 <button type="button" class="pp-bell" aria-label="Notifications">
                     <x-pf-icon name="bell" :size="17" /><i></i>
                 </button>
                 <div class="pp-who">
-                    <div class="pp-who-text">Tash &amp; Shenal<br>Verified Couple</div>
+                    <div class="pp-who-text">Claire &amp; Julian<br>Verified Account</div>
                     <span class="pp-who-avatar">
                         @if ($photo)
                             <img src="{{ $photo }}" alt="Profile photo">

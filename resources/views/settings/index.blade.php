@@ -15,68 +15,65 @@
         'security' => [
             'label' => 'Security & Credentials',
             'title' => 'Security & Credentials',
-            'lead'  => 'Control the master password, two-step verification and passkeys that protect your joint dossier and every escrow release.',
+            'lead'  => 'Manage your password and security settings to keep your account safe.',
             'chips' => [
-                ['label' => '2FA Enforced',       'tone' => 'green', 'icon' => 'shield-check'],
-                ['label' => 'Passkey Active',     'tone' => 'gold',  'icon' => 'key'],
-                ['label' => '2 Trusted Devices',  'tone' => 'gray',  'icon' => 'monitor'],
+                ['label' => 'Two-step on',          'tone' => 'green', 'icon' => 'shield-check'],
+                ['label' => '2 trusted devices',    'tone' => 'gray',  'icon' => 'monitor'],
             ],
             'actions' => [
-                ['label' => 'Download Audit Log',     'icon' => 'download',     'toast' => 'Security log export is coming soon.'],
-                ['label' => 'Run Security Check-up',  'icon' => 'shield-check', 'primary' => true, 'toast' => 'The full security check-up arrives with the backend.'],
+                ['label' => 'Download Activity Log', 'icon' => 'download', 'toast' => 'Activity log download is coming soon.'],
             ],
         ],
         'notifications' => [
             'label' => 'Notification Preferences',
             'title' => 'Notification Preferences',
-            'lead'  => 'Choose how WeddingSphere reaches you for each type of update - from vendor quotations to auspicious Nekath reminders.',
+            'lead'  => 'Choose how you want to be notified about your wedding updates.',
             'chips' => [
-                ['label' => 'Quiet Hours On',    'tone' => 'gray',  'icon' => 'clock'],
-                ['label' => 'WhatsApp Primary',  'tone' => 'green', 'icon' => 'message'],
-                ['label' => 'Colombo UTC+05:30', 'tone' => 'gold',  'icon' => 'sparkles'],
+                ['label' => 'Quiet Hours On', 'tone' => 'gray',  'icon' => 'clock'],
+                ['label' => 'WhatsApp on',    'tone' => 'green', 'icon' => 'message'],
+                ['label' => 'Colombo time',   'tone' => 'gold',  'icon' => 'sparkles'],
             ],
             'actions' => [
-                ['label' => 'Notification Guide', 'icon' => 'list-checks', 'toast' => 'The notification guide is coming soon.'],
-                ['label' => 'Send Test Alert',    'icon' => 'bell',        'primary' => true, 'toast' => 'A test alert was queued (demo only).'],
+                ['label' => 'Send Test Message', 'icon' => 'bell', 'primary' => true, 'toast' => 'A test message was queued (demo only).'],
             ],
         ],
         'connected' => [
             'label' => 'Connected Accounts',
             'title' => 'Connected Accounts',
-            'lead'  => 'Calendars, wallets and messaging services linked to your dossier. Everything syncs with the couple timeline automatically.',
+            'lead'  => 'Apps and services linked to your account.',
             'chips' => [
-                ['label' => '4 Services Linked', 'tone' => 'green', 'icon' => 'link'],
-                ['label' => 'Last Sync 10:14 AM', 'tone' => 'gray', 'icon' => 'clock'],
+                ['label' => '4 apps connected',   'tone' => 'green', 'icon' => 'link'],
+                ['label' => 'Last synced 10:14 AM', 'tone' => 'gray', 'icon' => 'clock'],
             ],
             'actions' => [
-                ['label' => 'Sync All Now',    'icon' => 'swap', 'toast' => 'All connected services would sync now (demo only).'],
-                ['label' => 'Add Integration', 'icon' => 'plus', 'primary' => true, 'toast' => 'More integrations are coming soon.'],
+                ['label' => 'Sync All',  'icon' => 'swap', 'toast' => 'All connected apps would sync now (demo only).'],
+                ['label' => 'Add App',   'icon' => 'plus', 'primary' => true, 'toast' => 'More apps are coming soon.'],
             ],
         ],
         'billing' => [
             'label' => 'Escrow Billing & VAT',
             'title' => 'Escrow Billing & VAT',
-            'lead'  => 'Your plan, tax details and invoice history - the same documents that accompany every protected escrow release.',
+            'lead'  => 'Your plan, tax details and invoices.',
             'chips' => [
                 ['label' => 'VAT Registered',      'tone' => 'gold',  'icon' => 'landmark'],
-                ['label' => 'All Invoices Settled', 'tone' => 'green', 'icon' => 'circle-check'],
+                ['label' => 'No unpaid invoices',  'tone' => 'green', 'icon' => 'circle-check'],
             ],
             'actions' => [
-                ['label' => 'Download Statement', 'icon' => 'download',    'toast' => 'Account statement download is coming soon.'],
-                ['label' => 'Make Escrow Payment', 'icon' => 'credit-card', 'primary' => true, 'toast' => 'The escrow payment window is coming soon.'],
+                ['label' => 'Download Statement', 'icon' => 'download',    'toast' => 'Statement download is coming soon.'],
+                ['label' => 'Make a Payment',     'icon' => 'credit-card', 'primary' => true, 'toast' => 'The payment window is coming soon.'],
             ],
         ],
         'sessions' => [
             'label' => 'Session Management',
             'title' => 'Session Management',
-            'lead'  => 'Devices that are signed in to your account right now, plus the history of every sign-in to this dossier.',
+            'lead'  => 'See where you are signed in and manage your devices.',
             'chips' => [
-                ['label' => '3 Active Sessions', 'tone' => 'gray',  'icon' => 'monitor'],
-                ['label' => 'Auto-lock 30 min',  'tone' => 'green', 'icon' => 'lock'],
+                ['label' => '3 signed-in devices', 'tone' => 'gray',  'icon' => 'monitor'],
+                ['label' => 'Locks after 30 min',  'tone' => 'green', 'icon' => 'lock'],
             ],
             'actions' => [
-                ['label' => 'Download Login History', 'icon' => 'download', 'toast' => 'Login history export is coming soon.'],
-                ['label' => 'Sign Out All Others',    'icon' => 'log-out',  'primary' => true, 'dialog' => 'signOutOthers'],
+                ['label' => 'Download Sign-in History', 'icon' => 'download', 'toast' => 'Sign-in history download is coming soon.'],
+                ['label' => 'Sign Out Other Devices',   'icon' => 'log-out',  'primary' => true, 'dialog' => 'signOutOthers'],
             ],
         ],
     ];
@@ -137,9 +134,9 @@
 
 {{-- ============ Bottom info line ============ --}}
 <div class="pp-bottom">
-    <span><x-pf-icon name="circle-check" :size="13" /> Preferences bound to joint couple dossier <strong>#EVT-4912</strong></span>
+    <span><x-pf-icon name="circle-check" :size="13" /> Settings for joint account <strong>#EVT-4912</strong></span>
     <span>
-        <span>Last saved: Today at 10:14 AM IST</span>
+        <span>Last saved: Today at 10:14 AM</span>
         <a href="#" data-toast="The settings change log is coming soon.">View change log</a>
     </span>
 </div>
