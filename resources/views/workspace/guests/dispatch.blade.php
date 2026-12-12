@@ -19,8 +19,6 @@
         ['Bounced / Failed', $stats['bounced'], 'Need action', $bouncePct.'%', 'bounce rate', 'red', $bouncePct, 'red', 'circle-alert', 'red'],
         ['RSVP Form Submits', $responded, 'Responded', $respondedPct.'%', 'guest form completion', 'green', $respondedPct, 'wine', 'user-check', 'gray'],
     ];
-
-    $bouncedParties = $parties->getCollection()->where('dispatch_status', 'bounced')->take(2);
 @endphp
 
 <div class="mx-auto max-w-[1400px] space-y-6" id="dispatch-app">
@@ -54,79 +52,6 @@
                 </p>
             </x-ws.stat-card>
         @endforeach
-    </div>
-
-    {{-- Gateway + failed queue --}}
-    <div class="grid gap-5 lg:grid-cols-2">
-        <x-ws.card class="p-5">
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex gap-3">
-                    <span class="flex size-9 items-center justify-center rounded-lg bg-chip text-muted"><x-ws.icon name="server" :size="16" /></span>
-                    <div>
-                        <h2 class="font-serif text-[17px] font-semibold text-wine-dark">Relay Gateway &amp; Reputation</h2>
-                        <p class="text-[10.5px] text-muted">Dual-homed AWS SES &amp; Postmark SMTP clusters</p>
-                    </div>
-                </div>
-                <x-ws.badge tone="green" class="normal-case">99.4% Sender Score</x-ws.badge>
-            </div>
-            <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                <div class="rounded-lg bg-[#fbf3f1] p-3">
-                    <p class="flex items-center justify-between text-[9px] font-bold uppercase tracking-[.08em] text-muted">TLS Cipher <x-ws.icon name="circle-check" :size="12" class="text-[#2f7544]" /></p>
-                    <p class="mt-1 text-[13px] font-bold text-ink">TLS 1.3 ChaCha20</p>
-                    <p class="text-[10px] text-muted">Enforced on all inbound/outbound</p>
-                </div>
-                <div class="rounded-lg bg-[#fbf3f1] p-3">
-                    <p class="flex items-center justify-between text-[9px] font-bold uppercase tracking-[.08em] text-muted">DKIM &amp; SPF <x-ws.icon name="circle-check" :size="12" class="text-[#2f7544]" /></p>
-                    <p class="mt-1 text-[13px] font-bold text-ink">Valid 2048-bit</p>
-                    <p class="text-[10px] text-muted">d=weddingsphere.lk pass</p>
-                </div>
-            </div>
-            <div class="mt-3 flex items-center justify-between rounded-lg bg-[#fbf3f1] px-3 py-2.5 text-[11px]">
-                <span class="inline-flex items-center gap-2 text-muted"><x-ws.icon name="timer" :size="13" /> Average Handshake &amp; In-Box Latency:</span>
-                <b class="font-serif text-[16px] text-wine-dark">1.18s</b>
-            </div>
-        </x-ws.card>
-
-        <x-ws.card class="p-5">
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex gap-3">
-                    <span class="flex size-9 items-center justify-center rounded-lg bg-[#fde0e0] text-[#c43d4b]"><x-ws.icon name="share" :size="16" /></span>
-                    <div>
-                        <h2 class="font-serif text-[17px] font-semibold text-wine-dark">Failed Delivery Resolution Queue</h2>
-                        <p class="text-[10.5px] text-muted">{{ $stats['bounced'] }} invitation(s) require an alternate address or WhatsApp fallback</p>
-                    </div>
-                </div>
-                <x-ws.badge tone="{{ $stats['bounced'] > 0 ? 'red' : 'green' }}" class="normal-case">{{ $stats['bounced'] > 0 ? 'Action Required' : 'All Clear' }}</x-ws.badge>
-            </div>
-
-            <div class="mt-4 space-y-2.5">
-                @forelse ($bouncedParties as $party)
-                    <div class="flex items-center gap-3 rounded-xl bg-[#fff1ef] px-3 py-2.5">
-                        <x-ws.avatar :name="$party->display_name" size="9" tone="rose" />
-                        <div class="min-w-0 flex-1">
-                            <p class="flex flex-wrap items-center gap-2 text-[12.5px] font-bold text-ink">
-                                {{ $party->display_name }}
-                                <x-ws.badge tone="red" class="normal-case">{{ $party->bounce_type === 'hard' ? '550 Hard Bounce' : 'Soft Bounce' }}</x-ws.badge>
-                            </p>
-                            <p class="text-[10.5px] text-[#c43d4b]">{{ $party->bounce_reason ?: 'Recipient mailbox rejected the message.' }}</p>
-                        </div>
-                        <form method="POST" action="{{ route('workspace.guests.resend', $party) }}">
-                            @csrf
-                            <x-ws.btn size="sm" icon="message">Re-send</x-ws.btn>
-                        </form>
-                    </div>
-                @empty
-                    <p class="rounded-xl bg-[#f2f9f3] px-3 py-4 text-center text-[11.5px] font-medium text-[#2f7544]">
-                        No bounce exceptions — every dispatched invitation landed cleanly.
-                    </p>
-                @endforelse
-            </div>
-
-            <p class="mt-3 flex items-center justify-between text-[10.5px] text-muted">
-                Retail relay diagnostics are simulated until a live provider is wired.
-                <a href="{{ route('workspace.guests') }}" class="font-semibold text-wine-dark hover:underline">Back to guest list &rarr;</a>
-            </p>
-        </x-ws.card>
     </div>
 
     {{-- Records --}}
