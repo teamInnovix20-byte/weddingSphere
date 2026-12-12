@@ -32,15 +32,25 @@ weddingSphere/
 │   │   ├── Auth/
 │   │   │   └── LoginController.php        # Unified sign-in (validation stubbed)
 │   │   ├── AccountController.php          # User profile & security settings
+│   │   ├── GuestController.php            # Guest list, households, seating, CSV, dispatch
 │   │   ├── GuestInvitationController.php  # Public guest RSVP & expired token handlers
+│   │   ├── GuestTableController.php       # Seating table CRUD
 │   │   ├── MyBookingsController.php       # Vendor reservations & contract ledger
 │   │   ├── MyWeddingsController.php       # Multi-day ceremony & itinerary listing
 │   │   ├── PortalController.php           # Portal selector (Couple vs Vendor)
 │   │   └── WorkspaceController.php        # Core couple workspace & dashboard pages
-│   └── Models/
-│       └── User.php                       # Base Eloquent user model
+│   ├── Http/Requests/                     # Guest party / table / RSVP form requests
+│   ├── Models/
+│   │   ├── Guest.php                      # Individual guest + RSVP
+│   │   ├── GuestParty.php                 # Household invitation unit
+│   │   ├── GuestTable.php                 # Seating table
+│   │   ├── User.php                       # Base Eloquent user model
+│   │   └── Wedding.php                    # Wedding + guest relations
+│   └── Policies/                          # GuestPartyPolicy, GuestTablePolicy
 ├── database/
-│   └── migrations/                        # Database schema migrations
+│   ├── factories/                         # Guest, GuestParty, GuestTable, Wedding factories
+│   ├── migrations/                        # Database schema migrations
+│   └── seeders/                           # DatabaseSeeder + GuestSeeder (demo guest list)
 ├── public/
 │   ├── build/                             # Compiled Vite assets (CSS/JS)
 │   └── images/                            # Static imagery, mock vendors, event photos
@@ -69,6 +79,8 @@ weddingSphere/
 │   ├── console.php                        # Artisan console commands
 │   ├── web.php                            # Public marketing, auth, and root route definitions
 │   └── workspace.php                      # Couple workspace and public guest invitation routes
+├── tests/Feature/                         # GuestManagement, GuestInvitationRsvp, GuestCsv, ...
+├── vendor/                                # Composer dependencies
 ├── vite.config.js                         # Vite & Tailwind build configuration
 ├── composer.json                          # PHP dependencies & autoloader
 └── package.json                           # Node dependencies & build scripts
@@ -89,16 +101,34 @@ Routes are decoupled cleanly between public/account pages and couple workspace f
   * `/dashboard` & `/guests` $\rightarrow$ Legacy redirects pointing to `/workspace/guests`
   * `require __DIR__.'/workspace.php';` $\rightarrow$ Loads the workspace route module
 * **`routes/workspace.php`**:
-  * Prefix: `/workspace` (Route name prefix: `workspace.`)
-  * Public Guest URLs: `/invitation/{token}` and `/invitation/expired`
+  * Prefix: `/workspace` (Route name prefix: `workspace.`), wrapped in `middleware('auth')`
+  * Public Guest URLs: `/invitation/{token}`, `POST /invitation/{token}/rsvp` (throttled) and `/invitation/expired`
 
-### 3.2. Complete Route Map
+### 3.2. Guest Domain Model
+Guest management uses three relational layers scoped to the owning couple's wedding:
+
+* **`guest_parties`** — the invitation envelope/household (display name, side, VIP flag, ceremonies, invitation token and e-mail dispatch telemetry). Managed by `GuestParty`.
+* **`guests`** — individual people inside a household (role, age group, RSVP status, dietary `json` tags, accessibility, transport, seating). Carries a denormalised `wedding_id` plus `guest_table_id`.
+* **`guest_tables`** — physical venue tables (number, name, capacity, zone, sightline note). Bulk seating enforces capacity.
+
+`WorkspaceController` resolves the signed-in couple via `Controller@activeWedding()` (latest wedding for the user). Guest routes are authenticated and policy-scoped (`GuestPartyPolicy`, `GuestTablePolicy`); the public RSVP page authenticates only by the unguessable `invitation_token`.
+
+### 3.3. Complete Route Map
 
 | Page | URL Path | Route Name | Controller Action |
 | :--- | :--- | :--- | :--- |
 | **Workspace Overview** | `/workspace/overview` | `workspace.overview` | `WorkspaceController@overview` |
 | **My Weddings** | `/workspace/weddings` | `workspace.weddings` | `MyWeddingsController@index` |
-| **Guest Management** | `/workspace/guests` | `workspace.guests` | `WorkspaceController@guests` |
+| **Guest Management** | `/workspace/guests` | `workspace.guests` | `GuestController@index` |
+| **Create Household** | `POST /workspace/guests` | `workspace.guests.store` | `GuestController@store` |
+| **Update Household** | `PUT /workspace/guests/{party}` | `workspace.guests.update` | `GuestController@update` |
+| **Delete Household** | `DELETE /workspace/guests/{party}` | `workspace.guests.destroy` | `GuestController@destroy` |
+| **Bulk Mark Attending** | `PATCH /workspace/guests/bulk/attending` | `workspace.guests.bulk.attending` | `GuestController@bulkAttending` |
+| **Bulk Assign Table** | `PATCH /workspace/guests/bulk/table` | `workspace.guests.bulk.table` | `GuestController@bulkAssignTable` |
+| **Bulk Re-send** | `PATCH /workspace/guests/bulk/resend` | `workspace.guests.bulk.resend` | `GuestController@bulkResend` |
+| **Re-send Invitation** | `POST /workspace/guests/{party}/resend` | `workspace.guests.resend` | `GuestController@resend` |
+| **CSV Import / Export** | `POST /workspace/guests/import` · `GET /workspace/guests/export` | `workspace.guests.import` · `workspace.guests.export` | `GuestController@import` / `@export` |
+| **Seating Tables** | `POST|PUT|DELETE /workspace/guest-tables` | `workspace.guest-tables.*` | `GuestTableController` |
 | **Wedding Checklist** | `/workspace/checklist` | `workspace.checklist` | `WorkspaceController@checklist` |
 | **Budget & Expense Hub** | `/workspace/budget` | `workspace.budget` | `WorkspaceController@budget` |
 | **Budget Recommendations** | `/workspace/budget/recommendations` | `workspace.budget.recommendations` | `WorkspaceController@recommendations` |
@@ -110,8 +140,9 @@ Routes are decoupled cleanly between public/account pages and couple workspace f
 | **Messages Hub** | `/workspace/messages` | `workspace.messages` | `WorkspaceController@messages` |
 | **Notifications Center** | `/workspace/notifications` | `workspace.notifications` | `WorkspaceController@notifications` |
 | **Digital Invitation Studio** | `/workspace/guests/invitation-studio` | `workspace.guests.studio` | `WorkspaceController@invitationStudio` |
-| **Invitation Dispatch Monitor** | `/workspace/guests/dispatch` | `workspace.guests.dispatch` | `WorkspaceController@guestDispatch` |
+| **Invitation Dispatch Monitor** | `/workspace/guests/dispatch` | `workspace.guests.dispatch` | `GuestController@dispatch` |
 | **Public Guest RSVP** | `/invitation/{token}` | `guest.invitation` | `GuestInvitationController@show` |
+| **Submit RSVP** | `POST /invitation/{token}/rsvp` | `guest.invitation.rsvp` | `GuestInvitationController@submit` |
 | **Expired Invitation** | `/invitation/expired` | `guest.invitation.expired` | `GuestInvitationController@expired` |
 
 ---
@@ -172,7 +203,8 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 - [x] **User Dashboard Navigation**: Fully integrated sidebar with dynamic active states.
 - [x] **Workspace Overview**: Countdown clock, KPI widgets, task progress, event timeline.
 - [x] **My Weddings**: Multi-ceremony itinerary manager with progress milestones.
-- [x] **Guest List & RSVP Command Center**: Guest table, dietary requirements, VIP allocations.
+- [x] **Guest List & RSVP Command Center (Backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, server-side filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
+- [x] **Public Guest RSVP (Backend)**: Token-authenticated invitation page, live open telemetry, per-guest attendance/dietary/accessibility capture, declined-household handling and throttled submit route.
 - [x] **Digital Invitation Studio**: Envelope preview, bilingual typography selection, seal styling.
 - [x] **Invitation Dispatch & Telemetry**: Postmark / AWS SES bounce diagnostics, delivery telemetry.
 - [x] **Wedding Checklist**: Auspicious Nekath timeline engine, task checklists with priority tags.
@@ -184,15 +216,14 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 - [x] **Artisan Review Submission**: Nekath punctuality and artistry multi-criteria evaluation form.
 - [x] **Artisan Messaging Hub**: Real-time chat layout with contract dossiers and emergency dispatch.
 - [x] **Notifications & Telemetry Center**: Actionable feed for escrow releases, RSVPs, and alerts.
-- [x] **Public Guest RSVP & Expired Pages**: Guest personalized invitation experience.
 - [x] **Explore Vendors Directory**: Client-side search, category filters, and detail preview modal.
 - [x] **Unified Login & Portal Selector**: Bride/Groom vs Vendor role selector.
 
 ### Pending / Backend Implementation Needed
-- [ ] **Database Migrations & Models**: Creating relational schemas for `weddings`, `events`, `guests`, `tasks`, `budgets`, `bookings`, `invoices`, and `messages`.
-- [ ] **Authentication & Authorization**: Wiring `Auth::attempt` in `LoginController` and adding `->middleware(['auth'])` to the `workspace` route group.
+- [ ] **Remaining Domain Schemas**: Relational schemas for the rest of the workspace (`events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages`). Couple auth is wired (`LoginController` + `auth` middleware on `/workspace/*`); the guest domain is complete.
+- [ ] **Digital Invitation Studio Persistence**: Persist theme/wording/seal choices (currently frontend only).
 - [ ] **Live Payment Gateway**: Connecting Stripe / Commercial Bank IPG / LankaPay APIs.
-- [ ] **Live Communications**: Connecting Postmark / AWS SES and WhatsApp Cloud API for dispatch.
+- [ ] **Live Communications**: Connecting Postmark / AWS SES and WhatsApp Cloud API for dispatch (telemetry columns update, no provider calls yet).
 - [ ] **PDF Generation**: Implementing server-side PDF exports for invoices and reports.
 
 ---
@@ -212,6 +243,14 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 * **Local Server:**
   ```bash
   php artisan serve
+  ```
+* **Seed Demo Data:**
+  ```bash
+  php artisan migrate && php artisan db:seed   # GuestSeeder adds 140 households / ~270 guests / 26 tables
+  ```
+* **Run Tests:**
+  ```bash
+  php artisan test                             # Guest feature tests live in tests/Feature/Guest*.php
   ```
 * **Asset Permissions Notice:**
   If running Vite outside Docker after building inside containers, ensure `public/build` is owned by your local user (`sudo chown -R $USER:$USER public/build`).

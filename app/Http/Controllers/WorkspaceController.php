@@ -11,7 +11,6 @@ use Illuminate\Contracts\View\View;
 class WorkspaceController extends Controller
 {
     public function overview(): View                { return view('workspace.overview'); }
-    public function guests(): View                  { return view('dashboard'); }
     public function checklist(): View               { return view('workspace.checklist'); }
     public function budget(): View                  { return view('workspace.budget.hub'); }
     public function recommendations(): View         { return view('workspace.budget.recommendations'); }
@@ -24,6 +23,5 @@ class WorkspaceController extends Controller
     public function messages(): View                { return view('workspace.messages.index'); }
     public function notifications(): View           { return view('workspace.notifications'); }
 
-    public function guestDispatch(): View           { return view('workspace.guests.dispatch'); }
     public function invitationStudio(): View        { return view('workspace.guests.studio'); }
 }
