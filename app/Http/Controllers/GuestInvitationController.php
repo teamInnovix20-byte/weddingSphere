@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SubmitRsvpRequest;
+use App\Invitations\InvitationDesignService;
 use App\Models\Guest;
 use App\Models\GuestParty;
-use App\Models\Wedding;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\DB;
  */
 class GuestInvitationController extends Controller
 {
+    public function __construct(private readonly InvitationDesignService $designs)
+    {
+    }
+
     /**
      * Personalized invitation + RSVP portal for one household.
      */
@@ -33,15 +37,15 @@ class GuestInvitationController extends Controller
 
         $this->recordOpen($party);
 
-        return view('workspace.guest.rsvp', [
-            'party' => $party,
-            'wedding' => $party->wedding,
-            'guests' => $party->guests,
-            'itinerary' => $this->itinerary($party->wedding),
-            'dietaryOptions' => Guest::DIETARY_OPTIONS,
-            'transportOptions' => Guest::TRANSPORT_OPTIONS,
-            'submitted' => (bool) session('rsvp_submitted', false),
-        ]);
+        $schema = $this->designs->schemaFor($party->wedding);
+
+        return view(
+            'workspace.guest.invitation',
+            array_merge(
+                $this->designs->viewData($party->wedding, $schema, $party, false),
+                ['submitted' => (bool) session('rsvp_submitted', false)]
+            )
+        );
     }
 
     /**
@@ -138,21 +142,4 @@ class GuestInvitationController extends Controller
         ])->save();
     }
 
-    /**
-     * Ceremony schedule shown on the invitation.
-     *
-     * @return list<array{0: string, 1: string, 2: string, 3: string, 4: bool}>
-     */
-    private function itinerary(Wedding $wedding): array
-    {
-        $venue = $wedding->venue_name ?: 'The Grand Heritage Pavilion';
-        $nekath = $wedding->nekath_time ?: '09:24 AM';
-
-        return [
-            ['08:45 AM', 'Highland Verandah', 'Magul Bera & Guest Reception', 'Ceremonial welcome with traditional Kandyan drummers and aromatic Ceylon Silver Tip tea.', false],
-            [$nekath, 'Subha Nekatha', 'Traditional Poruwa Rituals', 'Chanting of Jayamangala Gatha, exchange of rings, tying of the sacred Nuptial thread (Nool Banda), and water blessing.', true],
-            ['11:30 AM', 'The Cedar Dining Hall', 'Nuptial Feast & Champagne Toast', 'Royal Sri Lankan banquet curated with highland ingredients, traditional sweetmeats, and vintage champagne toasts.', false],
-            ['06:30 PM', $venue, 'Evening Gala & Traditional Baila', 'Formal ballroom dancing followed by acoustic cello ensembles and late-night celebratory Baila.', false],
-        ];
-    }
 }

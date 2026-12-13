@@ -19,7 +19,7 @@ WeddingSphere is a modern Laravel web application tailored for multi-day, herita
   * Display Sans: `Instrument Sans` (via Bunny fonts)
 * **Icons:** In-house blade SVGs (`<x-ws.icon>` and `<x-icon>`), no heavy icon packages required.
 * **JavaScript:** Lightweight vanilla JS modules (`resources/js/`) for interactive widgets, filters, dynamic counters, and popups.
-* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Note: The application is currently operating in **frontend prototype mode** with sample datasets embedded in views/controllers.
+* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Guest management and the digital invitation studio are fully persisted (see §3.2–3.3); the remaining workspace modules (bookings, budget, checklist, messages) still render sample datasets embedded in views/controllers.
 
 ---
 
@@ -35,22 +35,26 @@ weddingSphere/
 │   │   ├── GuestController.php            # Guest list, households, seating, CSV, dispatch
 │   │   ├── GuestInvitationController.php  # Public guest RSVP & expired token handlers
 │   │   ├── GuestTableController.php       # Seating table CRUD
+│   │   ├── InvitationStudioController.php # No-code invitation editor actions
 │   │   ├── MyBookingsController.php       # Vendor reservations & contract ledger
 │   │   ├── MyWeddingsController.php       # Multi-day ceremony & itinerary listing
 │   │   ├── PortalController.php           # Portal selector (Couple vs Vendor)
 │   │   └── WorkspaceController.php        # Core couple workspace & dashboard pages
-│   ├── Http/Requests/                     # Guest party / table / RSVP form requests
+│   ├── Http/Requests/                     # Guest party / table / RSVP / invitation schema requests
 │   ├── Models/
 │   │   ├── Guest.php                      # Individual guest + RSVP
 │   │   ├── GuestParty.php                 # Household invitation unit
 │   │   ├── GuestTable.php                 # Seating table
+│   │   ├── InvitationAsset.php            # Uploaded invitation image
+│   │   ├── InvitationDesign.php           # Draft + published invitation schema
 │   │   ├── User.php                       # Base Eloquent user model
-│   │   └── Wedding.php                    # Wedding + guest relations
-│   └── Policies/                          # GuestPartyPolicy, GuestTablePolicy
+│   │   └── Wedding.php                    # Wedding + guest + invitation relations
+│   ├── Policies/                          # GuestPartyPolicy, GuestTablePolicy
+│   └── Invitations/                       # BlockRegistry, PresetRegistry, InvitationDesignService
 ├── database/
 │   ├── factories/                         # Guest, GuestParty, GuestTable, Wedding factories
 │   ├── migrations/                        # Database schema migrations
-│   └── seeders/                           # DatabaseSeeder + GuestSeeder (demo guest list)
+│   └── seeders/                           # DatabaseSeeder, GuestSeeder, InvitationDesignSeeder
 ├── public/
 │   ├── build/                             # Compiled Vite assets (CSS/JS)
 │   └── images/                            # Static imagery, mock vendors, event photos
@@ -60,14 +64,17 @@ weddingSphere/
 │   ├── js/
 │   │   ├── app.js                         # Mobile navigation drawer & global listeners
 │   │   ├── explore-vendors.js             # Client-side search, filtering, and modal popup
+│   │   ├── invitation-studio.js           # Invitation editor autosave + live preview
 │   │   └── vendor-data.js                 # Mock dataset of 26 curated wedding vendors
 │   └── views/
 │       ├── admin/                         # Admin preview screens (vendor applications)
 │       ├── auth/                          # Login & portal selection pages
 │       ├── components/
 │       │   ├── ws/                        # Workspace UI design system component library
+│       │   ├── invitation/                # Invitation block wrapper component
 │       │   ├── admin/                     # Admin-specific components
 │       │   └── *.blade.php                # Global badges, search form, avatar, toggle
+│       ├── invitation/                    # Shared invitation shell, motif + 12 block partials
 │       ├── layouts/                       # Application shell layouts
 │       ├── partials/                      # Sidebars, topbars, headers, footers
 │       ├── profile/ & settings/           # User settings views
@@ -78,8 +85,8 @@ weddingSphere/
 ├── routes/
 │   ├── console.php                        # Artisan console commands
 │   ├── web.php                            # Public marketing, auth, and root route definitions
-│   └── workspace.php                      # Couple workspace and public guest invitation routes
-├── tests/Feature/                         # GuestManagement, GuestInvitationRsvp, GuestCsv, ...
+│   └── workspace.php                      # Couple workspace, studio and public guest invitation routes
+├── tests/Feature/                         # GuestManagement, GuestInvitationRsvp, GuestCsv, InvitationStudio, ...
 ├── vendor/                                # Composer dependencies
 ├── vite.config.js                         # Vite & Tailwind build configuration
 ├── composer.json                          # PHP dependencies & autoloader
@@ -113,7 +120,20 @@ Guest management uses three relational layers scoped to the owning couple's wedd
 
 `WorkspaceController` resolves the signed-in couple via `Controller@activeWedding()` (latest wedding for the user). Guest routes are authenticated and policy-scoped (`GuestPartyPolicy`, `GuestTablePolicy`); the public RSVP page authenticates only by the unguessable `invitation_token`.
 
-### 3.3. Complete Route Map
+### 3.3. Digital Invitation Design Model
+The invitation editor is a no-code, block-based system persisted as JSON in `invitation_designs.schema`:
+
+* **Two rows per wedding** — one `draft` (the editable copy) and one `published` (the snapshot guests see). A unique `(wedding_id, status)` index enforces this; publishing copies the draft over the published row. Draft edits never leak to guests until **Publish** is pressed, and **Unpublish** removes the live snapshot.
+* **Resolution order** (`InvitationDesignService::schemaFor`) — published snapshot → personalised default preset (`kandyan`) when nothing is published. The draft is never used for public rendering.
+* **Schema shape** — `theme` (palette tokens, display/body/script/secondary fonts, primary + secondary language, motif, motif opacity, envelope/seal/liner) · `blocks[]` (`id`, `type`, `visible`, `settings`, `props`) · `rsvp` (deadline and form toggles). `normalize()` merges defaults, assigns/replaces block IDs, deduplicates IDs, enforces a single `rsvp` block and caps block count.
+* **Block catalog** (`app/Invitations/BlockRegistry.php`, 12 blocks) — `hero`, `blessing`, `verse`, `countdown`, `itinerary`, `venue`, `dress_code`, `image`, `divider`, `spacer`, `rsvp`, `footer`. Gallery, story timeline, gift registry and FAQ are intentionally excluded. Each definition carries editor metadata, defaults, per-field validation rules and maps to `resources/views/invitation/blocks/{type}.blade.php`.
+* **Presets** (`config/invitation.php` + `PresetRegistry`) — `kandyan`, `ceylon`, `ivory`, `twilight`, `lotus`, `modern`. A preset builds a full schema and is personalised with the couple's names, date, venue and monogram.
+* **Whitelisted theming** — fonts, palettes, motifs and languages come from `config/invitation.php`; arbitrary font URLs or colours are rejected. English, Sinhala (`Noto Serif Sinhala`) and Tamil (`Noto Sans Tamil`) are supported.
+* **Rendering** — `resources/views/invitation/shell.blade.php` turns the theme into CSS custom properties (`--inv-accent`, `--inv-ink`, `--inv-bg`, `--inv-soft`, `--inv-metallic`, font stacks) and renders each visible block. The same shell powers the public guest page (`workspace/guest/invitation`) and the authenticated studio preview (`invitation/preview`).
+* **Assets** — uploaded images live in `invitation_assets` (public disk) and are referenced by integer ID from block props; the schema request verifies each selected asset belongs to the same wedding.
+* **Studio interaction** — `resources/js/invitation-studio.js` serialises `data-path` inputs into the schema, debounces autosaves to `PATCH /workspace/guests/invitation-studio/draft`, then reloads the iframe preview. Block add/remove/reorder and preset changes are server form actions (full reload); only itinerary repeater rows are cloned client-side.
+
+### 3.4. Complete Route Map
 
 | Page | URL Path | Route Name | Controller Action |
 | :--- | :--- | :--- | :--- |
@@ -139,7 +159,13 @@ Guest management uses three relational layers scoped to the owning couple's wedd
 | **Artisan Review** | `/workspace/bookings/review` | `workspace.bookings.review` | `WorkspaceController@review` |
 | **Messages Hub** | `/workspace/messages` | `workspace.messages` | `WorkspaceController@messages` |
 | **Notifications Center** | `/workspace/notifications` | `workspace.notifications` | `WorkspaceController@notifications` |
-| **Digital Invitation Studio** | `/workspace/guests/invitation-studio` | `workspace.guests.studio` | `WorkspaceController@invitationStudio` |
+| **Digital Invitation Studio** | `/workspace/guests/invitation-studio` | `workspace.guests.studio` | `InvitationStudioController@index` |
+| **Studio Draft Autosave** | `PATCH /workspace/guests/invitation-studio/draft` | `workspace.guests.studio.draft` | `InvitationStudioController@saveDraft` |
+| **Studio Preview** | `/workspace/guests/invitation-studio/preview` | `workspace.guests.studio.preview` | `InvitationStudioController@preview` |
+| **Publish / Unpublish** | `POST /workspace/guests/invitation-studio/publish` · `/unpublish` | `workspace.guests.studio.publish` · `.unpublish` | `InvitationStudioController@publish` / `@unpublish` |
+| **Apply Preset** | `POST /workspace/guests/invitation-studio/preset` | `workspace.guests.studio.preset` | `InvitationStudioController@applyPreset` |
+| **Block Add / Remove / Move** | `POST /blocks` · `DELETE /blocks/{block}` · `POST /blocks/{block}/move` | `workspace.guests.studio.blocks.*` | `InvitationStudioController@addBlock` / `@removeBlock` / `@moveBlock` |
+| **Invitation Image Upload** | `POST /workspace/guests/invitation-studio/assets` | `workspace.guests.studio.assets` | `InvitationStudioController@uploadAsset` |
 | **Invitation Dispatch Monitor** | `/workspace/guests/dispatch` | `workspace.guests.dispatch` | `GuestController@dispatch` |
 | **Public Guest RSVP** | `/invitation/{token}` | `guest.invitation` | `GuestInvitationController@show` |
 | **Submit RSVP** | `POST /invitation/{token}/rsvp` | `guest.invitation.rsvp` | `GuestInvitationController@submit` |
@@ -195,6 +221,12 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 * URLs must use the safe link closure: `$link = fn ($route) => Route::has($route) ? route($route) : '#'`.
 * Never declare `$link` inside `<nav>`—keep it at the very top of `userdashboardnav.blade.php`.
 
+### 4.5. Invitation Rendering Guardrails
+* Every invitation block is wrapped in `<x-invitation.block :settings="$settings">`, which applies the shared width / background / padding / alignment settings.
+* Render via theme tokens (`var(--inv-accent)`, `--inv-ink`, `--inv-bg`, `--inv-soft`, `--inv-metallic`, `--inv-display`, `--inv-body`, `--inv-script`, `--inv-secondary`) instead of hard-coded brand colours, so palettes remain swappable.
+* Secondary-language copy renders only when `theme.languages.secondary !== 'none'` and the block supplies a `*_secondary` field.
+* The studio must never invent markup for blocks; add a definition in `BlockRegistry`, its Blade partial in `resources/views/invitation/blocks/`, and the editor automatically inherits fields and validation.
+
 ---
 
 ## 5. State of Implementation
@@ -205,7 +237,7 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 - [x] **My Weddings**: Multi-ceremony itinerary manager with progress milestones.
 - [x] **Guest List & RSVP Command Center (Backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, server-side filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
 - [x] **Public Guest RSVP (Backend)**: Token-authenticated invitation page, live open telemetry, per-guest attendance/dietary/accessibility capture, declined-household handling and throttled submit route.
-- [x] **Digital Invitation Studio**: Envelope preview, bilingual typography selection, seal styling.
+- [x] **Digital Invitation Studio (Backend)**: No-code, block-based editor with 6 starter presets, 12 block types, 3 languages, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live authenticated preview, publish/unpublish snapshot workflow, image uploads and a seeded published demo design.
 - [x] **Invitation Dispatch & Telemetry**: Postmark / AWS SES bounce diagnostics, delivery telemetry.
 - [x] **Wedding Checklist**: Auspicious Nekath timeline engine, task checklists with priority tags.
 - [x] **Budget & Expenses Hub**: Allocation rings, financial ledger, escrow milestone tracking.
@@ -220,8 +252,8 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 - [x] **Unified Login & Portal Selector**: Bride/Groom vs Vendor role selector.
 
 ### Pending / Backend Implementation Needed
-- [ ] **Remaining Domain Schemas**: Relational schemas for the rest of the workspace (`events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages`). Couple auth is wired (`LoginController` + `auth` middleware on `/workspace/*`); the guest domain is complete.
-- [ ] **Digital Invitation Studio Persistence**: Persist theme/wording/seal choices (currently frontend only).
+- [ ] **Remaining Domain Schemas**: Relational schemas for the rest of the workspace (`events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages`). Couple auth is wired (`LoginController` + `auth` middleware on `/workspace/*`); the guest and invitation domains are complete.
+- [ ] **Invitation Design Modes**: `card` (uploaded finished card image) and `upload` (zipped static build rendered in a sandboxed iframe with a `postMessage` guest-data bridge) are planned. Custom uploads need an admin review queue before they can be published; drag-and-drop canvas editing is also deferred.
 - [ ] **Live Payment Gateway**: Connecting Stripe / Commercial Bank IPG / LankaPay APIs.
 - [ ] **Live Communications**: Connecting Postmark / AWS SES and WhatsApp Cloud API for dispatch (telemetry columns update, no provider calls yet).
 - [ ] **PDF Generation**: Implementing server-side PDF exports for invoices and reports.
@@ -244,13 +276,19 @@ In `resources/views/partials/userdashboardnav.blade.php`:
   ```bash
   php artisan serve
   ```
+* **Storage Link (invitation image uploads):**
+  ```bash
+  php artisan storage:link    # exposes storage/app/public at /storage
+  ```
 * **Seed Demo Data:**
   ```bash
-  php artisan migrate && php artisan db:seed   # GuestSeeder adds 140 households / ~270 guests / 26 tables
+  php artisan migrate && php artisan db:seed
+  # GuestSeeder adds ~140 households / ~270 guests / 26 tables.
+  # InvitationDesignSeeder creates and publishes the demo couple's invitation.
   ```
 * **Run Tests:**
   ```bash
-  php artisan test                             # Guest feature tests live in tests/Feature/Guest*.php
+  php artisan test    # includes Guest*, GuestInvitationRsvp, GuestCsv and InvitationStudio suites
   ```
 * **Asset Permissions Notice:**
   If running Vite outside Docker after building inside containers, ensure `public/build` is owned by your local user (`sudo chown -R $USER:$USER public/build`).

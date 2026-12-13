@@ -79,4 +79,20 @@ class Wedding extends Model
     {
         return $this->hasMany(GuestTable::class);
     }
+
+    /**
+     * Digital invitation drafts and published snapshots.
+     */
+    public function invitationDesigns(): HasMany
+    {
+        return $this->hasMany(InvitationDesign::class);
+    }
+
+    /**
+     * Image and media uploads used by the invitation studio.
+     */
+    public function invitationAssets(): HasMany
+    {
+        return $this->hasMany(InvitationAsset::class);
+    }
 }

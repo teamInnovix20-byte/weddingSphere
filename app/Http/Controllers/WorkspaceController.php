@@ -22,6 +22,4 @@ class WorkspaceController extends Controller
 
     public function messages(): View                { return view('workspace.messages.index'); }
     public function notifications(): View           { return view('workspace.notifications'); }
-
-    public function invitationStudio(): View        { return view('workspace.guests.studio'); }
 }

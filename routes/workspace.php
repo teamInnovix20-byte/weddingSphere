@@ -3,6 +3,7 @@
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestInvitationController;
 use App\Http\Controllers\GuestTableController;
+use App\Http\Controllers\InvitationStudioController;
 use App\Http\Controllers\MyBookingsController;
 use App\Http\Controllers\MyWeddingsController;
 use App\Http\Controllers\WorkspaceController;
@@ -71,7 +72,20 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     Route::get('/notifications', [WorkspaceController::class, 'notifications'])->name('notifications');
 
     Route::get('/guests/dispatch', [GuestController::class, 'dispatch'])->name('guests.dispatch');
-    Route::get('/guests/invitation-studio', [WorkspaceController::class, 'invitationStudio'])->name('guests.studio');
+
+    // Digital Invitation Studio (no-code design editor)
+    Route::prefix('guests/invitation-studio')->name('guests.studio')->group(function () {
+        Route::get('/', [InvitationStudioController::class, 'index']);
+        Route::get('/preview', [InvitationStudioController::class, 'preview'])->name('.preview');
+        Route::patch('/draft', [InvitationStudioController::class, 'saveDraft'])->name('.draft');
+        Route::post('/publish', [InvitationStudioController::class, 'publish'])->name('.publish');
+        Route::post('/unpublish', [InvitationStudioController::class, 'unpublish'])->name('.unpublish');
+        Route::post('/preset', [InvitationStudioController::class, 'applyPreset'])->name('.preset');
+        Route::post('/blocks', [InvitationStudioController::class, 'addBlock'])->name('.blocks.store');
+        Route::delete('/blocks/{block}', [InvitationStudioController::class, 'removeBlock'])->name('.blocks.destroy');
+        Route::post('/blocks/{block}/move', [InvitationStudioController::class, 'moveBlock'])->name('.blocks.move');
+        Route::post('/assets', [InvitationStudioController::class, 'uploadAsset'])->name('.assets');
+    });
 });
 
 // ---- Public guest pages (no login; the token is the credential) ----
