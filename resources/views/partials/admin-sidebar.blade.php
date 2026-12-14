@@ -16,9 +16,9 @@
             ['label' => 'Vendor Management', 'icon' => 'store', 'route' => null],
             ['label' => 'Categories & Subcategories', 'icon' => 'shapes', 'route' => 'admin.categories'],
         ]],
-        ['title' => 'Commerce & Escrow', 'items' => [
+        ['title' => 'Commerce & Transactions', 'items' => [
             ['label' => 'Bookings Oversight', 'icon' => 'calendar-check', 'route' => null],
-            ['label' => 'Payments & Escrow Ledger', 'icon' => 'landmark', 'route' => null],
+            ['label' => 'Payment Management', 'icon' => 'landmark', 'route' => null],
             ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'route' => null],
         ]],
         ['title' => 'Integrity & Compliance', 'items' => [
