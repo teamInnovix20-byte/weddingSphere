@@ -65,6 +65,7 @@ weddingSphere/
 │   │   ├── app.js                         # Mobile navigation drawer & global listeners
 │   │   ├── explore-vendors.js             # Client-side search, filtering, and modal popup
 │   │   ├── invitation-studio.js           # Invitation editor autosave + live preview
+│   │   ├── studio-color.js                # Studio colour picker (curated swatches + hex)
 │   │   └── vendor-data.js                 # Mock dataset of 26 curated wedding vendors
 │   └── views/
 │       ├── admin/                         # Admin preview screens (vendor applications)
@@ -131,7 +132,8 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 * **Whitelisted theming** — fonts, palettes, motifs and languages come from `config/invitation.php`; arbitrary font URLs or colours are rejected. English, Sinhala (`Noto Serif Sinhala`) and Tamil (`Noto Sans Tamil`) are supported.
 * **Rendering** — `resources/views/invitation/shell.blade.php` turns the theme into CSS custom properties (`--inv-accent`, `--inv-ink`, `--inv-bg`, `--inv-soft`, `--inv-metallic`, font stacks) and renders each visible block. The same shell powers the public guest page (`workspace/guest/invitation`) and the authenticated studio preview (`invitation/preview`).
 * **Assets** — uploaded images live in `invitation_assets` (public disk) and are referenced by integer ID from block props; the schema request verifies each selected asset belongs to the same wedding.
-* **Studio interaction** — `resources/js/invitation-studio.js` serialises `data-path` inputs into the schema, debounces autosaves to `PATCH /workspace/guests/invitation-studio/draft`, then reloads the iframe preview. Block add/remove/reorder and preset changes are server form actions (full reload); only itinerary repeater rows are cloned client-side.
+* **Studio interaction** — `resources/js/invitation-studio.js` serialises `data-path` inputs into the schema, debounces autosaves to `PATCH /workspace/guests/invitation-studio/draft`, then reloads the iframe preview while keeping the preview's scroll position. Block cards are collapsible (state remembered in `localStorage`). Block add/remove/reorder and preset changes are server form actions (full reload); only itinerary repeater rows are cloned client-side.
+* **Colour picker** — `resources/views/components/studio/color-input.blade.php` + `resources/js/studio-color.js` render a swatch trigger over one hidden `data-path` input, with curated swatches from `config('invitation.swatches')`, a hex field, and the native picker as an advanced fallback. Palette shortcuts update it through `window.__STUDIO_COLOR__`.
 
 ### 3.4. Complete Route Map
 
@@ -214,6 +216,7 @@ Always reuse existing components rather than rewriting raw HTML cards and button
 * `<x-ws.event-card>`: Multi-day ceremony summary card for My Weddings.
 * `<x-ws.booking-card>`: Vendor reservation ledger card.
 * `<x-ws.icon name="...">`: Dynamic SVG icon helper (supports check, calendar, map-pin, bell, etc.).
+* `<x-studio.color-input path="..." :value="..." label="...">`: Studio colour picker (curated swatches, hex field, native fallback) over a single `data-path` input.
 
 ### 4.4. Sidebar Navigation Guardrail
 In `resources/views/partials/userdashboardnav.blade.php`:
@@ -224,6 +227,8 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 ### 4.5. Invitation Rendering Guardrails
 * Every invitation block is wrapped in `<x-invitation.block :settings="$settings">`, which applies the shared width / background / padding / alignment settings.
 * Render via theme tokens (`var(--inv-accent)`, `--inv-ink`, `--inv-bg`, `--inv-soft`, `--inv-metallic`, `--inv-display`, `--inv-body`, `--inv-script`, `--inv-secondary`) instead of hard-coded brand colours, so palettes remain swappable.
+* Solid `--inv-accent` is only for small elements whose content is white (buttons, chips, seals). Large surfaces (block bands, highlighted rows) use `--inv-accent-soft` (a 10% accent tint over the background) with `--inv-accent-line` borders, so accent-coloured block content never sits on a solid accent fill.
+* The block `background` setting is `none` / `soft` / `theme`, where `theme` renders the accent tint — the editor labels it "Accent tint".
 * Secondary-language copy renders only when `theme.languages.secondary !== 'none'` and the block supplies a `*_secondary` field.
 * The studio must never invent markup for blocks; add a definition in `BlockRegistry`, its Blade partial in `resources/views/invitation/blocks/`, and the editor automatically inherits fields and validation.
 
@@ -238,6 +243,7 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 - [x] **Guest List & RSVP Command Center (Backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, server-side filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
 - [x] **Public Guest RSVP (Backend)**: Token-authenticated invitation page, live open telemetry, per-guest attendance/dietary/accessibility capture, declined-household handling and throttled submit route.
 - [x] **Digital Invitation Studio (Backend)**: No-code, block-based editor with 6 starter presets, 12 block types, 3 languages, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live authenticated preview, publish/unpublish snapshot workflow, image uploads and a seeded published demo design.
+- [x] **Studio Polish**: curated colour picker component (36-swatch popover, hex field, native fallback), accent-tint large surfaces with flat editorial itinerary rows, collapsible block cards with remembered state, and preview scroll preserved across autosaves.
 - [x] **Invitation Dispatch & Telemetry**: Postmark / AWS SES bounce diagnostics, delivery telemetry.
 - [x] **Wedding Checklist**: Auspicious Nekath timeline engine, task checklists with priority tags.
 - [x] **Budget & Expenses Hub**: Allocation rings, financial ledger, escrow milestone tracking.

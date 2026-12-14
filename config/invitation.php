@@ -112,6 +112,20 @@ return [
 
     'default_palette' => 'kandyan',
 
+    /*
+     | Curated colours offered by the studio colour picker. A couple can still
+     | type any hex or use the native picker, but these keep custom edits on
+     | brand and stop the palette drifting into neon or low-contrast pairs.
+     */
+    'swatches' => [
+        '#5c132e', '#732f46', '#8c2f39', '#a53648', '#c47b86', '#f3d9d9',
+        '#7a5a14', '#b98a2a', '#c9a24a', '#e6c877', '#fdebc9', '#fdf6e8',
+        '#1f5a2c', '#2f7544', '#4f6f58', '#7f9c86', '#cfe0d2', '#e8f0e8',
+        '#1f2a44', '#2b3a5b', '#4a5f8a', '#8a9bbd', '#dfe6f2', '#eef2f8',
+        '#1a1a1a', '#2c2620', '#3d3d3d', '#6c5f63', '#8d7f83', '#c9bfc1',
+        '#efe8e5', '#fbf1ef', '#fdfaf4', '#ffffff', '#8a5a3a', '#c98f7a',
+    ],
+
     'motifs' => [
         'none' => 'No motif',
         'lotus' => 'Lotus bloom',

@@ -109,14 +109,9 @@
 
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
                         @foreach (['accent' => 'Accent', 'ink' => 'Ink', 'background' => 'Background', 'soft' => 'Soft tint', 'metallic' => 'Metallic'] as $token => $label)
-                            <label class="block text-[10px]">
-                                <span class="mb-1 block font-medium text-muted">{{ $label }}</span>
-                                <span class="flex items-center gap-1.5 rounded-lg bg-[#fbf1ef] px-2 py-1.5">
-                                    <input type="color" data-path="theme.palette.{{ $token }}" value="{{ $schema['theme']['palette'][$token] }}"
-                                           class="size-6 cursor-pointer rounded border-0 bg-transparent p-0">
-                                    <span class="font-mono text-[9px] text-muted">{{ $schema['theme']['palette'][$token] }}</span>
-                                </span>
-                            </label>
+                            <x-studio.color-input :path="'theme.palette.'.$token"
+                                                  :value="$schema['theme']['palette'][$token]"
+                                                  :label="$label" />
                         @endforeach
                     </div>
 

@@ -26,6 +26,8 @@
         --inv-bg: {{ $palette['background'] }};
         --inv-soft: {{ $palette['soft'] }};
         --inv-metallic: {{ $palette['metallic'] }};
+        --inv-accent-soft: color-mix(in srgb, var(--inv-accent) 10%, var(--inv-bg));
+        --inv-accent-line: color-mix(in srgb, var(--inv-accent) 28%, transparent);
         --inv-display: {{ $displayStack }};
         --inv-body: {{ $bodyStack }};
         --inv-script: {{ $scriptStack }};

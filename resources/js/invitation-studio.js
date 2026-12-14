@@ -1,6 +1,8 @@
 // ---------------------------------------------------------
 // Digital Invitation Studio — autosave and live preview
 // ---------------------------------------------------------
+import './studio-color.js';
+
 (() => {
     const form = document.getElementById('studio-form');
     if (!form) return;
@@ -109,8 +111,29 @@
         };
     };
 
-    const refreshPreview = () => {
+    const refreshPreview = (preserveScroll = true) => {
         if (!iframe || !previewUrl) return;
+
+        // Keep the preview where the couple was looking, so autosaves don't
+        // yank them back to the top of a long invitation.
+        let offset = 0;
+
+        if (preserveScroll) {
+            try {
+                offset = iframe.contentWindow?.scrollY || 0;
+            } catch (error) {
+                offset = 0;
+            }
+        }
+
+        iframe.addEventListener('load', () => {
+            try {
+                iframe.contentWindow?.scrollTo(0, offset);
+            } catch (error) {
+                // Preview origin unavailable — ignore.
+            }
+        }, { once: true });
+
         iframe.src = `${previewUrl}?t=${Date.now()}`;
     };
 
@@ -173,7 +196,7 @@
     form.addEventListener('submit', (event) => event.preventDefault());
 
     document.querySelector('[data-save-draft]')?.addEventListener('click', () => saveNow('manual'));
-    document.querySelector('[data-refresh-preview]')?.addEventListener('click', refreshPreview);
+    document.querySelector('[data-refresh-preview]')?.addEventListener('click', () => refreshPreview(false));
 
     document.querySelector('[data-open-preview]')?.addEventListener('click', () => {
         window.open(previewPartyUrl || previewUrl, '_blank', 'noopener');
@@ -208,8 +231,14 @@
             }
 
             ['accent', 'ink', 'background', 'soft', 'metallic'].forEach((key) => {
-                const input = form.querySelector(`[data-path="theme.palette.${key}"]`);
-                if (input && palette[key]) input.value = palette[key];
+                if (!palette[key]) return;
+
+                if (window.__STUDIO_COLOR__) {
+                    window.__STUDIO_COLOR__.set(`theme.palette.${key}`, palette[key]);
+                } else {
+                    const input = form.querySelector(`[data-path="theme.palette.${key}"]`);
+                    if (input) input.value = palette[key];
+                }
             });
 
             scheduleSave();
@@ -332,6 +361,55 @@
         } catch (error) {
             setStatus('Could not add block', 'error');
         }
+    });
+
+    // Collapsible block cards — the open/closed state is remembered per block.
+    const COLLAPSE_KEY = 'ws-studio-collapsed-blocks';
+    let collapsedBlocks = [];
+
+    try {
+        collapsedBlocks = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '[]');
+    } catch (error) {
+        collapsedBlocks = [];
+    }
+
+    if (!Array.isArray(collapsedBlocks)) collapsedBlocks = [];
+
+    const applyBlockState = (button, collapsed) => {
+        const card = button.closest('[data-block-id]');
+        if (!card) return;
+
+        card.querySelector('[data-block-body]')?.classList.toggle('hidden', collapsed);
+        card.querySelector('[data-block-chevron]')?.classList.toggle('-rotate-90', collapsed);
+        button.setAttribute('aria-expanded', String(!collapsed));
+    };
+
+    const rememberBlockState = (card, collapsed) => {
+        const id = card?.dataset.blockId;
+        if (!id) return;
+
+        collapsedBlocks = collapsedBlocks.filter((entry) => entry !== id);
+        if (collapsed) collapsedBlocks.push(id);
+
+        try {
+            localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsedBlocks));
+        } catch (error) {
+            // Storage unavailable — collapsing still works for this session.
+        }
+    };
+
+    document.querySelectorAll('[data-block-toggle]').forEach((button) => {
+        const card = button.closest('[data-block-id]');
+
+        if (card?.dataset.blockId && collapsedBlocks.includes(card.dataset.blockId)) {
+            applyBlockState(button, true);
+        }
+
+        button.addEventListener('click', () => {
+            const collapsed = !card?.querySelector('[data-block-body]')?.classList.contains('hidden');
+            applyBlockState(button, collapsed);
+            rememberBlockState(card, collapsed);
+        });
     });
 
     // Warning before leaving with unsaved edits
