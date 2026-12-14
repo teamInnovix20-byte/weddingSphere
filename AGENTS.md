@@ -133,7 +133,7 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 * **Rendering** — `resources/views/invitation/shell.blade.php` turns the theme into CSS custom properties (`--inv-accent`, `--inv-ink`, `--inv-bg`, `--inv-soft`, `--inv-metallic`, font stacks) and renders each visible block. The same shell powers the public guest page (`workspace/guest/invitation`) and the authenticated studio preview (`invitation/preview`).
 * **Assets** — uploaded images live in `invitation_assets` (public disk) and are referenced by integer ID from block props; the schema request verifies each selected asset belongs to the same wedding.
 * **Studio interaction** — `resources/js/invitation-studio.js` serialises `data-path` inputs into the schema, debounces autosaves to `PATCH /workspace/guests/invitation-studio/draft`, then reloads the iframe preview while keeping the preview's scroll position. Block cards are collapsible (state remembered in `localStorage`). Block add/remove/reorder and preset changes are server form actions (full reload); only itinerary repeater rows are cloned client-side.
-* **Colour picker** — `resources/views/components/studio/color-input.blade.php` + `resources/js/studio-color.js` render a swatch trigger over one hidden `data-path` input, with curated swatches from `config('invitation.swatches')`, a hex field, and the native picker as an advanced fallback. Palette shortcuts update it through `window.__STUDIO_COLOR__`.
+* **Colour picker** — `resources/views/components/studio/color-input.blade.php` + `resources/js/studio-color.js` render a swatch trigger over one hidden `data-path` input. The popover is fully in-app: curated swatches from `config('invitation.swatches')`, a saturation/brightness square, a hue rail and an inline hex field (no native `input[type=color]`). It is placed inside the visible area below the sticky topbar and caps its own height, so it scrolls internally on short screens. Palette shortcuts update it through `window.__STUDIO_COLOR__`.
 
 ### 3.4. Complete Route Map
 
@@ -216,7 +216,7 @@ Always reuse existing components rather than rewriting raw HTML cards and button
 * `<x-ws.event-card>`: Multi-day ceremony summary card for My Weddings.
 * `<x-ws.booking-card>`: Vendor reservation ledger card.
 * `<x-ws.icon name="...">`: Dynamic SVG icon helper (supports check, calendar, map-pin, bell, etc.).
-* `<x-studio.color-input path="..." :value="..." label="...">`: Studio colour picker (curated swatches, hex field, native fallback) over a single `data-path` input.
+* `<x-studio.color-input path="..." :value="..." label="...">`: Studio colour picker over a single `data-path` input — curated 8-column swatch grid, saturation/brightness square, hue rail and inline hex field, all in-app.
 * Studio editor nesting rule: repeater/container panels stay white with a hairline border; only the individual controls (inputs, selects, textareas, toggles) carry the `#fbf1ef` field tint. Never tint a container and its controls with the same colour — they become indistinguishable.
 
 ### 4.4. Sidebar Navigation Guardrail
@@ -244,7 +244,7 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 - [x] **Guest List & RSVP Command Center (Backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, server-side filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
 - [x] **Public Guest RSVP (Backend)**: Token-authenticated invitation page, live open telemetry, per-guest attendance/dietary/accessibility capture, declined-household handling and throttled submit route.
 - [x] **Digital Invitation Studio (Backend)**: No-code, block-based editor with 6 starter presets, 12 block types, 3 languages, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live authenticated preview, publish/unpublish snapshot workflow, image uploads and a seeded published demo design.
-- [x] **Studio Polish**: curated colour picker component (36-swatch popover, hex field, native fallback), accent-tint large surfaces with flat editorial itinerary rows, collapsible block cards with remembered state, and preview scroll preserved across autosaves.
+- [x] **Studio Polish**: curated colour picker component (in-app popover with 36 swatches, saturation/brightness square, hue rail and hex field), accent-tint large surfaces with flat editorial itinerary rows, collapsible block cards with remembered state, and preview scroll preserved across autosaves.
 - [x] **Invitation Dispatch & Telemetry**: Postmark / AWS SES bounce diagnostics, delivery telemetry.
 - [x] **Wedding Checklist**: Auspicious Nekath timeline engine, task checklists with priority tags.
 - [x] **Budget & Expenses Hub**: Allocation rings, financial ledger, escrow milestone tracking.
