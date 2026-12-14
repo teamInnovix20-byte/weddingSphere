@@ -27,3 +27,10 @@ if (toggle && menu) {
 if (document.querySelector('[data-directory]')) {
     import('./explore-vendors.js');
 }
+
+// ---------------------------------------------------------
+// Vendor Profile page interactivity
+// ---------------------------------------------------------
+if (document.querySelector('[data-vendor-profile]')) {
+    import('./vendor-profile.js');
+}

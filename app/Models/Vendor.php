@@ -508,6 +508,14 @@ class Vendor extends Model
     }
 
     /**
+     * Verified couple reviews for this vendor.
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(VendorReview::class);
+    }
+
+    /**
      * Users who have shortlisted/saved this vendor.
      */
     public function savedByUsers(): BelongsToMany

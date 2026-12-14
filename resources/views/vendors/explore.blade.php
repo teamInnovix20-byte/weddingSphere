@@ -360,7 +360,12 @@
                                     </span>
                                 </div>
 
-                                <h3 class="mt-2.5 font-serif text-[18px] font-semibold leading-[1.25] text-wine-dark">{{ $vendor->business_name }}</h3>
+                                <h3 class="mt-2.5 font-serif text-[18px] font-semibold leading-[1.25] text-wine-dark">
+                                    <a href="{{ route('vendors.show', array_filter(['vendor' => $vendor, 'date' => $filters['date']])) }}"
+                                       class="transition hover:text-wine hover:underline">
+                                        {{ $vendor->business_name }}
+                                    </a>
+                                </h3>
                                 <p class="mt-1.5 line-clamp-2 text-[12.5px] leading-[1.55] text-muted">{{ $vendor->description }}</p>
 
                                 @if (count($tags) > 0)
@@ -385,12 +390,10 @@
                                         </span>
                                         Compare
                                     </label>
-                                    <button type="button"
-                                            data-view-vendor
-                                            data-detail-url="{{ route('vendors.show', $vendor) }}"
-                                            class="ux-card-cta {{ $vendor->is_featured ? 'ux-card-cta--primary' : '' }}">
-                                        View Packages
-                                    </button>
+                                    <a href="{{ route('vendors.show', array_filter(['vendor' => $vendor, 'date' => $filters['date']])) }}"
+                                       class="ux-card-cta {{ $vendor->is_featured ? 'ux-card-cta--primary' : '' }}">
+                                        View Profile &amp; Packages
+                                    </a>
                                 </div>
                             </div>
                         </article>
@@ -498,16 +501,6 @@
                 </button>
             </div>
             <div data-compare-body class="mt-4"></div>
-        </div>
-    </div>
-
-    {{-- Vendor Quick-View Packages & Real Quote Inquiry Modal (GET /vendors/{slug} + POST /vendors/{vendor}/inquire) --}}
-    <div data-preview-modal hidden class="ux-modal-backdrop" role="dialog" aria-modal="true" aria-label="Vendor packages and inquiry">
-        <div class="ux-modal ux-modal--narrow relative">
-            <button type="button" data-modal-close aria-label="Close modal" class="ux-modal-close">
-                <x-icon name="x" :size="16" />
-            </button>
-            <div data-preview-body class="pr-6"></div>
         </div>
     </div>
 

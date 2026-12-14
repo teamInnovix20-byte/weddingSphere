@@ -20,6 +20,7 @@ class VendorInquiry extends Model
         'email',
         'phone',
         'wedding_date',
+        'event_venue',
         'package_tier',
         'message',
         'status',

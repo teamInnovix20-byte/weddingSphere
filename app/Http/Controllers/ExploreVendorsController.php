@@ -6,7 +6,9 @@ use App\Models\Vendor;
 use App\Models\VendorInquiry;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ExploreVendorsController extends Controller
@@ -170,9 +172,9 @@ class ExploreVendorsController extends Controller
     }
 
     /**
-     * Return live vendor details and package tiers as JSON for the quick-view modal.
+     * Display the dedicated Vendor Profile page (or JSON details if requested via AJAX).
      */
-    public function show(Request $request, Vendor $vendor): JsonResponse
+    public function show(Request $request, Vendor $vendor): View|JsonResponse
     {
         abort_unless($vendor->verification_status === 'approved', 404);
 
@@ -181,51 +183,81 @@ class ExploreVendorsController extends Controller
             ? ! $vendor->unavailableDates()->whereDate('date', $date)->exists()
             : true;
 
-        $basePrice = (float) $vendor->starting_price;
-        $signaturePrice = (float) (round(($basePrice * 1.45) / 5000) * 5000);
-        $completePrice = (float) (round(($basePrice * 2.1) / 5000) * 5000);
+        $packages = $this->buildVendorPackages($vendor);
 
-        $packages = [
-            [
-                'tier' => 'Essential',
-                'price' => $basePrice,
-                'summary' => $vendor->price_note ?: 'Standard ceremony coverage & core deliverables',
-                'featured' => false,
-            ],
-            [
-                'tier' => 'Signature',
-                'price' => max($signaturePrice, $basePrice),
-                'summary' => 'Full-day coverage, priority coordination & expanded deliverables',
-                'featured' => true,
-            ],
-            [
-                'tier' => 'Complete',
-                'price' => max($completePrice, $basePrice),
-                'summary' => 'Multi-day Poruwa, reception & homecoming suite with custom add-ons',
-                'featured' => false,
-            ],
+        if ($request->expectsJson()) {
+            return response()->json([
+                'id' => $vendor->id,
+                'slug' => $vendor->slug,
+                'name' => $vendor->business_name,
+                'category' => $vendor->category_label,
+                'location' => $vendor->location_label,
+                'description' => $vendor->description,
+                'cover_image_url' => $vendor->cover_image_url,
+                'card_gradient' => $vendor->card_gradient,
+                'starting_price' => (float) $vendor->starting_price,
+                'price_note' => $vendor->price_note,
+                'rating' => number_format((float) $vendor->rating, 2),
+                'reviews_count' => (int) $vendor->reviews_count,
+                'tags' => $vendor->displayTags(),
+                'contact_phone' => $vendor->contact_phone,
+                'contact_email' => $vendor->contact_email,
+                'is_available' => $isAvailable,
+                'checked_date' => $date,
+                'packages' => $packages,
+                'inquire_url' => route('vendors.inquire', $vendor),
+            ]);
+        }
+
+        $savedVendorIds = $this->savedVendorIds($request);
+        $lockedDates = $vendor->unavailableDates()
+            ->orderBy('date')
+            ->pluck('date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->unique()
+            ->values()
+            ->all();
+
+        $pendingDates = $vendor->inquiries()
+            ->whereNotNull('wedding_date')
+            ->whereIn('status', ['new', 'pending'])
+            ->pluck('wedding_date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->reject(fn (string $d) => in_array($d, $lockedDates, true))
+            ->unique()
+            ->values()
+            ->all();
+
+        $reviews = $vendor->reviews()->latest()->get();
+        $ratingValue = max(0.0, min(5.0, (float) $vendor->rating));
+        $ratingBreakdown = [
+            ['label' => 'Professionalism & Etiquette', 'score' => min(5.0, round($ratingValue + 0.08, 1))],
+            ['label' => 'Punctuality & Poruwa Timing', 'score' => min(5.0, round($ratingValue + 0.02, 1))],
+            ['label' => 'Craftsmanship & Quality', 'score' => min(5.0, round($ratingValue + 0.06, 1))],
+            ['label' => 'Value for Investment', 'score' => max(4.0, round($ratingValue - 0.08, 1))],
         ];
 
-        return response()->json([
-            'id' => $vendor->id,
-            'slug' => $vendor->slug,
-            'name' => $vendor->business_name,
-            'category' => $vendor->category_label,
-            'location' => $vendor->location_label,
-            'description' => $vendor->description,
-            'cover_image_url' => $vendor->cover_image_url,
-            'card_gradient' => $vendor->card_gradient,
-            'starting_price' => $basePrice,
-            'price_note' => $vendor->price_note,
-            'rating' => number_format((float) $vendor->rating, 2),
-            'reviews_count' => (int) $vendor->reviews_count,
-            'tags' => $vendor->displayTags(),
-            'contact_phone' => $vendor->contact_phone,
-            'contact_email' => $vendor->contact_email,
-            'is_available' => $isAvailable,
-            'checked_date' => $date,
+        $gallery = $this->buildVendorGallery($vendor);
+        $featureHighlights = $this->buildFeatureHighlights($vendor);
+
+        $authUser = $request->user();
+        $defaultWedding = $authUser?->weddings()->latest('wedding_date')->first();
+        $defaultDate = $date
+            ?? ($defaultWedding?->wedding_date ? $defaultWedding->wedding_date->toDateString() : null);
+
+        return view('vendors.show', [
+            'vendor' => $vendor,
+            'gallery' => $gallery,
             'packages' => $packages,
-            'inquire_url' => route('vendors.inquire', $vendor),
+            'featureHighlights' => $featureHighlights,
+            'lockedDates' => $lockedDates,
+            'pendingDates' => $pendingDates,
+            'reviews' => $reviews,
+            'ratingBreakdown' => $ratingBreakdown,
+            'isSaved' => in_array($vendor->id, $savedVendorIds, true),
+            'selectedDate' => $defaultDate,
+            'defaultVenue' => $defaultWedding?->venue_name ?? '',
+            'isAvailableOnSelectedDate' => $defaultDate ? ! in_array($defaultDate, $lockedDates, true) : true,
         ]);
     }
 
@@ -327,9 +359,9 @@ class ExploreVendorsController extends Controller
     }
 
     /**
-     * Persist a couple's quote / availability inquiry for a vendor.
+     * Persist a couple's direct booking / quote inquiry for a vendor.
      */
-    public function inquire(Request $request, Vendor $vendor): JsonResponse
+    public function inquire(Request $request, Vendor $vendor): JsonResponse|RedirectResponse
     {
         abort_unless($vendor->verification_status === 'approved', 404);
 
@@ -338,6 +370,7 @@ class ExploreVendorsController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:30'],
             'wedding_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'event_venue' => ['nullable', 'string', 'max:180'],
             'package_tier' => ['nullable', 'string', 'max:60'],
             'message' => ['required', 'string', 'min:10', 'max:2000'],
         ], [
@@ -349,6 +382,20 @@ class ExploreVendorsController extends Controller
             'message.min' => 'Please write at least 10 characters in your message.',
         ]);
 
+        if (! empty($validated['wedding_date'])
+            && $vendor->unavailableDates()->whereDate('date', $validated['wedding_date'])->exists()
+        ) {
+            $errMsg = 'This date is already locked on the vendor calendar. Please choose another available date.';
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $errMsg,
+                    'errors' => ['wedding_date' => [$errMsg]],
+                ], 422);
+            }
+
+            return back()->withErrors(['wedding_date' => $errMsg])->withInput();
+        }
+
         $inquiry = VendorInquiry::create([
             'vendor_id' => $vendor->id,
             'user_id' => $request->user()?->id,
@@ -356,16 +403,24 @@ class ExploreVendorsController extends Controller
             'email' => strtolower(trim($validated['email'])),
             'phone' => trim($validated['phone']),
             'wedding_date' => $validated['wedding_date'] ?? null,
+            'event_venue' => isset($validated['event_venue']) ? trim($validated['event_venue']) : null,
             'package_tier' => $validated['package_tier'] ?? 'Signature',
             'message' => trim($validated['message']),
             'status' => 'new',
         ]);
 
-        return response()->json([
-            'ok' => true,
-            'inquiry_id' => $inquiry->id,
-            'message' => "Inquiry sent to {$vendor->business_name}. They will reply to {$inquiry->email}.",
-        ], 201);
+        $successMsg = "Direct booking request sent to {$vendor->business_name}. They will reply to {$inquiry->email}.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'inquiry_id' => $inquiry->id,
+                'wedding_date' => $inquiry->wedding_date?->toDateString(),
+                'message' => $successMsg,
+            ], 201);
+        }
+
+        return back()->with('inquiry_success', $successMsg);
     }
 
     /**
@@ -539,6 +594,187 @@ class ExploreVendorsController extends Controller
         }
 
         return $chips;
+    }
+
+    /**
+     * Build structured Coverage Packages & Tiers derived from the vendor's real pricing & category.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function buildVendorPackages(Vendor $vendor): array
+    {
+        $basePrice = (float) $vendor->starting_price;
+        $signaturePrice = max($basePrice, (float) (round(($basePrice * 1.45) / 5000) * 5000));
+        $completePrice = max($signaturePrice, (float) (round(($basePrice * 2.1) / 5000) * 5000));
+        $tags = $vendor->displayTags();
+        $category = $vendor->category_label;
+
+        return [
+            [
+                'key' => 'signature',
+                'tier' => 'Signature',
+                'badge' => 'Most Popular',
+                'badge_tone' => 'gold',
+                'duration' => 'Full Day Wedding',
+                'name' => "Signature {$category} Package",
+                'summary' => 'Complete sacred Poruwa ceremony coverage through reception & evening celebration.',
+                'price' => $signaturePrice,
+                'deposit' => round($signaturePrice * 0.20),
+                'turnaround' => '2 to 4 Weeks',
+                'featured' => true,
+                'features' => array_values(array_unique(array_filter([
+                    $tags[0] ?? "Full-day {$category} coverage",
+                    $tags[1] ?? 'Dedicated senior coordination team',
+                    $tags[2] ?? 'Pre-event Nekath timing consultation',
+                    'Island-wide venue coordination & logistics',
+                    'WeddingSphere Escrow milestone protection',
+                    'Priority post-event delivery & support',
+                ]))),
+            ],
+            [
+                'key' => 'complete',
+                'tier' => 'Complete',
+                'badge' => 'Elite Experience',
+                'badge_tone' => 'wine',
+                'duration' => '2 Full Days',
+                'name' => "Elite 2-Day {$category} & Homecoming",
+                'summary' => 'Seamless dual-day experience covering both the main Wedding Day and Homecoming gala.',
+                'price' => $completePrice,
+                'deposit' => round($completePrice * 0.20),
+                'turnaround' => '3 to 5 Weeks',
+                'featured' => false,
+                'features' => [
+                    'Full coverage for Day 1 (Poruwa) & Day 2 (Homecoming)',
+                    'Expanded crew, premium styling & custom add-ons',
+                    'Dedicated on-site coordinator & backup equipment',
+                    'Priority executive delivery with keepsake presentation',
+                ],
+            ],
+            [
+                'key' => 'essential',
+                'tier' => 'Essential',
+                'badge' => 'Introductory',
+                'badge_tone' => 'soft',
+                'duration' => 'Core Session',
+                'name' => "Essential {$category} Package",
+                'summary' => $vendor->price_note ?: "Tailored introductory {$category} package ideal for intimate ceremonies.",
+                'price' => $basePrice,
+                'deposit' => round($basePrice * 0.20),
+                'turnaround' => '7 to 14 Days',
+                'featured' => false,
+                'features' => [
+                    $vendor->price_note ?: 'Core ceremony coverage & setup',
+                    'Direct consultation with lead specialist',
+                    'Transparent LKR pricing with zero hidden fees',
+                    'Protected booking lock on WeddingSphere calendar',
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Assemble curated gallery photos from the vendor's cover image, uploaded starter samples,
+     * and curated Sri Lankan wedding photography assets.
+     *
+     * @return list<array{url: string, label: string, subtitle: string}>
+     */
+    private function buildVendorGallery(Vendor $vendor): array
+    {
+        $items = [];
+        $seen = [];
+
+        $addItem = function (?string $url, string $label, string $subtitle) use (&$items, &$seen): void {
+            if (! $url || in_array($url, $seen, true)) {
+                return;
+            }
+            $seen[] = $url;
+            $items[] = [
+                'url' => $url,
+                'label' => $label,
+                'subtitle' => $subtitle,
+            ];
+        };
+
+        $addItem(
+            $vendor->cover_image_url,
+            'Featured Showcase',
+            "{$vendor->business_name} • {$vendor->location_label}"
+        );
+
+        foreach ($vendor->starter_samples ?? [] as $idx => $samplePath) {
+            if (is_string($samplePath) && $samplePath !== '') {
+                $url = str_starts_with($samplePath, 'images/')
+                    ? asset($samplePath)
+                    : Storage::disk('public')->url($samplePath);
+                $addItem($url, 'Portfolio Sample '.($idx + 1), $vendor->category_label);
+            }
+        }
+
+        $fallbackPool = [
+            ['images/vendors/photo-kandyan-poruwa.jpg', 'Traditional Poruwa', 'Kandyan Heritage Ceremony'],
+            ['images/vendors/photo-tea-highlands.jpg', 'Highland Pre-shoot', 'Nuwara Eliya Estates'],
+            ['images/vendors/photo-beach-sunset.jpg', 'Coastal Sunset', 'Southern Coast Nuptials'],
+            ['images/vendors/bridal-makeup-jewellery.jpg', 'Bridal Heirloom', 'Kandyan Osariya & Gold'],
+            ['images/vendors/floral-poruwa-decor.jpg', 'Poruwa Styling', 'Floral Stage Architecture'],
+            ['images/vendors/venue-grand-ballroom.jpg', 'Grand Ballroom', 'Colombo Reception Gala'],
+            ['images/vendors/venue-heritage-courtyard.jpg', 'Heritage Courtyard', 'Galle Fort Twilight'],
+            ['images/vendors/photo-church-gala.jpg', 'Ceremony Vows', 'Contemporary Gala'],
+        ];
+
+        foreach ($fallbackPool as [$rel, $label, $sub]) {
+            if (count($items) >= 5) {
+                break;
+            }
+            if (file_exists(public_path($rel))) {
+                $addItem(asset($rel), $label, $sub);
+            }
+        }
+
+        return array_slice($items, 0, 5);
+    }
+
+    /**
+     * Build 3 studio overview highlight cards from vendor specialties/highlights.
+     *
+     * @return list<array{icon: string, title: string, desc: string}>
+     */
+    private function buildFeatureHighlights(Vendor $vendor): array
+    {
+        $icons = ['shield-check', 'sparkles', 'award'];
+        $tags = array_slice($vendor->displayTags(), 0, 3);
+        $cards = [];
+
+        foreach ($tags as $i => $tag) {
+            $cards[] = [
+                'icon' => $icons[$i % count($icons)],
+                'title' => $tag,
+                'desc' => "Verified {$vendor->category_label} specialty offered across {$vendor->location_label}.",
+            ];
+        }
+
+        $defaults = [
+            [
+                'icon' => 'shield-check',
+                'title' => 'Verified Partner',
+                'desc' => 'Authenticated business profile and escrow-protected milestones via WeddingSphere.',
+            ],
+            [
+                'icon' => 'sparkles',
+                'title' => 'Tailored Sri Lankan Craft',
+                'desc' => 'Experienced in Poruwa, Kandyan, Hindu, Nikah, and contemporary Western ceremonies.',
+            ],
+            [
+                'icon' => 'award',
+                'title' => 'Dedicated Coordination',
+                'desc' => 'Direct calendar sync and transparent LKR package quotes with no hidden fees.',
+            ],
+        ];
+
+        while (count($cards) < 3) {
+            $cards[] = $defaults[count($cards)];
+        }
+
+        return $cards;
     }
 
     /**

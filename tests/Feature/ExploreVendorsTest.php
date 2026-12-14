@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorReview;
 use App\Models\VendorUnavailableDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -220,6 +221,7 @@ class ExploreVendorsTest extends TestCase
             'email' => 'nimali@example.lk',
             'phone' => '+94 77 555 8899',
             'wedding_date' => now()->addMonths(4)->toDateString(),
+            'event_venue' => 'Cinnamon Grand Colombo',
             'package_tier' => 'Signature',
             'message' => 'We would love to check your availability for our Colombo Poruwa ceremony.',
         ])
@@ -230,8 +232,68 @@ class ExploreVendorsTest extends TestCase
             'vendor_id' => $v1->id,
             'couple_name' => 'Nimali & Kasun',
             'email' => 'nimali@example.lk',
+            'event_venue' => 'Cinnamon Grand Colombo',
             'package_tier' => 'Signature',
             'status' => 'new',
         ]);
+    }
+
+    public function test_vendor_profile_page_replaces_popup_and_renders_full_profile_ui(): void
+    {
+        $vendor = $this->createVendor([
+            'business_name' => 'Golden Moments Photography & Films',
+            'slug' => 'golden-moments-photography-films',
+            'starting_price' => 85000,
+            'rating' => 4.92,
+            'reviews_count' => 128,
+            'island_wide' => true,
+        ]);
+
+        $blockedDate = now()->addMonths(3)->toDateString();
+        VendorUnavailableDate::create([
+            'vendor_id' => $vendor->id,
+            'date' => $blockedDate,
+            'reason' => 'Confirmed booking',
+        ]);
+
+        VendorReview::create([
+            'vendor_id' => $vendor->id,
+            'couple_name' => 'Kavindi & Roshan Wickremasinghe',
+            'event_meta' => 'Married September 2025 • Cinnamon Grand Colombo',
+            'title' => 'Flawless sacred Poruwa coverage',
+            'body' => 'Every sacred moment was captured with grace and precision.',
+            'rating' => 5.0,
+            'is_verified' => true,
+        ]);
+
+        // Directory page links to profile and has no quick-view preview popup modal
+        $this->get(route('vendors.explore'))
+            ->assertOk()
+            ->assertSee(route('vendors.show', $vendor))
+            ->assertDontSee('data-preview-modal', false);
+
+        // Full Vendor Profile page renders all design sections with real DB records
+        $this->get(route('vendors.show', $vendor))
+            ->assertOk()
+            ->assertSee('Golden Moments Photography & Films')
+            ->assertSee('Curated Nuptial Visuals')
+            ->assertSee('Coverage Packages & Tiers')
+            ->assertSee('Real-Time Availability Calendar')
+            ->assertSee('Verified Couple Testimonials')
+            ->assertSee('Check Availability & Request Booking')
+            ->assertSee('Studio Location')
+            ->assertSee('Kavindi & Roshan Wickremasinghe')
+            ->assertSee('Flawless sacred Poruwa coverage');
+
+        // Booking request on an already locked date is rejected cleanly
+        $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Test Couple',
+            'email' => 'couple@example.lk',
+            'phone' => '+94 77 123 4567',
+            'wedding_date' => $blockedDate,
+            'package_tier' => 'Signature',
+            'message' => 'Trying to request a date that is already booked.',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['wedding_date']);
     }
 }
