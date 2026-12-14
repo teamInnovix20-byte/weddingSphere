@@ -3,8 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Vendor;
+use App\Models\VendorInquiry;
+use App\Models\VendorUnavailableDate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class VendorDashboardController extends Controller
@@ -40,7 +44,7 @@ class VendorDashboardController extends Controller
     ];
 
     /**
-     * Render the role-specific Vendor Portal dashboard.
+     * Render the role-specific Vendor Portal dashboard with live incoming inquiries.
      */
     public function index(Request $request): View|RedirectResponse
     {
@@ -55,12 +59,85 @@ class VendorDashboardController extends Controller
             ? $vendor->vendor_type
             : 'portfolio';
 
+        // Load incoming inquiries across all storefronts owned by this vendor account
+        $ownedVendorIds = Vendor::query()
+            ->where('user_id', $user->id)
+            ->pluck('id');
+
+        $inquiries = VendorInquiry::query()
+            ->with('vendor:id,business_name,slug')
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest()
+            ->limit(25)
+            ->get();
+
+        $inquiryStats = [
+            'total' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->count(),
+            'new' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'new')->count(),
+            'confirmed' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'confirmed')->count(),
+            'declined' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'declined')->count(),
+        ];
+
         return view('vendor.dashboard', [
             'user' => $user,
             'vendor' => $vendor,
             'modules' => self::MODULES_BY_TYPE[$type],
             'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
             'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
+            'inquiries' => $inquiries,
+            'inquiryStats' => $inquiryStats,
+            'ownedVendorsCount' => $ownedVendorIds->count(),
         ]);
+    }
+
+    /**
+     * Confirm or decline a couple's booking inquiry and sync the vendor's availability calendar.
+     */
+    public function updateInquiry(Request $request, VendorInquiry $inquiry): RedirectResponse
+    {
+        $inquiry->loadMissing('vendor');
+        abort_unless($inquiry->vendor && $inquiry->vendor->user_id === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'status' => ['required', 'string', Rule::in(['confirmed', 'declined'])],
+        ]);
+
+        $newStatus = $validated['status'];
+        $ref = $inquiry->reference_code ?: '#'.$inquiry->id;
+        $lockReason = "Confirmed booking ({$ref})";
+
+        DB::transaction(function () use ($inquiry, $newStatus, $lockReason): void {
+            $inquiry->status = $newStatus;
+            $inquiry->responded_at = now();
+            $inquiry->save();
+
+            if ($inquiry->wedding_date) {
+                $dateString = $inquiry->wedding_date->toDateString();
+
+                if ($newStatus === 'confirmed') {
+                    VendorUnavailableDate::firstOrCreate(
+                        [
+                            'vendor_id' => $inquiry->vendor_id,
+                            'date' => $dateString,
+                        ],
+                        [
+                            'reason' => $lockReason,
+                        ]
+                    );
+                } elseif ($newStatus === 'declined') {
+                    VendorUnavailableDate::query()
+                        ->where('vendor_id', $inquiry->vendor_id)
+                        ->whereDate('date', $dateString)
+                        ->where('reason', $lockReason)
+                        ->delete();
+                }
+            }
+        });
+
+        $flash = $newStatus === 'confirmed'
+            ? "Booking request {$ref} confirmed".($inquiry->wedding_date ? " and {$inquiry->wedding_date->format('M d, Y')} locked on your live calendar." : '.')
+            : "Booking request {$ref} marked as declined.";
+
+        return back()->with('status', $flash);
     }
 }

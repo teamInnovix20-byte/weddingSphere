@@ -8,7 +8,9 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ExploreVendorsController extends Controller
@@ -245,6 +247,30 @@ class ExploreVendorsController extends Controller
         $defaultDate = $date
             ?? ($defaultWedding?->wedding_date ? $defaultWedding->wedding_date->toDateString() : null);
 
+        $sessionInquiryIds = collect($request->session()->get('recent_inquiry_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $recentInquiries = ($authUser || $sessionInquiryIds !== [])
+            ? $vendor->inquiries()
+                ->where(function ($query) use ($authUser, $sessionInquiryIds): void {
+                    if ($authUser) {
+                        $query->where('user_id', $authUser->id);
+                        if ($sessionInquiryIds !== []) {
+                            $query->orWhereIn('id', $sessionInquiryIds);
+                        }
+                    } else {
+                        $query->whereIn('id', $sessionInquiryIds);
+                    }
+                })
+                ->latest()
+                ->limit(5)
+                ->get()
+            : collect();
+
         return view('vendors.show', [
             'vendor' => $vendor,
             'gallery' => $gallery,
@@ -258,6 +284,7 @@ class ExploreVendorsController extends Controller
             'selectedDate' => $defaultDate,
             'defaultVenue' => $defaultWedding?->venue_name ?? '',
             'isAvailableOnSelectedDate' => $defaultDate ? ! in_array($defaultDate, $lockedDates, true) : true,
+            'recentInquiries' => $recentInquiries,
         ]);
     }
 
@@ -371,13 +398,15 @@ class ExploreVendorsController extends Controller
             'phone' => ['required', 'string', 'max:30'],
             'wedding_date' => ['nullable', 'date', 'after_or_equal:today'],
             'event_venue' => ['nullable', 'string', 'max:180'],
-            'package_tier' => ['nullable', 'string', 'max:60'],
+            'package_tier' => ['nullable', 'string', Rule::in(['Signature', 'Complete', 'Essential', 'signature', 'complete', 'essential'])],
             'message' => ['required', 'string', 'min:10', 'max:2000'],
         ], [
             'couple_name.required' => 'Please enter your name.',
             'email.required' => 'Please enter your email address.',
+            'email.email' => 'Please enter a valid email address.',
             'phone.required' => 'Please enter a contact phone number.',
             'wedding_date.after_or_equal' => 'Wedding date cannot be in the past.',
+            'package_tier.in' => 'Please choose one of the listed vendor packages.',
             'message.required' => 'Please include a short note about your wedding.',
             'message.min' => 'Please write at least 10 characters in your message.',
         ]);
@@ -396,31 +425,72 @@ class ExploreVendorsController extends Controller
             return back()->withErrors(['wedding_date' => $errMsg])->withInput();
         }
 
-        $inquiry = VendorInquiry::create([
-            'vendor_id' => $vendor->id,
-            'user_id' => $request->user()?->id,
-            'couple_name' => trim($validated['couple_name']),
-            'email' => strtolower(trim($validated['email'])),
-            'phone' => trim($validated['phone']),
-            'wedding_date' => $validated['wedding_date'] ?? null,
-            'event_venue' => isset($validated['event_venue']) ? trim($validated['event_venue']) : null,
-            'package_tier' => $validated['package_tier'] ?? 'Signature',
-            'message' => trim($validated['message']),
-            'status' => 'new',
-        ]);
+        // Resolve authoritative package name, price, and 20% reservation deposit on the server
+        $packages = $this->buildVendorPackages($vendor);
+        $requestedTier = strtolower(trim((string) ($validated['package_tier'] ?? 'signature')));
+        $selectedPackage = collect($packages)->first(
+            fn (array $pkg) => strtolower($pkg['tier']) === $requestedTier || strtolower($pkg['key']) === $requestedTier
+        ) ?? $packages[0];
 
-        $successMsg = "Direct booking request sent to {$vendor->business_name}. They will reply to {$inquiry->email}.";
+        $venue = isset($validated['event_venue']) ? trim($validated['event_venue']) : '';
+
+        $inquiry = DB::transaction(function () use ($vendor, $request, $validated, $selectedPackage, $venue): VendorInquiry {
+            $record = VendorInquiry::create([
+                'vendor_id' => $vendor->id,
+                'user_id' => $request->user()?->id,
+                'couple_name' => trim($validated['couple_name']),
+                'email' => strtolower(trim($validated['email'])),
+                'phone' => trim($validated['phone']),
+                'wedding_date' => $validated['wedding_date'] ?? null,
+                'event_venue' => $venue !== '' ? $venue : null,
+                'package_tier' => $selectedPackage['tier'],
+                'package_name' => $selectedPackage['name'],
+                'package_price' => (float) $selectedPackage['price'],
+                'deposit_amount' => (float) $selectedPackage['deposit'],
+                'message' => trim($validated['message']),
+                'status' => 'new',
+            ]);
+
+            $record->reference_code = sprintf('WS-INQ-%s-%04d', now()->format('Y'), $record->id);
+            $record->save();
+
+            return $record;
+        });
+
+        // Track submitted inquiry ID in session so guests and signed-in couples see saved requests across reloads
+        $recentIds = collect($request->session()->get('recent_inquiry_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->prepend($inquiry->id)
+            ->unique()
+            ->take(20)
+            ->values()
+            ->all();
+        $request->session()->put('recent_inquiry_ids', $recentIds);
+
+        $successMsg = "Direct booking request {$inquiry->reference_code} sent to {$vendor->business_name}. They will reply to {$inquiry->email}.";
 
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
                 'inquiry_id' => $inquiry->id,
+                'reference_code' => $inquiry->reference_code,
+                'package_tier' => $inquiry->package_tier,
+                'package_name' => $inquiry->package_name,
+                'package_price' => (float) $inquiry->package_price,
+                'deposit_amount' => (float) $inquiry->deposit_amount,
                 'wedding_date' => $inquiry->wedding_date?->toDateString(),
+                'wedding_date_formatted' => $inquiry->wedding_date?->format('M d, Y'),
+                'event_venue' => $inquiry->event_venue,
+                'status' => $inquiry->status,
+                'created_at_human' => 'Just now',
                 'message' => $successMsg,
             ], 201);
         }
 
-        return back()->with('inquiry_success', $successMsg);
+        return back()
+            ->with('inquiry_success', $successMsg)
+            ->with('inquiry_reference', $inquiry->reference_code);
     }
 
     /**

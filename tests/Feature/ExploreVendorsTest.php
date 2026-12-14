@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorInquiry;
 use App\Models\VendorReview;
 use App\Models\VendorUnavailableDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -216,25 +217,131 @@ class ExploreVendorsTest extends TestCase
             ->assertJsonCount(3, 'packages');
 
         // Inquiry persistence endpoint
-        $this->postJson(route('vendors.inquire', $v1), [
+        $weddingDate = now()->addMonths(4)->toDateString();
+        $expectedSignaturePrice = (int) (round((90000 * 1.45) / 5000) * 5000);
+        $expectedDeposit = (int) round($expectedSignaturePrice * 0.20);
+
+        $inquiryResponse = $this->postJson(route('vendors.inquire', $v1), [
             'couple_name' => 'Nimali & Kasun',
             'email' => 'nimali@example.lk',
             'phone' => '+94 77 555 8899',
-            'wedding_date' => now()->addMonths(4)->toDateString(),
+            'wedding_date' => $weddingDate,
             'event_venue' => 'Cinnamon Grand Colombo',
             'package_tier' => 'Signature',
             'message' => 'We would love to check your availability for our Colombo Poruwa ceremony.',
         ])
             ->assertCreated()
-            ->assertJsonPath('ok', true);
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('package_tier', 'Signature')
+            ->assertJsonPath('package_name', 'Signature Photography Package')
+            ->assertJsonPath('package_price', $expectedSignaturePrice)
+            ->assertJsonPath('deposit_amount', $expectedDeposit);
+
+        $refCode = $inquiryResponse->json('reference_code');
+        $this->assertNotEmpty($refCode);
+        $this->assertStringStartsWith('WS-INQ-', $refCode);
 
         $this->assertDatabaseHas('vendor_inquiries', [
             'vendor_id' => $v1->id,
+            'reference_code' => $refCode,
             'couple_name' => 'Nimali & Kasun',
             'email' => 'nimali@example.lk',
             'event_venue' => 'Cinnamon Grand Colombo',
             'package_tier' => 'Signature',
+            'package_name' => 'Signature Photography Package',
+            'package_price' => $expectedSignaturePrice,
+            'deposit_amount' => $expectedDeposit,
             'status' => 'new',
+        ]);
+
+        // Reloading the vendor profile page displays the persisted inquiry from the database
+        $this->get(route('vendors.show', $v1))
+            ->assertOk()
+            ->assertSee('Your Recent Requests')
+            ->assertSee($refCode)
+            ->assertSee('Signature Photography Package');
+    }
+
+    public function test_vendor_dashboard_displays_inquiries_and_confirming_locks_date(): void
+    {
+        $vendor = $this->createVendor([
+            'business_name' => 'Royal Heritage Cinema',
+            'starting_price' => 100000,
+        ]);
+        $owner = User::findOrFail($vendor->user_id);
+        $otherVendorUser = User::factory()->create(['role' => 'vendor']);
+        $couple = User::factory()->create(['role' => 'couple']);
+
+        $weddingDate = now()->addMonths(5)->toDateString();
+
+        // Couple submits inquiry (non-AJAX form POST fallback also works end-to-end)
+        $this->actingAs($couple)
+            ->post(route('vendors.inquire', $vendor), [
+                'couple_name' => 'Dilshan & Tharushi',
+                'email' => 'dilshan@example.lk',
+                'phone' => '+94 71 222 3344',
+                'wedding_date' => $weddingDate,
+                'event_venue' => 'Shangri-La Colombo',
+                'package_tier' => 'Complete',
+                'message' => 'Planning a two-day Poruwa and Homecoming celebration in Colombo.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('inquiry_success');
+
+        $inquiry = VendorInquiry::query()->where('vendor_id', $vendor->id)->firstOrFail();
+        $this->assertSame($couple->id, $inquiry->user_id);
+        $this->assertSame('Complete', $inquiry->package_tier);
+        $this->assertSame('210000.00', number_format((float) $inquiry->package_price, 2, '.', ''));
+        $this->assertSame('42000.00', number_format((float) $inquiry->deposit_amount, 2, '.', ''));
+
+        // Another vendor cannot modify this inquiry
+        $this->actingAs($otherVendorUser)
+            ->patch(route('vendor.inquiries.update', $inquiry), ['status' => 'confirmed'])
+            ->assertForbidden();
+
+        // Owner sees the live inquiry on the Vendor Dashboard
+        $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk()
+            ->assertSee('Incoming Booking Inquiries')
+            ->assertSee($inquiry->reference_code)
+            ->assertSee('Dilshan & Tharushi')
+            ->assertSee('Shangri-La Colombo');
+
+        // Confirming the inquiry updates DB status and locks the wedding date on the calendar
+        $this->actingAs($owner)
+            ->patch(route('vendor.inquiries.update', $inquiry), ['status' => 'confirmed'])
+            ->assertRedirect();
+
+        $inquiry->refresh();
+        $this->assertSame('confirmed', $inquiry->status);
+        $this->assertNotNull($inquiry->responded_at);
+        $this->assertDatabaseHas('vendor_unavailable_dates', [
+            'vendor_id' => $vendor->id,
+            'reason' => "Confirmed booking ({$inquiry->reference_code})",
+        ]);
+
+        // Subsequent couples trying to inquire on that newly locked date are blocked cleanly
+        $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Second Couple',
+            'email' => 'second@example.lk',
+            'phone' => '+94 77 999 0000',
+            'wedding_date' => $weddingDate,
+            'package_tier' => 'Essential',
+            'message' => 'Checking if this date is still open for our ceremony.',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['wedding_date']);
+
+        // Declining releases the inquiry-created calendar lock
+        $this->actingAs($owner)
+            ->patch(route('vendor.inquiries.update', $inquiry), ['status' => 'declined'])
+            ->assertRedirect();
+
+        $inquiry->refresh();
+        $this->assertSame('declined', $inquiry->status);
+        $this->assertDatabaseMissing('vendor_unavailable_dates', [
+            'vendor_id' => $vendor->id,
+            'reason' => "Confirmed booking ({$inquiry->reference_code})",
         ]);
     }
 

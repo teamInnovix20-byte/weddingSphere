@@ -268,6 +268,99 @@ function initVendorProfile(root) {
 
     // ---------- Direct Booking Request Form (AJAX POST /vendors/{vendor}/inquire) ----------
     const bookingForm = $('[data-booking-form]');
+    const recentSection = $('[data-recent-inquiries-section]');
+    const recentList = $('[data-recent-inquiries-list]');
+    const recentCount = $('[data-recent-inquiries-count]');
+
+    function formatLkr(amount) {
+        const num = Number(amount || 0);
+        return `LKR ${Math.round(num).toLocaleString('en-US')}`;
+    }
+
+    function renderBookingReceipt(box, data) {
+        box.replaceChildren();
+
+        if (data.reference_code) {
+            const refBadge = document.createElement('span');
+            refBadge.className = 'mb-1 inline-block rounded bg-white/85 px-2 py-0.5 font-mono text-[10.5px] font-bold tracking-wide text-success-ink';
+            refBadge.textContent = data.reference_code;
+            box.appendChild(refBadge);
+        }
+
+        const msgEl = document.createElement('p');
+        msgEl.className = 'font-medium';
+        msgEl.textContent = data.message || 'Direct booking request sent successfully!';
+        box.appendChild(msgEl);
+
+        if (data.package_name && data.package_price != null) {
+            const metaEl = document.createElement('p');
+            metaEl.className = 'mt-1.5 border-t border-success-ink/15 pt-1.5 text-[10.5px] opacity-90';
+            metaEl.textContent = `${data.package_name} • ${formatLkr(data.package_price)} (20% deposit: ${formatLkr(data.deposit_amount)})`;
+            box.appendChild(metaEl);
+        }
+
+        box.hidden = false;
+    }
+
+    function prependSavedInquiryCard(data) {
+        if (!recentSection || !recentList) return;
+
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-wine/25 bg-[#fbf8f6] p-3 text-[11px]';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-2';
+
+        const ref = document.createElement('span');
+        ref.className = 'font-mono text-[10.5px] font-bold text-wine-dark';
+        ref.textContent = data.reference_code || `WS-INQ-#${data.inquiry_id}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'rounded-full bg-gold-bg px-2 py-0.5 text-[9.5px] font-bold text-gold-ink';
+        badge.textContent = 'Pending Review';
+
+        top.append(ref, badge);
+        card.appendChild(top);
+
+        const pkgEl = document.createElement('p');
+        pkgEl.className = 'mt-1.5 font-semibold text-ink';
+        pkgEl.textContent = data.package_name || `${data.package_tier || 'Signature'} Package`;
+        card.appendChild(pkgEl);
+
+        const detailEl = document.createElement('p');
+        detailEl.className = 'mt-0.5 text-muted';
+        const dateLabel = data.wedding_date_formatted || data.wedding_date || 'Date flexible';
+        detailEl.textContent = data.event_venue ? `${dateLabel} • ${data.event_venue}` : dateLabel;
+        card.appendChild(detailEl);
+
+        if (data.package_price != null) {
+            const priceRow = document.createElement('div');
+            priceRow.className = 'mt-1.5 flex items-center justify-between border-t border-line/60 pt-1.5 text-[10.5px]';
+
+            const total = document.createElement('span');
+            total.className = 'font-semibold text-ink';
+            total.textContent = formatLkr(data.package_price);
+
+            const dep = document.createElement('span');
+            dep.className = 'text-muted';
+            dep.textContent = `Deposit: ${formatLkr(data.deposit_amount)}`;
+
+            priceRow.append(total, dep);
+            card.appendChild(priceRow);
+        }
+
+        recentList.prepend(card);
+        while (recentList.children.length > 5) {
+            recentList.lastElementChild?.remove();
+        }
+        recentSection.hidden = false;
+
+        if (recentCount) {
+            const current = Number(recentCount.textContent || 0);
+            recentCount.textContent = String(current + 1);
+        }
+    }
+
     bookingForm?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const errBox = $('[data-booking-error]', bookingForm);
@@ -278,7 +371,7 @@ function initVendorProfile(root) {
         if (okBox) okBox.hidden = true;
         if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = 'Sending Request...';
+            submitBtn.textContent = 'Saving Request...';
         }
 
         try {
@@ -305,9 +398,10 @@ function initVendorProfile(root) {
             }
 
             if (okBox) {
-                okBox.textContent = data.message || 'Direct booking request sent successfully!';
-                okBox.hidden = false;
+                renderBookingReceipt(okBox, data);
             }
+            prependSavedInquiryCard(data);
+
             if (data.wedding_date && !lockedDates.has(data.wedding_date)) {
                 pendingDates.add(data.wedding_date);
                 updateDateStatus(data.wedding_date);
@@ -315,7 +409,7 @@ function initVendorProfile(root) {
             }
             const msgField = $('[data-booking-message]', bookingForm);
             if (msgField) msgField.value = '';
-            showToast('Direct booking request sent!');
+            showToast(`Booking request ${data.reference_code || ''} saved!`);
         } catch {
             if (errBox) {
                 errBox.textContent = 'Network error. Please try again.';

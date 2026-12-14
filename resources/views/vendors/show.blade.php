@@ -433,8 +433,13 @@
                     </div>
 
                     @if (session('inquiry_success'))
-                        <div role="status" class="mt-3.5 rounded-lg bg-success-bg px-3 py-2.5 text-[12px] font-medium text-success-ink">
-                            {{ session('inquiry_success') }}
+                        <div role="status" class="mt-3.5 rounded-lg border border-success-ink/20 bg-success-bg px-3.5 py-2.5 text-[12px] text-success-ink">
+                            @if (session('inquiry_reference'))
+                                <span class="mb-1 inline-block rounded bg-white/80 px-2 py-0.5 font-mono text-[10.5px] font-bold tracking-wide text-success-ink">
+                                    {{ session('inquiry_reference') }}
+                                </span>
+                            @endif
+                            <p class="font-medium">{{ session('inquiry_success') }}</p>
                         </div>
                     @endif
 
@@ -442,7 +447,7 @@
                         @csrf
 
                         <div data-booking-error hidden class="rounded-lg bg-[#fde3e3] px-3 py-2 text-[11.5px] font-medium text-[#b3303f]"></div>
-                        <div data-booking-success hidden class="rounded-lg bg-success-bg px-3 py-2.5 text-[11.5px] font-medium text-success-ink"></div>
+                        <div data-booking-success hidden class="rounded-lg border border-success-ink/20 bg-success-bg px-3.5 py-3 text-[11.5px] text-success-ink"></div>
 
                         {{-- Wedding / Event Date --}}
                         <div>
@@ -450,6 +455,9 @@
                             <input id="booking-date" type="date" name="wedding_date" data-booking-date
                                    value="{{ old('wedding_date', $selectedDate) }}" min="{{ now()->toDateString() }}"
                                    class="h-10 w-full rounded-lg border border-line bg-[#fbf8f6] px-3 text-[12.5px] text-ink outline-none transition focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">
+                            @error('wedding_date')
+                                <p class="mt-1 text-[10.5px] font-medium text-[#b3303f]">{{ $message }}</p>
+                            @enderror
                             <p data-date-status class="mt-1 flex items-center gap-1 text-[10.5px] font-medium {{ $isAvailableOnSelectedDate ? 'text-success-ink' : 'text-[#b3303f]' }}">
                                 @if ($selectedDate)
                                     {{ $isAvailableOnSelectedDate ? '✓ Date currently open on studio calendar' : '✕ Date is locked/booked — choose another date' }}
@@ -465,14 +473,18 @@
                             <div class="relative">
                                 <select id="booking-package" name="package_tier" data-booking-package
                                         class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-line bg-[#fbf8f6] pl-3 pr-8 text-[12px] font-medium text-ink outline-none transition focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">
+                                    @php $selectedTier = old('package_tier', $packages[0]['tier'] ?? 'Signature'); @endphp
                                     @foreach ($packages as $pkg)
-                                        <option value="{{ $pkg['tier'] }}" data-key="{{ $pkg['key'] }}" data-price="{{ $pkg['price'] }}" @selected($loop->first)>
+                                        <option value="{{ $pkg['tier'] }}" data-key="{{ $pkg['key'] }}" data-price="{{ $pkg['price'] }}" @selected($selectedTier === $pkg['tier'])>
                                             {{ $pkg['name'] }} &mdash; LKR {{ number_format($pkg['price']) }}
                                         </option>
                                     @endforeach
                                 </select>
                                 <x-icon name="chevron-down" :size="13" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
                             </div>
+                            @error('package_tier')
+                                <p class="mt-1 text-[10.5px] font-medium text-[#b3303f]">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         {{-- Event Venue / City --}}
@@ -481,6 +493,9 @@
                             <input id="booking-venue" type="text" name="event_venue" value="{{ old('event_venue', $defaultVenue) }}"
                                    placeholder="e.g. Cinnamon Grand Colombo"
                                    class="h-10 w-full rounded-lg border border-line bg-[#fbf8f6] px-3 text-[12.5px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">
+                            @error('event_venue')
+                                <p class="mt-1 text-[10.5px] font-medium text-[#b3303f]">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         {{-- Contact details --}}
@@ -491,6 +506,9 @@
                                        value="{{ old('couple_name', $authUser?->name ?? '') }}"
                                        placeholder="e.g. Amaya & Kavinda"
                                        class="h-10 w-full rounded-lg border border-line bg-[#fbf8f6] px-3 text-[12.5px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">
+                                @error('couple_name')
+                                    <p class="mt-1 text-[10.5px] font-medium text-[#b3303f]">{{ $message }}</p>
+                                @enderror
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
@@ -499,6 +517,9 @@
                                            value="{{ old('email', $authUser?->email ?? '') }}"
                                            placeholder="you@example.lk"
                                            class="h-10 w-full rounded-lg border border-line bg-[#fbf8f6] px-2.5 text-[12px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">
+                                    @error('email')
+                                        <p class="mt-1 text-[10.5px] font-medium text-[#b3303f]">{{ $message }}</p>
+                                    @enderror
                                 </div>
                                 <div>
                                     <label for="booking-phone" class="mb-1 block text-[11px] font-semibold text-ink">Phone <span class="text-[#c43d4b]">*</span></label>
@@ -506,6 +527,9 @@
                                            value="{{ old('phone', $authUser?->phone ?? '') }}"
                                            placeholder="+94 77 ..."
                                            class="h-10 w-full rounded-lg border border-line bg-[#fbf8f6] px-2.5 text-[12px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">
+                                    @error('phone')
+                                        <p class="mt-1 text-[10.5px] font-medium text-[#b3303f]">{{ $message }}</p>
+                                    @enderror
                                 </div>
                             </div>
                         </div>
@@ -516,6 +540,9 @@
                             <textarea id="booking-message" name="message" rows="3" required minlength="10" data-booking-message
                                       placeholder="Mention Nekath Poruwa timings, estimated guest count, special requirements..."
                                       class="w-full rounded-lg border border-line bg-[#fbf8f6] p-3 text-[12px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">{{ old('message') }}</textarea>
+                            @error('message')
+                                <p class="mt-1 text-[10.5px] font-medium text-[#b3303f]">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         {{-- Live Package Total & 20% Deposit Summary --}}
@@ -559,6 +586,58 @@
                             <span><strong class="font-semibold text-ink">Fast Response:</strong> Studio typically responds within 4 hours</span>
                         </li>
                     </ul>
+                </div>
+
+                {{-- Saved Booking Requests for This Studio (persisted in vendor_inquiries) --}}
+                <div data-recent-inquiries-section
+                     @if ($recentInquiries->isEmpty()) hidden @endif
+                     class="rounded-2xl border border-line/70 bg-white p-5 shadow-[0_10px_28px_rgba(92,19,46,.05)]">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="block text-[9px] font-bold uppercase tracking-[.08em] text-wine-dark/80">Saved to Database</span>
+                            <h3 class="mt-0.5 text-[13.5px] font-bold text-ink">Your Recent Requests</h3>
+                        </div>
+                        <span class="rounded-full bg-chip px-2 py-0.5 text-[10px] font-bold text-wine-dark" data-recent-inquiries-count>
+                            {{ $recentInquiries->count() }}
+                        </span>
+                    </div>
+
+                    <div data-recent-inquiries-list class="mt-3 space-y-2.5">
+                        @foreach ($recentInquiries as $inq)
+                            @php
+                                $statusMeta = match ($inq->status) {
+                                    'confirmed' => ['label' => 'Confirmed', 'cls' => 'bg-success-bg text-success-ink'],
+                                    'declined' => ['label' => 'Declined', 'cls' => 'bg-[#fde3e3] text-[#b3303f]'],
+                                    default => ['label' => 'Pending Review', 'cls' => 'bg-gold-bg text-gold-ink'],
+                                };
+                            @endphp
+                            <div class="rounded-xl border border-line/70 bg-[#fbf8f6] p-3 text-[11px]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10.5px] font-bold text-wine-dark">
+                                        {{ $inq->reference_code ?: 'WS-INQ-#'.$inq->id }}
+                                    </span>
+                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold {{ $statusMeta['cls'] }}">
+                                        {{ $statusMeta['label'] }}
+                                    </span>
+                                </div>
+                                <p class="mt-1.5 font-semibold text-ink">
+                                    {{ $inq->package_name ?: ($inq->package_tier ? $inq->package_tier.' Package' : 'Custom Package') }}
+                                </p>
+                                <p class="mt-0.5 text-muted">
+                                    {{ $inq->wedding_date ? $inq->wedding_date->format('M d, Y') : 'Date flexible' }}
+                                    @if ($inq->event_venue)
+                                        &bull; {{ $inq->event_venue }}
+                                    @endif
+                                </p>
+                                @if ($inq->package_price !== null)
+                                    <div class="mt-1.5 flex items-center justify-between border-t border-line/60 pt-1.5 text-[10.5px]">
+                                        <span class="font-semibold text-ink">LKR {{ number_format((float) $inq->package_price) }}</span>
+                                        <span class="text-muted">Deposit: LKR {{ number_format((float) $inq->deposit_amount) }}</span>
+                                    </div>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
 
                 {{-- Studio Location Card --}}
