@@ -187,7 +187,7 @@
                                value="{{ $schema['theme']['motif_opacity'] }}" class="w-full accent-wine">
                     </div>
 
-                    <div class="rounded-xl bg-[#fbf1ef] p-3">
+                    <div class="rounded-xl border border-line/70 bg-white p-3 shadow-2xs">
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="text-[12px] font-bold text-ink">Envelope &amp; Wax Seal Opening</p>
@@ -198,7 +198,7 @@
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
                             <label class="block text-[10px]">
                                 <span class="mb-1 block font-medium text-muted">Seal finish</span>
-                                <select data-path="theme.envelope.seal" class="h-8 w-full rounded-md bg-white px-2 text-[11px] text-ink">
+                                <select data-path="theme.envelope.seal" class="h-8 w-full rounded-md bg-[#fbf1ef] px-2 text-[11px] text-ink">
                                     @foreach (['gold' => 'Champagne gold', 'wax' => 'Burgundy wax', 'ivory' => 'Warm ivory'] as $value => $label)
                                         <option value="{{ $value }}" @selected($schema['theme']['envelope']['seal'] === $value)>{{ $label }}</option>
                                     @endforeach
@@ -206,7 +206,7 @@
                             </label>
                             <label class="block text-[10px]">
                                 <span class="mb-1 block font-medium text-muted">Envelope liner</span>
-                                <select data-path="theme.envelope.liner" class="h-8 w-full rounded-md bg-white px-2 text-[11px] text-ink">
+                                <select data-path="theme.envelope.liner" class="h-8 w-full rounded-md bg-[#fbf1ef] px-2 text-[11px] text-ink">
                                     @foreach (['botanical' => 'Botanical', 'plain' => 'Plain', 'none' => 'None'] as $value => $label)
                                         <option value="{{ $value }}" @selected($schema['theme']['envelope']['liner'] === $value)>{{ $label }}</option>
                                     @endforeach

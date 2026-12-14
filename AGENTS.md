@@ -217,6 +217,7 @@ Always reuse existing components rather than rewriting raw HTML cards and button
 * `<x-ws.booking-card>`: Vendor reservation ledger card.
 * `<x-ws.icon name="...">`: Dynamic SVG icon helper (supports check, calendar, map-pin, bell, etc.).
 * `<x-studio.color-input path="..." :value="..." label="...">`: Studio colour picker (curated swatches, hex field, native fallback) over a single `data-path` input.
+* Studio editor nesting rule: repeater/container panels stay white with a hairline border; only the individual controls (inputs, selects, textareas, toggles) carry the `#fbf1ef` field tint. Never tint a container and its controls with the same colour — they become indistinguishable.
 
 ### 4.4. Sidebar Navigation Guardrail
 In `resources/views/partials/userdashboardnav.blade.php`:

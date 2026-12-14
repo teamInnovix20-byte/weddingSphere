@@ -101,9 +101,9 @@
                             <button type="button" data-add-repeater class="rounded-md bg-chip px-2 py-1 text-[10px] font-semibold text-wine hover:bg-[#ecdcd9]">+ Add {{ $field['item_label'] ?? 'item' }}</button>
                         </div>
 
-                        <div data-repeater-items class="mt-2 space-y-2">
+                        <div data-repeater-items class="mt-2 space-y-2.5">
                             @foreach ($items as $index => $item)
-                                <div data-repeater-item class="rounded-lg bg-[#fbf1ef] p-2.5">
+                                <div data-repeater-item class="rounded-lg border border-line/70 bg-white p-3 shadow-2xs">
                                     <div class="grid gap-2 sm:grid-cols-2">
                                         @foreach ($field['fields'] as $childName => $child)
                                             @include('workspace.guests.partials.studio.field', [
@@ -114,13 +114,13 @@
                                             ])
                                         @endforeach
                                     </div>
-                                    <button type="button" data-remove-repeater class="mt-1 text-[10px] font-semibold text-[#c43d4b] hover:underline">Remove</button>
+                                    <button type="button" data-remove-repeater class="mt-2 text-[10px] font-semibold text-[#c43d4b] hover:underline">Remove</button>
                                 </div>
                             @endforeach
                         </div>
 
                         <template data-repeater-template>
-                            <div data-repeater-item class="rounded-lg bg-[#fbf1ef] p-2.5">
+                            <div data-repeater-item class="rounded-lg border border-line/70 bg-white p-3 shadow-2xs">
                                 <div class="grid gap-2 sm:grid-cols-2">
                                     @foreach ($field['fields'] as $childName => $child)
                                         @include('workspace.guests.partials.studio.field', [
@@ -131,7 +131,7 @@
                                         ])
                                     @endforeach
                                 </div>
-                                <button type="button" data-remove-repeater class="mt-1 text-[10px] font-semibold text-[#c43d4b] hover:underline">Remove</button>
+                                <button type="button" data-remove-repeater class="mt-2 text-[10px] font-semibold text-[#c43d4b] hover:underline">Remove</button>
                             </div>
                         </template>
                     </div>

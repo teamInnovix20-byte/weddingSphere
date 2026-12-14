@@ -5,8 +5,10 @@
     $label = $field['label'] ?? ucfirst($path);
 @endphp
 
-<label class="block text-[11px]">
-    <span class="mb-1 block font-medium text-muted">{{ $label }}</span>
+<label @class(['block text-[11px]', 'sm:col-span-2' => $type === 'toggle'])>
+    @if ($type !== 'toggle')
+        <span class="mb-1 block font-medium text-muted">{{ $label }}</span>
+    @endif
 
     @switch($type)
         @case('textarea')
@@ -24,8 +26,8 @@
             @break
 
         @case('toggle')
-            <span class="mt-1 flex items-center justify-between rounded-lg bg-[#fbf1ef] px-3 py-2">
-                <span class="text-[11px] text-muted">{{ $label }}</span>
+            <span class="flex items-center justify-between gap-2 rounded-lg bg-[#fbf1ef] px-3 py-2">
+                <span class="text-[11px] font-medium text-muted">{{ $label }}</span>
                 <input type="checkbox" data-path="{{ $path }}" data-type="bool" @checked((bool) $value)
                        class="size-4 rounded border-line accent-wine">
             </span>
