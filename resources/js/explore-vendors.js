@@ -352,7 +352,22 @@ function initDirectory(root) {
         // Save heart toggle -> POST /vendors/{vendor}/save
         const heart = e.target.closest('[data-save]');
         if (heart) {
+            e.stopPropagation();
             handleToggleSave(heart);
+            return;
+        }
+
+        // Clicking anywhere on a vendor card navigates to its profile page
+        const card = e.target.closest('[data-card][data-profile-url]');
+        if (card && !e.target.closest('a, button, label, input')) {
+            if (window.getSelection && window.getSelection().toString().length > 0) return;
+            const targetUrl = card.dataset.profileUrl;
+            if (!targetUrl) return;
+            if (e.metaKey || e.ctrlKey) {
+                window.open(targetUrl, '_blank', 'noopener');
+            } else {
+                window.location.href = targetUrl;
+            }
         }
     });
 
