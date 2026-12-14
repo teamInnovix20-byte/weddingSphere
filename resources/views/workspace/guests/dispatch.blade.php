@@ -30,8 +30,8 @@
     @endif
 
     <div>
-        <x-ws.page-header title="Invitation Dispatch &amp; Real-Time Delivery Monitor"
-            subtitle="Track delivery receipts, open telemetry and bounce diagnostics for {{ $wedding->bride_name ?: 'the bride' }} &amp; {{ $wedding->groom_name ?: 'the groom' }}'s wedding.">
+        <x-ws.page-header title="Invitation Dispatch & Real-Time Delivery Monitor"
+            subtitle="Track delivery receipts, open telemetry and bounce diagnostics for {{ $wedding->bride_name ?: 'the bride' }} & {{ $wedding->groom_name ?: 'the groom' }}'s wedding.">
             <x-ws.btn href="{{ route('workspace.guests.export') }}" icon="download">Export Guest CSV</x-ws.btn>
             <x-ws.btn variant="primary" icon="send" onclick="submitBulkResend()">Re-send Current Page</x-ws.btn>
         </x-ws.page-header>
