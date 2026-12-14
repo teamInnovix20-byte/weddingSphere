@@ -18,7 +18,7 @@
         <img src="{{ asset('images/logo.png') }}" alt="WeddingSphere">
     </a>
 
-    <p class="pp-side-label">Account &amp; Governance</p>
+    <p class="pp-side-label">Account Settings</p>
 
     <nav class="pp-nav" aria-label="Profile and settings menu">
         @foreach ($items as $item)
@@ -32,14 +32,14 @@
     <div class="pp-side-bottom">
         <div class="pp-vault">
             <div class="pp-vault-top">
-                <span>Escrow Vault</span>
+                <span>Protected Funds</span>
                 <span class="pp-active"><i class="pp-dot"></i> Active</span>
             </div>
             Sampath Trust #902-88-COL
         </div>
 
         <a href="{{ route('portal.index') }}" class="pp-back">
-            <x-pf-icon name="store" :size="14" /> Back to Public Portal
+            <x-pf-icon name="store" :size="14" /> Back to Home
         </a>
     </div>
 </aside>

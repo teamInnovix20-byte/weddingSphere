@@ -8,37 +8,115 @@
      ============================================================ --}}
 @section('content')
 @php
-    // ---- Vendor KYC queue (sample) ---------------------------------------------
-    $kyc = [
-        ['name' => 'Araliya Nuptial Mandaps & Decor', 'place' => 'Galle Fort', 'applied' => '3h ago',
-         'tag' => 'Poruwa Florals', 'tagCls' => 'text-ink',
-         'checks' => [['ok', 'BR Cert'], ['ok', 'CAA Drone Flight Permit (Southern Coastal)']],
-         'cta' => 'Quick Approve', 'ctaCls' => 'bg-wine-dark hover:bg-wine'],
-        ['name' => 'Symphony Strings String Quartet', 'place' => 'Colombo 07', 'applied' => '8h ago',
-         'tag' => 'Entertainment', 'tagCls' => 'text-gold-ink',
-         'checks' => [['ok', 'NIC Biometric Verified'], ['wait', 'IRD Inland Revenue Tax PIN']],
-         'cta' => 'Request Tax PIN', 'ctaCls' => 'bg-[#735a22] hover:bg-[#5f4a1b]'],
-        ['name' => 'Master Somapala Astrological Services', 'place' => 'Kandy Central', 'applied' => '14h ago',
-         'tag' => 'Nekath & Horoscope', 'tagCls' => 'text-[#2f7a4b]',
-         'checks' => [['ok', 'Heritage Traditional Lineage Affidavit'], ['ok', 'Grama Niladhari Cert']],
-         'cta' => 'Quick Approve', 'ctaCls' => 'bg-wine-dark hover:bg-wine'],
+    // ---- KPI cards (sample figures, refreshed by the period selector) ----------
+    $kpis = [
+        ['label' => 'Total Registered Couples', 'key' => 'users', 'value' => '14,820', 'prefix' => null,
+         'icon' => 'users', 'iconCls' => 'bg-chip text-wine-dark',
+         'subIcon' => 'heart', 'subKey' => 'usersSub', 'sub' => 'Couples registered on WeddingSphere',
+         'deltaKey' => 'usersDelta', 'delta' => '12.4%'],
+
+        ['label' => 'Total Vendors', 'key' => 'vendors', 'value' => '2,120', 'prefix' => null,
+         'icon' => 'store', 'iconCls' => 'bg-gold-bg text-gold-ink',
+         'subIcon' => 'map-pin', 'subKey' => 'vendorsSub', 'sub' => '250 venues · 1,870 service vendors',
+         'deltaKey' => null, 'delta' => null],
+
+        ['label' => 'Active Bookings', 'key' => 'bookings', 'value' => '1,240', 'prefix' => null,
+         'icon' => 'calendar-check', 'iconCls' => 'bg-[#efe6e3] text-[#5b4a3a]',
+         'subIcon' => 'receipt', 'subKey' => 'bookingsSub', 'sub' => '382 contracts · 3 in dispute',
+         'deltaKey' => null, 'delta' => null],
+
+        ['label' => 'Total Booking Value (LKR)', 'key' => 'value', 'value' => '162.8M', 'prefix' => 'LKR',
+         'icon' => 'banknote', 'iconCls' => 'bg-[#efeadf] text-[#2f7a4b]',
+         'subIcon' => 'shield-check', 'subKey' => 'valueSub', 'sub' => 'LKR 84.65M in funds held for bookings',
+         'deltaKey' => null, 'delta' => null],
     ];
 
-    // ---- GMV allocation (sample) -------------------------------------------------
-    $gmv = [
-        ['Heritage Venues & Luxury Beach Estates (Bentota, Galle, Kandy)', 'LKR 48.2M (36%)', 36, 'bg-[#5c132e]'],
-        ['Nuptial Photography & Cinematography', 'LKR 24.6M (19%)', 19, 'bg-[#735a22]'],
-        ['Kandyan Poruwa Rites, Astrologers & Traditional Drummers', 'LKR 14.1M (11%)', 11, 'bg-[#732f46]'],
-        ['Bespoke Floral Architecture & Mandap Construction', 'LKR 12.8M (10%)', 10, 'bg-[#e5c383]'],
-        ['Designer Bridalwear, Osariya Silk Weaving & Groom Attire', 'LKR 9.5M (7%)', 7, 'bg-[#85737a]'],
+    // ---- Priority alerts (sample) ----------------------------------------------
+    $alerts = [
+        ['priority' => 'High', 'badge' => 'bg-[#fddcdc] text-[#b3303f]',
+         'card' => 'bg-gradient-to-r from-[#fcecea] via-[#fdf4f3] to-[#fffafa]',
+         'icon' => 'triangle-alert', 'iconCls' => 'bg-[#fbd5d5] text-[#c43d4b]',
+         'title' => 'Coastal booking affected by weather',
+         'body' => '<strong class="font-bold">#WS-BK-9104:</strong> Strong monsoon swell at the Bentota coastal venue. The couple and the vendor need a decision on an indoor pavilion.',
+         'time' => '18 mins ago', 'action' => 'Review Booking',
+         'href' => null, 'toast' => 'Booking #WS-BK-9104 - the review screen is a demo only.'],
+
+        ['priority' => 'Medium', 'badge' => 'bg-gold-bg text-gold-ink',
+         'card' => 'bg-gradient-to-r from-white via-[#fffaf1] to-[#fff3dc]',
+         'icon' => 'bell', 'iconCls' => 'bg-gold-bg text-gold-ink',
+         'title' => 'Vendor verification is falling behind',
+         'body' => '<strong class="font-bold">6 applications</strong> are still waiting for business registration and clearance documents ahead of the next wedding weekend.',
+         'time' => '32 mins ago', 'action' => 'Review Application',
+         'href' => route('admin.vendor-applications'), 'toast' => null],
+
+        ['priority' => 'Low', 'badge' => 'bg-chip text-muted',
+         'card' => 'bg-gradient-to-r from-[#fdfcfb] via-[#fbf8f5] to-[#f8f4f0]',
+         'icon' => 'message-alert', 'iconCls' => 'bg-[#efe6e3] text-[#5b4a3a]',
+         'title' => 'Vendor review needs moderation',
+         'body' => '<strong class="font-bold">Review #REV-482</strong> was flagged for tone moderation and is waiting for a decision before it is published.',
+         'time' => '1 hour ago', 'action' => 'View Details',
+         'href' => null, 'toast' => 'Review #REV-482 - the moderation screen is a demo only.'],
     ];
 
-    // ---- Microservices telemetry (sample) ------------------------------------------
-    $telemetry = [
-        ['SafeHaven Escrow Node', '99.99%', 'text-[#2f7a4b]', '24ms Latency', 'LankaPay CBSL Direct Link'],
-        ['WhatsApp / SMS Node', '99.7%', 'text-[#2f7a4b]', 'Dialog / Mobitel', 'Nekath Alert Delivery'],
-        ['CAA Drone API', 'Connected', 'text-[#2f7a4b]', 'Airspace Sync', 'Real-time No-Fly Zone verification'],
-        ['PostgreSQL Cluster', '52.5% Cap', 'text-gold-ink', '4.2TB / 8.0TB', 'Colombo & Singapore Multi-Region'],
+    // ---- Vendor verification queue (sample) -------------------------------------
+    $vendors = [
+        ['name' => 'Araliya Nuptial Mandaps & Decor', 'category' => 'Decorations & Floral', 'place' => 'Galle Fort',
+         'applied' => '08 Dec 2025', 'ago' => '3h ago',
+         'status' => 'Pending Review', 'statusCls' => 'bg-gold-bg text-gold-ink'],
+
+        ['name' => 'Symphony Strings String Quartet', 'category' => 'Entertainment & Music', 'place' => 'Colombo 07',
+         'applied' => '08 Dec 2025', 'ago' => '8h ago',
+         'status' => 'Documents Missing', 'statusCls' => 'bg-[#fddcdc] text-[#b3303f]'],
+
+        ['name' => 'Master Somapala Astrological Services', 'category' => 'Poruwa & Nekath', 'place' => 'Kandy Central',
+         'applied' => '07 Dec 2025', 'ago' => '14h ago',
+         'status' => 'Ready for Review', 'statusCls' => 'bg-[#e6efe8] text-[#3b7a52]'],
+    ];
+
+    // ---- Wedding market overview: category performance (sample) ------------------
+    $categories = [
+        ['Wedding Venues', 'LKR 44.0M', '40%', 40, 'bg-[#5c132e]'],
+        ['Photography & Videography', 'LKR 22.6M', '21%', 21, 'bg-[#735a22]'],
+        ['Catering', 'LKR 16.4M', '15%', 15, 'bg-[#732f46]'],
+        ['Decorations & Floral', 'LKR 12.0M', '11%', 11, 'bg-[#e5c383]'],
+        ['Bridal Wear & Jewellery', 'LKR 8.7M', '8%', 8, 'bg-[#85737a]'],
+        ['Entertainment & Music', 'LKR 5.5M', '5%', 5, 'bg-[#c9a86a]'],
+    ];
+
+    // ---- Wedding market overview: regional performance (sample) ------------------
+    $regions = [
+        ['Colombo', 'LKR 46.8M', '43%'],
+        ['Galle', 'LKR 31.4M', '29%'],
+        ['Kandy', 'LKR 19.2M', '17%'],
+        ['Negombo', 'LKR 11.8M', '11%'],
+    ];
+
+    // ---- System health indicators (static sample, no live checks) ----------------
+    $systems = [
+        ['Database Connection', 'Operational', 'text-[#2f7a4b]', 'bg-[#2f8f5b]',
+         '4.2TB of 8.0TB storage in use', 'server'],
+        ['Platform Availability', 'Operational', 'text-[#2f7a4b]', 'bg-[#2f8f5b]',
+         '99.98% uptime this month', 'cloud-check'],
+        ['Payment Service', 'Attention Required', 'text-gold-ink', 'bg-[#d9a63a]',
+         'Payouts delayed for one partner bank', 'wallet'],
+        ['Notification Service', 'Operational', 'text-[#2f7a4b]', 'bg-[#2f8f5b]',
+         'Email and SMS delivered on time', 'bell'],
+    ];
+
+    // ---- Recent admin activity (sample) -----------------------------------------
+    $activity = [
+        ['admin' => 'Dr. L. Alwis', 'role' => 'Lead Administrator',
+         'action' => 'Approved vendor application', 'target' => 'Araliya Nuptial Mandaps & Decor',
+         'time' => '11 Dec 2025, 10:42 AM'],
+        ['admin' => 'S. Perera', 'role' => 'Compliance Officer',
+         'action' => 'Flagged a vendor review for moderation', 'target' => 'Review #REV-482',
+         'time' => '11 Dec 2025, 09:15 AM'],
+        ['admin' => 'M. Fernando', 'role' => 'Operations Administrator',
+         'action' => 'Reviewed a booking dispute', 'target' => 'Booking #WS-BK-9104',
+         'time' => '11 Dec 2025, 08:30 AM'],
+        ['admin' => 'Dr. L. Alwis', 'role' => 'Lead Administrator',
+         'action' => 'Updated platform settings', 'target' => 'Payment & notification settings',
+         'time' => '11 Dec 2025, 07:45 AM'],
     ];
 @endphp
 
@@ -48,23 +126,23 @@
 
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-muted">
-                <span>Sovereign Cluster</span><span class="text-muted-2">/</span>
-                <a href="{{ route('admin.overview') }}" class="font-semibold text-gold-ink transition hover:text-wine">SuperAdmin Master Nexus</a><span class="text-muted-2">/</span>
-                <strong class="font-semibold text-ink">Q4 High Nuptial Command</strong>
+                <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin</a>
+                <span class="text-muted-2">/</span>
+                <strong class="font-semibold text-ink">Overview</strong>
             </nav>
             <p class="flex items-center gap-1.5 text-[10px] text-muted">
                 <i class="relative inline-flex size-1.5"><span class="absolute inset-0 animate-ping rounded-full bg-[#2f8f5b]/50"></span><span class="relative size-1.5 rounded-full bg-[#2f8f5b]"></span></i>
-                Telemetry Heartbeat: 14ms latency to LankaPay Gateway
+                Platform status: Operational
             </p>
         </div>
 
-        <div class="mt-3 flex flex-col gap-4 min-[1500px]:flex-row min-[1500px]:items-center min-[1500px]:justify-center">
+        <div class="mt-3 flex flex-col gap-4 min-[1500px]:flex-row min-[1500px]:items-center min-[1500px]:justify-between">
             <div>
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 lg:flex-nowrap">
-                    <h1 class="font-serif text-[24px] font-semibold leading-[1.2] text-wine-dark sm:text-[26px] lg:whitespace-nowrap lg:text-[25px]">Executive Administration &amp; Platform Command</h1>
+                    <h1 class="font-serif text-[24px] font-semibold leading-[1.2] text-wine-dark sm:text-[26px] lg:whitespace-nowrap lg:text-[25px]">Executive Administration &amp; Platform</h1>
                     <span id="livePill" class="shrink-0 whitespace-nowrap rounded-md bg-[#fbd78a] px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[.06em] text-[#8a5a10]">Live 2025</span>
                 </div>
-                <p class="mt-1.5 max-w-[560px] text-[11.5px] leading-relaxed text-muted">Real-time ecosystem oversight: GMV transactions, SafeHaven Escrow locks, artisan applications, and active dispute monitoring across the island.</p>
+                <p class="mt-1.5 max-w-[560px] text-[11.5px] leading-relaxed text-muted">Monitor platform activity, manage important operations, and oversee the WeddingSphere platform.</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 min-[1400px]:shrink-0">
@@ -86,12 +164,12 @@
 
                 <button type="button" id="pauseBtn" aria-pressed="false"
                         class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f6dede] px-3 text-[10.5px] font-semibold text-[#c43d4b] transition hover:bg-[#f2cfcf]">
-                    <x-admin.icon name="lock" :size="13" /> <span id="pauseLabel">Emergency Escrow Pause</span>
+                    <x-admin.icon name="lock" :size="13" /> <span id="pauseLabel">Pause Payments</span>
                 </button>
 
                 <button type="button" id="auditBtn"
                         class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                    <x-admin.icon name="circle-arrow-down" :size="13" /> Generate Audit (PDF)
+                    <x-admin.icon name="download" :size="13" /> Download Report (PDF)
                 </button>
             </div>
         </div>
@@ -102,276 +180,242 @@
 
     {{-- ====================== KPI cards ====================== --}}
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Platform key figures">
-
-        <article class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
-            <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="text-[9px] font-semibold uppercase tracking-[.08em] text-muted">Total Platform Users</p>
-                    <div class="mt-1.5 flex flex-wrap items-center gap-x-2">
-                        <span data-kpi="users" class="font-serif text-[34px] font-semibold leading-none text-wine-dark">14,820</span>
-                        <span class="inline-flex items-center gap-0.5 rounded-md bg-[#e6efe8] px-1.5 py-0.5 text-[9px] font-bold text-[#3b7a52]"><x-admin.icon name="arrow-up" :size="9" :stroke="3" /><span data-kpi="usersDelta">12.4%</span></span>
+        @foreach ($kpis as $c)
+            <article class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-[9px] font-semibold uppercase tracking-[.08em] text-muted">{{ $c['label'] }}</p>
+                        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                            @if ($c['prefix'])
+                                <span class="text-[10px] font-bold text-[#735a22]">{{ $c['prefix'] }}</span>
+                            @endif
+                            <span data-kpi="{{ $c['key'] }}" class="font-serif text-[34px] font-semibold leading-none text-wine-dark">{{ $c['value'] }}</span>
+                            @if ($c['delta'])
+                                <span class="inline-flex items-center gap-0.5 rounded-md bg-[#e6efe8] px-1.5 py-0.5 text-[9px] font-bold text-[#3b7a52]"><x-admin.icon name="arrow-up" :size="9" :stroke="3" /><span data-kpi="{{ $c['deltaKey'] }}">{{ $c['delta'] }}</span></span>
+                            @endif
+                        </div>
                     </div>
+                    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full {{ $c['iconCls'] }}"><x-admin.icon :name="$c['icon']" :size="16" /></span>
                 </div>
-                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-chip text-wine-dark"><x-admin.icon name="users" :size="16" /></span>
-            </div>
-            <div class="mt-3.5 rounded-lg bg-bg-soft p-2">
-                <div class="flex items-center justify-between text-[9.5px]"><strong class="font-semibold text-ink">Couples Enrolled</strong><strong data-kpi="couples" class="font-bold text-ink">12,450 (84%)</strong></div>
-                <div class="mt-1.5 h-[5px] overflow-hidden rounded-full bg-white"><div id="couplesBar" class="h-full rounded-full bg-wine-dark transition-[width] duration-500" style="width:84%"></div></div>
-                <div class="mt-1.5 flex items-center justify-between text-[9.5px] text-muted"><span data-kpi="vendors">2,120 Verified Vendors</span><span data-kpi="venues">250 Venues</span></div>
-            </div>
-        </article>
-
-        <article class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
-            <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="text-[9px] font-semibold uppercase tracking-[.08em] text-muted">SafeHaven Escrow Vault</p>
-                    <div class="mt-1.5 flex items-baseline gap-1.5">
-                        <span class="text-[10px] font-bold text-[#735a22]">LKR</span>
-                        <span data-kpi="vault" class="font-serif text-[34px] font-semibold leading-none text-wine-dark">84.65M</span>
-                    </div>
-                </div>
-                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-gold-bg text-gold-ink"><x-admin.icon name="landmark" :size="16" /></span>
-            </div>
-            <div class="mt-3.5 rounded-lg bg-bg-soft p-2 text-[9.5px]">
-                <div class="flex items-center justify-between"><span class="inline-flex items-center gap-1 font-semibold text-[#2f7a4b]"><x-admin.icon name="shield-check" :size="11" /> 100% Solvency</span><span data-kpi="contracts" class="text-muted">382 Contracts</span></div>
-                <div class="mt-1.5 flex items-center justify-between"><span class="text-muted">LankaPay Escrow Pool</span><strong class="font-bold text-[#2f7a4b]">0 Failed Drops</strong></div>
-            </div>
-        </article>
-
-        <article class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
-            <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="text-[9px] font-semibold uppercase tracking-[.08em] text-muted">Artisan &amp; Venue Vetting</p>
-                    <div class="mt-1.5 flex items-baseline gap-1.5">
-                        <span data-kpi="queue" class="font-serif text-[34px] font-semibold leading-none text-[#735a22]">14</span>
-                        <span class="text-[9.5px] font-semibold text-muted">In Queue</span>
-                    </div>
-                </div>
-                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#efe6e3] text-[#5b4a3a]"><x-admin.icon name="clipboard-check" :size="16" /></span>
-            </div>
-            <div class="mt-3.5 rounded-lg bg-bg-soft p-2 text-[9.5px]">
-                <div class="flex items-center justify-between gap-2">
-                    <a href="{{ route('admin.vendor-applications') }}" class="inline-flex items-center gap-1.5 rounded-full bg-[#fddcdc] px-2 py-0.5 font-bold text-[#b3303f] transition hover:bg-[#fbcaca]"><i class="size-1.5 rounded-full bg-[#c43d4b]"></i><span data-kpi="urgent">6 Urgent (&lt; 24h SLA)</span></a>
-                    <span data-kpi="std" class="text-muted">8 Standard KYC</span>
-                </div>
-                <p class="mt-1.5 text-muted">Peak Poruwa demand protocol active</p>
-            </div>
-        </article>
-
-        <article class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
-            <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="text-[9px] font-semibold uppercase tracking-[.08em] text-muted">Nuptial SLA &amp; Volume</p>
-                    <div class="mt-1.5 flex items-baseline gap-1.5">
-                        <span data-kpi="volume" class="font-serif text-[34px] font-semibold leading-none text-wine-dark">1,240</span>
-                        <span class="text-[9.5px] font-semibold text-muted">Active</span>
-                    </div>
-                </div>
-                <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#efeadf] text-[#2f7a4b]"><x-admin.icon name="clock" :size="16" /></span>
-            </div>
-            <div class="mt-3.5 rounded-lg bg-bg-soft p-2 text-[9.5px]">
-                <div class="flex items-center justify-between"><span class="text-muted">Nekath Punctuality</span><strong data-kpi="punct" class="font-bold text-[#2f7a4b]">99.8% On Time</strong></div>
-                <div class="mt-1.5 flex items-center justify-between"><span data-kpi="gmv" class="text-muted">GMV: LKR 162.8M YTD</span><strong data-kpi="disputes" class="font-bold text-[#d08a1a]">3 Active Disputes</strong></div>
-            </div>
-        </article>
+                <p class="mt-3.5 flex items-center gap-1.5 rounded-lg bg-bg-soft px-2 py-1.5 text-[9.5px] text-muted">
+                    <x-admin.icon :name="$c['subIcon']" :size="11" class="text-muted-2" />
+                    <span data-kpi="{{ $c['subKey'] }}" class="truncate">{{ $c['sub'] }}</span>
+                </p>
+            </article>
+        @endforeach
     </section>
 
-    {{-- ====================== Alerts ====================== --}}
-    <section id="alerts" class="grid gap-4 lg:grid-cols-2" aria-label="Priority alerts">
-        <article data-alert class="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#fcecea] via-[#fdf4f3] to-[#fffafa] p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition-all duration-300">
-            <div class="flex items-start gap-3">
-                <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#fbd5d5] text-[#c43d4b]"><x-admin.icon name="triangle-alert" :size="15" /></span>
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center justify-between gap-3"><p class="text-[9px] font-bold uppercase tracking-[.06em] text-[#c43d4b]">High Priority Mediation Alert</p><span class="shrink-0 text-[9.5px] text-muted-2">18 mins ago</span></div>
-                    <p class="mt-1 text-[12px] leading-relaxed text-ink"><strong class="font-bold">Booking #WS-BK-9104:</strong> Weather Force Majeure reported for Bentota Coastal Poruwa. High monsoon swell requires immediate deposit redirection or indoor pavilion approval.</p>
-                    <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9.5px]">
-                        <button type="button" data-toast="Mediation workspace for #WS-BK-9104 - demo only." class="inline-flex items-center gap-1 font-bold text-wine-dark transition hover:underline">Open Mediation Workspace <x-admin.icon name="arrow-right" :size="10" :stroke="2.5" /></button>
-                        <span class="text-muted-2">&bull;</span>
-                        <button type="button" data-dismiss class="font-medium text-muted transition hover:text-wine-dark hover:underline">Dismiss to Duty Manager</button>
-                    </p>
+    {{-- ====================== High-priority alerts ====================== --}}
+    <section id="alerts" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="High-priority alerts">
+        @foreach ($alerts as $a)
+            <article data-alert class="relative overflow-hidden rounded-xl {{ $a['card'] }} p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition-all duration-300 {{ $loop->last ? 'md:col-span-2 xl:col-span-1' : '' }}">
+                <div class="flex items-start gap-3">
+                    <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full {{ $a['iconCls'] }}"><x-admin.icon :name="$a['icon']" :size="15" /></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[.06em] {{ $a['badge'] }}">{{ $a['priority'] }} priority</span>
+                            <span class="shrink-0 text-[9.5px] text-muted-2">{{ $a['time'] }}</span>
+                        </div>
+                        <h3 class="mt-1.5 text-[12px] font-semibold leading-snug text-ink">{{ $a['title'] }}</h3>
+                        <p class="mt-1 text-[11px] leading-relaxed text-muted">{!! $a['body'] !!}</p>
+                        <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9.5px]">
+                            @if ($a['href'])
+                                <a href="{{ $a['href'] }}" class="inline-flex items-center gap-1 font-bold text-wine-dark transition hover:underline">{{ $a['action'] }} <x-admin.icon name="arrow-right" :size="10" :stroke="2.5" /></a>
+                            @else
+                                <button type="button" data-toast="{{ $a['toast'] }}" class="inline-flex items-center gap-1 font-bold text-wine-dark transition hover:underline">{{ $a['action'] }} <x-admin.icon name="arrow-right" :size="10" :stroke="2.5" /></button>
+                            @endif
+                            <span class="text-muted-2">&bull;</span>
+                            <button type="button" data-dismiss class="font-medium text-muted transition hover:text-wine-dark hover:underline">Dismiss</button>
+                        </p>
+                    </div>
                 </div>
-            </div>
-        </article>
-
-        <article data-alert class="relative overflow-hidden rounded-xl bg-gradient-to-r from-white via-[#fffaf1] to-[#fff3dc] p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition-all duration-300">
-            <div class="flex items-start gap-3">
-                <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-gold-bg text-gold-ink"><x-admin.icon name="bell" :size="15" /></span>
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center justify-between gap-3"><p class="text-[9px] font-bold uppercase tracking-[.06em] text-gold-ink">KYC Compliance Bottleneck</p><span class="shrink-0 text-[9.5px] text-muted-2">32 mins ago</span></div>
-                    <p class="mt-1 text-[12px] leading-relaxed text-ink"><strong class="font-bold">High-Season Artisan Surge:</strong> 6 Traditional Kandyan Troupe applications awaiting Business Registration &amp; Police Clearance verification ahead of the upcoming Auspicious Nekath weekend.</p>
-                    <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9.5px]">
-                        <a href="{{ route('admin.vendor-applications') }}" class="inline-flex items-center gap-1 font-bold text-wine-dark transition hover:underline">Batch Verify Credentials <x-admin.icon name="shield-check" :size="11" /></a>
-                        <span class="text-muted-2">&bull;</span>
-                        <button type="button" data-dismiss class="font-semibold text-gold-ink transition hover:underline">Priority SLA: 4.5h remaining</button>
-                    </p>
-                </div>
-            </div>
-        </article>
+            </article>
+        @endforeach
     </section>
 
-    {{-- ====================== Escrow table + KYC queue + GMV / telemetry / audit ====================== --}}
-    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)]">
+    {{-- ====================== Recent bookings + vendor verification ====================== --}}
+    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] xl:items-start">
 
-        {{-- High-Value Escrow Operations --}}
-        <section class="min-w-0 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="High-value escrow operations">
+        {{-- Recent Bookings & Payments --}}
+        <section class="min-w-0 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Recent bookings and payments">
             <div class="flex flex-wrap items-start justify-between gap-3 px-4 pb-3 pt-4">
                 <div>
-                    <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">High-Value Escrow Operations</h2>
-                    <p class="mt-0.5 text-[10px] text-muted">Real-time status of protected funds deposited via Central Bank linked nodes</p>
+                    <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Recent Bookings &amp; Payments</h2>
+                    <p class="mt-0.5 text-[10px] text-muted">Latest reservations and the payment status of each booking</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <div class="relative">
                         <button type="button" id="filterBtn" aria-haspopup="menu" aria-expanded="false" class="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#f4efe8] px-2.5 text-[10px] font-semibold text-ink transition hover:bg-[#eee7dd]">
-                            <x-admin.icon name="sliders-h" :size="12" /> <span id="filterLabel">Filters</span>
+                            <x-admin.icon name="sliders-h" :size="12" /> <span id="filterLabel">All statuses</span>
                         </button>
                         <ul id="filterMenu" role="menu" hidden class="absolute right-0 z-30 mt-1.5 w-[190px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60">
-                            @foreach ([['all', 'All statuses'], ['dispute', 'Disputes only'], ['released', 'Milestone Released'], ['hold', 'Pre-Auth Hold'], ['settled', 'Settled'], ['locked', 'Nekath Locked']] as [$fv, $fl])
+                            @foreach ([['all', 'All statuses'], ['paid', 'Paid'], ['pending', 'Pending'], ['partial', 'Partially Paid'], ['review', 'Under Review'], ['disputed', 'Disputed']] as [$fv, $fl])
                                 <li><button type="button" role="menuitemradio" data-filter="{{ $fv }}" data-label="{{ $fl }}" class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[10.5px] font-medium text-ink transition hover:bg-chip">{{ $fl }} <x-admin.icon name="check" :size="11" :class="$loop->first ? 'text-wine' : 'hidden text-wine'" data-tick /></button></li>
                             @endforeach
                         </ul>
                     </div>
-                    <button type="button" data-toast="Export Ledger - demo only, no file was created." class="text-[10px] font-bold text-wine-dark transition hover:underline">Export Ledger</button>
+                    @php $bookingsUrl = \Illuminate\Support\Facades\Route::has('admin.bookings') ? route('admin.bookings') : '#'; @endphp
+                    <a href="{{ $bookingsUrl }}" @if ($bookingsUrl === '#') data-soon-link @endif class="inline-flex h-7 items-center gap-1.5 rounded-md bg-wine-dark px-2.5 text-[10px] font-semibold text-white transition hover:bg-wine">View All Bookings <x-admin.icon name="arrow-right" :size="11" /></a>
                 </div>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[660px] border-collapse text-left">
+                <table class="w-full min-w-[620px] border-collapse text-left">
                     <thead>
                         <tr class="bg-bg-soft text-[8.5px] font-bold uppercase tracking-[.1em] text-muted">
-                            <th class="px-4 py-2.5 font-bold">Booking Ref &amp; Couple</th>
-                            <th class="px-2 py-2.5 font-bold">Artisan / Venue</th>
-                            <th class="px-2 py-2.5 font-bold">Nuptial Date</th>
-                            <th class="px-2 py-2.5 text-center font-bold">Escrow Held</th>
-                            <th class="px-2 py-2.5 font-bold">Lifecycle Status</th>
-                            <th class="px-4 py-2.5 text-right font-bold">Ledger Action</th>
+                            <th class="px-4 py-2.5 font-bold">Booking Reference</th>
+                            <th class="px-2 py-2.5 font-bold">Couple Name</th>
+                            <th class="px-2 py-2.5 font-bold">Vendor Name</th>
+                            <th class="px-2 py-2.5 font-bold">Wedding Date</th>
+                            <th class="px-2 py-2.5 text-right font-bold">Booking Amount (LKR)</th>
+                            <th class="px-2 py-2.5 font-bold">Payment Status</th>
+                            <th class="px-4 py-2.5 text-right font-bold">Action</th>
                         </tr>
                     </thead>
-                    <tbody id="escrowBody" class="divide-y divide-line/60"></tbody>
+                    <tbody id="bookingsBody" class="divide-y divide-line/60"></tbody>
                 </table>
             </div>
-            <p id="escrowEmpty" hidden class="px-4 py-10 text-center text-[11.5px] text-muted">No transactions match this filter.</p>
+            <p id="bookingsEmpty" hidden class="px-4 py-10 text-center text-[11.5px] text-muted">No bookings match this status.</p>
 
             <div class="flex flex-wrap items-center justify-between gap-3 bg-bg-soft px-4 py-2.5">
-                <p id="escrowShowing" class="text-[9.5px] font-semibold text-muted">Showing 4 of 382 active transactions</p>
-                <nav id="escrowPager" class="flex items-center gap-1" aria-label="Escrow pagination"></nav>
+                <p id="bookingsShowing" class="text-[9.5px] font-semibold text-muted">Showing 1&ndash;6 of 12 recent bookings</p>
+                <nav id="bookingsPager" class="flex items-center gap-1" aria-label="Bookings pagination"></nav>
             </div>
         </section>
 
-        {{-- Vendor KYC Queue --}}
-        <section class="min-w-0 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Vendor KYC queue">
+        {{-- Vendor Verification --}}
+        <section class="min-w-0 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Vendor verification queue">
             <div class="flex items-center justify-between gap-2">
-                <h2 class="flex items-center gap-2 font-serif text-[17px] font-semibold leading-tight text-wine-dark"><x-admin.icon name="badge-check" :size="16" class="text-[#735a22]" /> Vendor KYC Queue</h2>
-                <a href="{{ route('admin.vendor-applications') }}" class="rounded-full bg-[#fddcdc] px-2 py-0.5 text-[9px] font-bold text-[#b3303f] transition hover:bg-[#fbcaca]">6 Urgent SLA</a>
+                <h2 class="flex items-center gap-2 font-serif text-[17px] font-semibold leading-tight text-wine-dark"><x-admin.icon name="badge-check" :size="16" class="text-[#735a22]" /> Vendor Verification</h2>
+                <a href="{{ route('admin.vendor-applications') }}" class="rounded-full bg-gold-bg px-2 py-0.5 text-[9px] font-bold text-gold-ink transition hover:bg-[#fbd78a]">6 Pending Review</a>
             </div>
-            <p class="mt-1 text-[10px] leading-snug text-muted">Peak high-season credential auditing: Sri Lankan Business Registration &amp; Police Clearances.</p>
+            <p class="mt-1 text-[10px] leading-snug text-muted">New vendor applications and their verification status.</p>
 
             <div class="mt-3 space-y-2.5">
-                @foreach ($kyc as $k)
-                    <article data-kyc data-name="{{ $k['name'] }}" data-cta="{{ $k['cta'] }}" class="rounded-lg bg-bg-soft p-2.5">
+                @foreach ($vendors as $v)
+                    <article data-vendor data-name="{{ $v['name'] }}" class="rounded-lg bg-bg-soft p-2.5">
                         <div class="flex items-start justify-between gap-2">
-                            <h3 class="text-[11.5px] font-semibold leading-tight text-ink">{{ $k['name'] }}</h3>
-                            <span class="shrink-0 rounded bg-white px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[.04em] {{ $k['tagCls'] }}">{{ $k['tag'] }}</span>
+                            <div class="min-w-0">
+                                <p class="text-[8px] font-bold uppercase tracking-[.06em] text-muted-2">Vendor/Business Name</p>
+                                <h3 class="mt-0.5 text-[11.5px] font-semibold leading-tight text-ink">{{ $v['name'] }}</h3>
+                                <p class="mt-0.5 flex items-center gap-1 text-[9.5px] text-muted"><x-admin.icon name="map-pin" :size="10" class="text-muted-2" /> {{ $v['place'] }}</p>
+                            </div>
+                            <div class="shrink-0 text-right">
+                                <p class="text-[8px] font-bold uppercase tracking-[.06em] text-muted-2">Verification Status</p>
+                                <span class="mt-0.5 inline-block rounded px-1.5 py-0.5 text-[8px] font-bold {{ $v['statusCls'] }}">{{ $v['status'] }}</span>
+                            </div>
                         </div>
-                        <p class="mt-1 flex items-center gap-1 text-[9.5px] text-muted"><x-admin.icon name="map-pin" :size="10" class="text-muted-2" /> {{ $k['place'] }} <i class="mx-0.5 size-[3px] rounded-full bg-muted-2"></i> Applied <span class="font-medium text-wine">{{ $k['applied'] }}</span></p>
-                        <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-white px-2 py-1.5 text-[9.5px] font-medium text-[#4a3a3f]">
-                            @foreach ($k['checks'] as $c)
-                                <span class="inline-flex items-center gap-1.5">
-                                    @if ($c[0] === 'ok') <x-admin.icon name="circle-check" :size="12" class="text-[#2f7a4b]" /> @else <x-admin.icon name="circle-dots" :size="12" class="text-[#d08a1a]" /> @endif
-                                    {{ $c[1] }}
-                                </span>
-                                @if (! $loop->last) <span class="text-line">|</span> @endif
-                            @endforeach
+                        <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-md bg-white px-2 py-1.5">
+                            <div class="min-w-0">
+                                <p class="text-[8px] font-bold uppercase tracking-[.06em] text-muted-2">Vendor Category</p>
+                                <p class="mt-0.5 truncate text-[9.5px] font-semibold text-ink">{{ $v['category'] }}</p>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[8px] font-bold uppercase tracking-[.06em] text-muted-2">Application Date</p>
+                                <p class="mt-0.5 truncate text-[9.5px] font-medium text-ink">{{ $v['applied'] }} <span class="text-muted-2">&bull;</span> {{ $v['ago'] }}</p>
+                            </div>
                         </div>
-                        <div data-kyc-actions class="mt-2 flex flex-wrap justify-end gap-1.5">
-                            <button type="button" data-review class="rounded bg-white px-2 py-1 text-[9px] font-bold text-ink shadow-sm transition hover:bg-chip">Review Dossier</button>
-                            <button type="button" data-approve class="rounded px-2 py-1 text-[9px] font-bold text-white transition {{ $k['ctaCls'] }}">{{ $k['cta'] }}</button>
+                        <div data-vendor-actions class="mt-2 flex flex-wrap items-center justify-end gap-1.5">
+                            <button type="button" data-review class="rounded bg-white px-2 py-1 text-[9px] font-bold text-ink shadow-sm transition hover:bg-chip">Review Application</button>
+                            <button type="button" data-reject class="rounded px-2 py-1 text-[9px] font-bold text-[#b3303f] transition hover:bg-[#fddcdc]">Reject</button>
+                            <button type="button" data-approve class="rounded bg-wine-dark px-2 py-1 text-[9px] font-bold text-white transition hover:bg-wine">Approve</button>
                         </div>
                     </article>
                 @endforeach
             </div>
         </section>
+    </div>
 
-        {{-- Category GMV Allocation --}}
-        <section class="min-w-0 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] xl:self-start" aria-label="Category GMV allocation">
+    {{-- ====================== Wedding market overview + system health ====================== --}}
+    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)]">
+
+        {{-- Wedding Market Overview --}}
+        <section class="min-w-0 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Wedding market overview">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Sri Lankan Nuptial Category GMV Allocation</h2>
-                    <p class="mt-0.5 text-[10px] text-muted">Gross Transaction Volume breakdown across High Season Q4 2025</p>
+                    <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Wedding Market Overview</h2>
+                    <p class="mt-0.5 text-[10px] text-muted">Category and regional performance for the Q4 2025 season</p>
                 </div>
-                <span class="rounded-md bg-[#f3eee3] px-2 py-1 text-[9px] font-bold text-gold-ink">Total GMV: LKR 109.2M</span>
+                <span class="rounded-md bg-[#f3eee3] px-2 py-1 text-[9px] font-bold text-gold-ink">Q4 2025</span>
             </div>
 
             <ul class="mt-3 space-y-2">
-                @foreach ($gmv as [$gl, $gv, $gp, $gc])
-                    <li class="group" title="{{ $gl }} - {{ $gv }}">
-                        <div class="flex items-center justify-between gap-3 text-[10px]"><span class="min-w-0 truncate font-semibold text-ink">{{ $gl }}</span><span class="shrink-0 text-muted">{{ $gv }}</span></div>
-                        <div class="mt-1 h-2 overflow-hidden rounded-full bg-[#f3efe9]"><div class="h-full rounded-full {{ $gc }} transition duration-300 group-hover:brightness-110" style="width: {{ $gp }}%"></div></div>
+                @foreach ($categories as [$name, $amount, $share, $pct, $bar])
+                    <li class="group" title="{{ $name }} - {{ $amount }}">
+                        <div class="flex items-center justify-between gap-3 text-[10px]">
+                            <span class="min-w-0 truncate font-semibold text-ink">{{ $name }}</span>
+                            <span class="shrink-0 tabular-nums text-muted">{{ $share }} <span class="text-muted-2">&middot;</span> {{ $amount }}</span>
+                        </div>
+                        <div class="mt-1 h-2 overflow-hidden rounded-full bg-[#f3efe9]"><div class="h-full rounded-full {{ $bar }} transition duration-300 group-hover:brightness-110" style="width: {{ $pct }}%"></div></div>
                     </li>
                 @endforeach
             </ul>
 
-            <div class="mt-3.5 grid gap-2.5 sm:grid-cols-2">
-                <div class="flex items-center gap-2.5 rounded-lg bg-bg-soft p-2">
-                    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-wine-dark"><x-admin.icon name="compass" :size="16" /></span>
-                    <div class="min-w-0"><p class="text-[8px] font-bold uppercase tracking-[.08em] text-muted">Top Growth Region</p><p class="text-[11.5px] font-semibold leading-tight text-ink">Galle &amp; Mirissa (+34%)</p><p class="text-[9px] text-gold-ink">Destination Beach Pavilions</p></div>
-                </div>
-                <div class="flex items-center gap-2.5 rounded-lg bg-bg-soft p-2">
-                    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-[#735a22]"><x-admin.icon name="dollar" :size="16" /></span>
-                    <div class="min-w-0"><p class="text-[8px] font-bold uppercase tracking-[.08em] text-muted">Platform Take-Rate</p><p class="text-[11.5px] font-semibold leading-tight text-ink">8.5% Commission</p><p class="text-[9px] text-[#2f7a4b]">LKR 9.28M Net Escrow Revenue</p></div>
+            <div class="mt-3.5">
+                <p class="text-[8.5px] font-bold uppercase tracking-[.08em] text-muted">Top Regions</p>
+                <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    @foreach ($regions as [$region, $value, $share])
+                        <div class="rounded-lg bg-bg-soft p-2">
+                            <p class="flex items-center gap-1 text-[9.5px] font-semibold text-ink"><x-admin.icon name="map-pin" :size="10" class="text-[#735a22]" /> {{ $region }}</p>
+                            <p class="mt-1 text-[12px] font-bold leading-none text-wine-dark">{{ $value }}</p>
+                            <p class="mt-1 text-[8.5px] text-muted">{{ $share }} of bookings</p>
+                        </div>
+                    @endforeach
                 </div>
             </div>
         </section>
 
-        {{-- Telemetry + Audit trail --}}
-        <div class="min-w-0 space-y-5">
-            <section class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Microservices telemetry">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="flex items-center gap-2 font-serif text-[17px] font-semibold leading-tight text-wine-dark"><x-admin.icon name="server" :size="16" /> Microservices Telemetry</h2>
-                    <span class="inline-flex items-center gap-1.5 text-[9px] font-semibold text-[#2f7a4b]"><i class="size-1.5 rounded-full bg-[#2f8f5b]"></i> Global Healthy</span>
-                </div>
-                <div class="mt-3 grid grid-cols-2 gap-2">
-                    @foreach ($telemetry as [$tl, $ts, $tc, $tv, $tn])
-                        <div class="rounded-lg bg-bg-soft p-2.5 transition duration-300 hover:-translate-y-0.5 hover:shadow-md hover:shadow-wine/10">
-                            <div class="flex items-center justify-between gap-1 text-[8.5px] font-semibold"><span class="truncate text-muted">{{ $tl }}</span><span class="shrink-0 {{ $tc }}">{{ $ts }}</span></div>
-                            <p class="mt-1.5 text-[11.5px] font-semibold leading-tight text-ink">{{ $tv }}</p>
-                            <p class="mt-0.5 text-[8.5px] leading-snug text-muted">{{ $tn }}</p>
+        {{-- System Health --}}
+        <section class="flex min-w-0 flex-col rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="System health">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="flex items-center gap-2 font-serif text-[17px] font-semibold leading-tight text-wine-dark"><x-admin.icon name="server" :size="16" /> System Health</h2>
+                <span class="inline-flex items-center gap-1.5 text-[9px] font-semibold text-gold-ink"><i class="size-1.5 rounded-full bg-[#d08a1a]"></i> 1 needs attention</span>
+            </div>
+            <div class="mt-3 grid flex-1 grid-cols-1 gap-2">
+                @foreach ($systems as [$name, $status, $tone, $dot, $detail, $icon])
+                    <div class="flex flex-col justify-center rounded-lg bg-bg-soft px-2.5 py-2 transition duration-300 hover:-translate-y-0.5 hover:shadow-md hover:shadow-wine/10">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex min-w-0 items-center gap-1.5 text-[10px] font-semibold text-ink"><x-admin.icon :name="$icon" :size="11" class="text-muted" /><span class="truncate">{{ $name }}</span></span>
+                            <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-1.5 py-0.5 text-[8px] font-bold {{ $tone }}"><i class="size-1 rounded-full {{ $dot }}"></i>{{ $status }}</span>
                         </div>
-                    @endforeach
-                </div>
-            </section>
-
-            <section class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Immutable audit trail">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="flex items-center gap-2 font-serif text-[17px] font-semibold leading-tight text-wine-dark"><x-admin.icon name="scroll" :size="16" /> Immutable Audit Trail</h2>
-                    <span class="text-[8.5px] font-semibold text-muted">AES-256 Verified</span>
-                </div>
-                <ul class="mt-3 space-y-2.5">
-                    <li class="flex gap-3 text-[10px] leading-relaxed text-ink"><time class="w-[50px] shrink-0 pt-px font-mono text-[8px] font-bold text-gold-ink">10:42 AM</time><p><strong class="font-bold">Admin Dr. L. Alwis</strong> manually released Milestone 1 for booking <strong class="font-bold text-wine-dark">#WS-BK-8921</strong> after couple approval confirmation.</p></li>
-                    <li class="flex gap-3 text-[10px] leading-relaxed text-ink"><time class="w-[50px] shrink-0 pt-px font-mono text-[8px] font-bold text-gold-ink">09:15 AM</time><p><strong class="font-bold">Compliance Officer S. Perera</strong> flagged Review <code class="font-mono text-[8.5px] font-bold text-[#d08a1a]">#REV-482</code> for tone moderation and vendor rebuttal.</p></li>
-                    <li class="flex gap-3 text-[10px] leading-relaxed text-ink"><time class="w-[50px] shrink-0 pt-px font-mono text-[8px] font-bold text-gold-ink">08:30 AM</time><p><strong class="font-bold">SafeHaven Daemon</strong> triggered automated escrow pre-authorization hold for <strong class="font-bold text-wine-dark">#WS-BK-9104</strong> (LKR 420,000).</p></li>
-                    <li class="flex gap-3 text-[10px] leading-relaxed text-ink"><time class="w-[50px] shrink-0 pt-px font-mono text-[8px] font-bold text-gold-ink">07:45 AM</time><p><strong class="font-bold">Security Gateway</strong> validated SHA-256 integrity hash for Colombo Central Bank Escrow daily reconciliation.</p></li>
-                </ul>
-                @php $auditUrl = \Illuminate\Support\Facades\Route::has('admin.audit') ? route('admin.audit') : '#'; @endphp
-                <a href="{{ $auditUrl }}" @if($auditUrl === '#') data-soon-link @endif class="mt-3.5 flex items-center justify-between border-t border-line/60 pt-3 text-[9.5px] font-bold text-wine-dark transition hover:text-wine">
-                    View complete system event logs (2,840 records today) <x-admin.icon name="chevron-right" :size="12" />
-                </a>
-            </section>
-        </div>
+                        <p class="mt-1 pl-[18px] text-[9px] leading-snug text-muted">{{ $detail }}</p>
+                    </div>
+                @endforeach
+            </div>
+        </section>
     </div>
 
-    {{-- ====================== SLA standard footer card ====================== --}}
-    <section class="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] sm:flex-row sm:items-center sm:justify-between" aria-label="Season SLA standard">
-        <div class="flex items-center gap-3.5">
-            <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-[#f3eee6] text-wine-dark"><x-admin.icon name="pagoda" :size="22" /></span>
-            <div>
-                <h2 class="font-serif text-[18px] font-semibold leading-tight text-wine-dark">Sri Lanka Nuptial Season SLA Standard (Q4-Q1)</h2>
-                <p class="mt-0.5 text-[10px] text-muted">Auspicious Nekath precision guaranteed through certified astrology &amp; Master Poruwa artisan oversight.</p>
-            </div>
+    {{-- ====================== Recent admin activity ====================== --}}
+    <section class="min-w-0 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Recent admin activity">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-4">
+            <h2 class="flex items-center gap-2 font-serif text-[17px] font-semibold leading-tight text-wine-dark"><x-admin.icon name="scroll" :size="16" /> Recent Admin Activity</h2>
+            <a href="{{ route('admin.audit') }}" class="inline-flex items-center gap-1 text-[9.5px] font-bold text-wine-dark transition hover:text-wine hover:underline">View All Activity <x-admin.icon name="chevron-right" :size="12" /></a>
         </div>
-        <div class="flex items-center gap-4 sm:shrink-0">
-            <div class="sm:text-right"><p class="text-[8.5px] font-semibold text-muted">Platform Escrow Reserve</p><p class="text-[14px] font-bold leading-tight text-gold-ink">LKR 250,000,000 Guaranteed</p></div>
-            <span class="h-8 w-px bg-line"></span>
-            <div><p class="text-[8.5px] font-semibold text-muted">Audit Jurisdiction</p><p class="text-[14px] font-bold leading-tight text-ink">CBSL Compliant</p></div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[680px] border-collapse text-left">
+                <thead>
+                    <tr class="bg-bg-soft text-[8.5px] font-bold uppercase tracking-[.1em] text-muted">
+                        <th class="px-4 py-2.5 font-bold">Administrator</th>
+                        <th class="px-2 py-2.5 font-bold">Action Performed</th>
+                        <th class="px-2 py-2.5 font-bold">Affected User or Record</th>
+                        <th class="px-4 py-2.5 text-right font-bold">Date and Time</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-line/60">
+                    @foreach ($activity as $a)
+                        <tr class="transition-colors hover:bg-[#fffaf8]">
+                            <td class="px-4 py-2.5 align-middle">
+                                <p class="text-[10.5px] font-bold text-ink">{{ $a['admin'] }}</p>
+                                <p class="mt-0.5 text-[9px] text-muted">{{ $a['role'] }}</p>
+                            </td>
+                            <td class="px-2 py-2.5 align-middle"><p class="text-[10px] font-medium text-ink">{{ $a['action'] }}</p></td>
+                            <td class="px-2 py-2.5 align-middle"><p class="text-[10px] text-muted">{{ $a['target'] }}</p></td>
+                            <td class="px-4 py-2.5 text-right align-middle"><p class="whitespace-nowrap text-[9.5px] text-muted">{{ $a['time'] }}</p></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
     </section>
 </div>
@@ -398,41 +442,47 @@
 (function () {
     // =================== sample data (frontend only) ===================
     var PERIODS = {
-        q4: { label: 'Nuptial High Season (Q4 2025)', pill: 'Live 2025', users: '14,820', usersDelta: '12.4%', couples: '12,450 (84%)', couplesPct: 84,
-              vendors: '2,120 Verified Vendors', venues: '250 Venues', vault: '84.65M', contracts: '382 Contracts', queue: '14',
-              urgent: '6 Urgent (< 24h SLA)', std: '8 Standard KYC', volume: '1,240', punct: '99.8% On Time', gmv: 'GMV: LKR 162.8M YTD', disputes: '3 Active Disputes' },
-        q1: { label: 'Off-Season (Q1 2026)', pill: 'Q1 2026', users: '15,310', usersDelta: '3.3%', couples: '12,880 (84%)', couplesPct: 84,
-              vendors: '2,184 Verified Vendors', venues: '254 Venues', vault: '41.20M', contracts: '176 Contracts', queue: '6',
-              urgent: '1 Urgent (< 24h SLA)', std: '5 Standard KYC', volume: '620', punct: '99.1% On Time', gmv: 'GMV: LKR 71.4M YTD', disputes: '1 Active Dispute' },
-        fy: { label: 'Full Year 2025', pill: 'FY 2025', users: '14,820', usersDelta: '27.9%', couples: '12,450 (84%)', couplesPct: 84,
-              vendors: '2,120 Verified Vendors', venues: '250 Venues', vault: '84.65M', contracts: '1,204 Contracts', queue: '14',
-              urgent: '6 Urgent (< 24h SLA)', std: '8 Standard KYC', volume: '3,860', punct: '98.9% On Time', gmv: 'GMV: LKR 412.6M YTD', disputes: '9 Active Disputes' }
+        q4: { label: 'Nuptial High Season (Q4 2025)', pill: 'Live 2025',
+              users: '14,820', usersDelta: '12.4%', usersSub: 'Couples registered on WeddingSphere',
+              vendors: '2,120', vendorsSub: '250 venues · 1,870 service vendors',
+              bookings: '1,240', bookingsSub: '382 contracts · 3 in dispute',
+              value: '162.8M', valueSub: 'LKR 84.65M in funds held for bookings' },
+        q1: { label: 'Off-Season (Q1 2026)', pill: 'Q1 2026',
+              users: '15,310', usersDelta: '3.3%', usersSub: 'Couples registered on WeddingSphere',
+              vendors: '2,184', vendorsSub: '254 venues · 1,930 service vendors',
+              bookings: '620', bookingsSub: '176 contracts · 1 in dispute',
+              value: '71.4M', valueSub: 'LKR 41.20M in funds held for bookings' },
+        fy: { label: 'Full Year 2025', pill: 'FY 2025',
+              users: '14,820', usersDelta: '27.9%', usersSub: 'Couples registered on WeddingSphere',
+              vendors: '2,120', vendorsSub: '250 venues · 1,870 service vendors',
+              bookings: '3,860', bookingsSub: '1,204 contracts · 9 in dispute',
+              value: '412.6M', valueSub: 'LKR 214.80M in funds held for bookings' }
     };
 
-    var ESCROW = [
-        { ref: '#WS-BK-8921', dispute: false, couple: 'Claire & Julian Jayawardena', artisan: 'Golden Moments Cinema', role: 'Master Videographer', date: 'Dec 18, 2025', sub: '10:14 AM Nekath', subTone: 'green', amt: '350,000', amtTone: 'wine', cap: '30% in Escrow', status: 'released', statusLabel: 'Milestone 1 Released', action: 'Inspect' },
-        { ref: '#WS-BK-9104', dispute: true,  couple: 'Dr. Tashya & Shehan Aluthge', artisan: 'Saman Villas Bentota', role: 'Coastal Pavilion', date: 'Feb 14, 2026', sub: 'Sunset Auspicious', subTone: 'amber', amt: '420,000', amtTone: 'wine', cap: 'Vault Frozen', status: 'hold', statusLabel: 'Pre-Auth Hold (30%)', action: 'Mediate' },
-        { ref: '#WS-BK-8840', dispute: false, couple: 'Shenali & Dinuka Wickramaratne', artisan: 'Serendib Floral Artistry', role: 'Poruwa Floral Suite', date: 'Nov 28, 2025', sub: 'Completed Rites', subTone: 'muted', amt: '280,000', amtTone: 'green', cap: 'Settled 100%', status: 'settled', statusLabel: 'Settled (5.0\u2605)', action: 'Receipt' },
-        { ref: '#WS-BK-8755', dispute: false, couple: 'Ruwan & Nilmini De Silva', artisan: 'Master Chinthaka Bera', role: 'Kandyan Magul Bera', date: 'Dec 04, 2025', sub: '08:44 AM Nekath', subTone: 'green', amt: '95,000', amtTone: 'wine', cap: 'Locked in Vault', status: 'locked', statusLabel: 'Nekath Locked', action: 'Inspect' },
-        { ref: '#WS-BK-8712', dispute: false, couple: 'Amaya & Kavinda Rajapaksa', artisan: 'Lagoon Lights Photography', role: 'Wedding Photographer', date: 'Dec 21, 2025', sub: '09:30 AM Nekath', subTone: 'green', amt: '185,000', amtTone: 'wine', cap: '25% in Escrow', status: 'released', statusLabel: 'Milestone 1 Released', action: 'Inspect' },
-        { ref: '#WS-BK-8698', dispute: false, couple: 'Nethmi & Sanjaya Perera', artisan: 'Cinnamon Crest Ballroom', role: 'Heritage Ballroom', date: 'Jan 10, 2026', sub: 'Evening Auspicious', subTone: 'amber', amt: '640,000', amtTone: 'wine', cap: '30% in Escrow', status: 'hold', statusLabel: 'Pre-Auth Hold (30%)', action: 'Inspect' },
-        { ref: '#WS-BK-8671', dispute: false, couple: 'Dilani & Harsha Gunawardena', artisan: 'Kandyan Dance Collective', role: 'Traditional Dancers', date: 'Nov 22, 2025', sub: 'Completed Rites', subTone: 'muted', amt: '120,000', amtTone: 'green', cap: 'Settled 100%', status: 'settled', statusLabel: 'Settled (4.9\u2605)', action: 'Receipt' },
-        { ref: '#WS-BK-8644', dispute: false, couple: 'Ishara & Tharaka Bandara', artisan: 'Ceylon Bridal Atelier', role: 'Haute Couture', date: 'Dec 12, 2025', sub: '11:05 AM Nekath', subTone: 'green', amt: '230,000', amtTone: 'wine', cap: 'Locked in Vault', status: 'locked', statusLabel: 'Nekath Locked', action: 'Inspect' },
-        { ref: '#WS-BK-8620', dispute: true,  couple: 'Sachini & Ravindu Herath', artisan: 'Galle Fort Catering Co.', role: 'Banquet Catering', date: 'Dec 27, 2025', sub: 'Morning Auspicious', subTone: 'amber', amt: '510,000', amtTone: 'wine', cap: 'Vault Frozen', status: 'hold', statusLabel: 'Pre-Auth Hold (30%)', action: 'Mediate' },
-        { ref: '#WS-BK-8598', dispute: false, couple: 'Piumi & Lakshan Senanayake', artisan: 'Sigiri Sound & Light', role: 'Live Music', date: 'Nov 30, 2025', sub: 'Completed Rites', subTone: 'muted', amt: '96,000', amtTone: 'green', cap: 'Settled 100%', status: 'settled', statusLabel: 'Settled (5.0\u2605)', action: 'Receipt' },
-        { ref: '#WS-BK-8575', dispute: false, couple: 'Hasini & Chamara Weerasinghe', artisan: 'Pearl Coast Decor', role: 'Mandap Artisan', date: 'Jan 03, 2026', sub: '07:55 AM Nekath', subTone: 'green', amt: '310,000', amtTone: 'wine', cap: '30% in Escrow', status: 'released', statusLabel: 'Milestone 1 Released', action: 'Inspect' },
-        { ref: '#WS-BK-8541', dispute: false, couple: 'Anjali & Nuwan Fonseka', artisan: 'Royal Ratnapura Gems', role: 'Bridal Jewellery', date: 'Feb 01, 2026', sub: '10:40 AM Nekath', subTone: 'green', amt: '275,000', amtTone: 'wine', cap: 'Locked in Vault', status: 'locked', statusLabel: 'Nekath Locked', action: 'Inspect' }
+    var BOOKINGS = [
+        { ref: '#WS-BK-8921', couple: 'Claire & Julian Jayawardena', vendor: 'Golden Moments Cinema', date: 'Dec 18, 2025', amount: '350,000', status: 'partial', action: 'View Details' },
+        { ref: '#WS-BK-9104', couple: 'Dr. Tashya & Shehan Aluthge', vendor: 'Saman Villas Bentota', date: 'Feb 14, 2026', amount: '420,000', status: 'disputed', action: 'View Details' },
+        { ref: '#WS-BK-8840', couple: 'Shenali & Dinuka Wickramaratne', vendor: 'Serendib Floral Artistry', date: 'Nov 28, 2025', amount: '280,000', status: 'paid', action: 'View Details' },
+        { ref: '#WS-BK-8755', couple: 'Ruwan & Nilmini De Silva', vendor: 'Master Chinthaka Bera', date: 'Dec 04, 2025', amount: '95,000', status: 'pending', action: 'View Details' },
+        { ref: '#WS-BK-8712', couple: 'Amaya & Kavinda Rajapaksa', vendor: 'Lagoon Lights Photography', date: 'Dec 21, 2025', amount: '185,000', status: 'partial', action: 'View Details' },
+        { ref: '#WS-BK-8698', couple: 'Nethmi & Sanjaya Perera', vendor: 'Cinnamon Crest Ballroom', date: 'Jan 10, 2026', amount: '640,000', status: 'review', action: 'View Details' },
+        { ref: '#WS-BK-8671', couple: 'Dilani & Harsha Gunawardena', vendor: 'Kandyan Dance Collective', date: 'Nov 22, 2025', amount: '120,000', status: 'paid', action: 'View Details' },
+        { ref: '#WS-BK-8644', couple: 'Ishara & Tharaka Bandara', vendor: 'Ceylon Bridal Atelier', date: 'Dec 12, 2025', amount: '230,000', status: 'pending', action: 'View Details' },
+        { ref: '#WS-BK-8620', couple: 'Sachini & Ravindu Herath', vendor: 'Galle Fort Catering Co.', date: 'Dec 27, 2025', amount: '510,000', status: 'disputed', action: 'View Details' },
+        { ref: '#WS-BK-8598', couple: 'Piumi & Lakshan Senanayake', vendor: 'Sigiri Sound & Light', date: 'Nov 30, 2025', amount: '96,000', status: 'paid', action: 'View Details' },
+        { ref: '#WS-BK-8575', couple: 'Hasini & Chamara Weerasinghe', vendor: 'Pearl Coast Decor', date: 'Jan 03, 2026', amount: '310,000', status: 'partial', action: 'View Details' },
+        { ref: '#WS-BK-8541', couple: 'Anjali & Nuwan Fonseka', vendor: 'Royal Ratnapura Gems', date: 'Feb 01, 2026', amount: '275,000', status: 'pending', action: 'View Details' }
     ];
-    var STATUS_STYLE = {
-        released: ['bg-[#f3eee4] text-[#5b4a3a]', '<i class="size-1.5 shrink-0 rounded-full bg-[#b0701a]"></i>'],
-        hold:     ['bg-[#fdd98f] text-[#7a4a0c]', '<i class="size-1.5 shrink-0 rounded-full bg-[#b0701a]"></i>'],
-        settled:  ['bg-[#e6efe8] text-[#3b7a52]', '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>'],
-        locked:   ['bg-[#efe6e3] text-ink', '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>']
+
+    var PAYMENT_STYLE = {
+        paid:     ['bg-[#e6efe8] text-[#3b7a52]', '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>', 'Paid'],
+        pending:  ['bg-gold-bg text-gold-ink', '<i class="size-1.5 shrink-0 rounded-full bg-[#b0701a]"></i>', 'Pending'],
+        partial:  ['bg-[#f3eee4] text-[#5b4a3a]', '<i class="size-1.5 shrink-0 rounded-full bg-[#735a22]"></i>', 'Partially Paid'],
+        review:   ['bg-[#efe6e3] text-ink', '<i class="size-1.5 shrink-0 rounded-full bg-[#8d7f83]"></i>', 'Under Review'],
+        disputed: ['bg-[#fddcdc] text-[#b3303f]', '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>', 'Disputed']
     };
-    var SUB_TONE = { green: 'text-[#2f7a4b]', amber: 'text-[#d08a1a]', muted: 'text-muted' };
-    var AMT_TONE = { wine: 'text-wine-dark', green: 'text-[#2f7a4b]' };
-    var ACTION_STYLE = { Inspect: 'bg-chip text-wine-dark hover:bg-[#ecdcd9]', Receipt: 'bg-chip text-wine-dark hover:bg-[#ecdcd9]', Mediate: 'bg-wine-dark text-white hover:bg-wine' };
-    var PAGE_SIZE = 4;
+    var ACTION_STYLE = { 'View Details': 'bg-chip text-wine-dark hover:bg-[#ecdcd9]' };
+    var PAGE_SIZE = 6;
 
     // =================== helpers ===================
     function $(s, r) { return (r || document).querySelector(s); }
@@ -448,7 +498,7 @@
     }
     $$('[data-toast]').forEach(function (b) { b.addEventListener('click', function () { toast(b.dataset.toast); }); });
     $$('[data-soon-link]').forEach(function (a) {
-        a.addEventListener('click', function (e) { e.preventDefault(); toast('Audit page is built in a later feature.'); });
+        a.addEventListener('click', function (e) { e.preventDefault(); toast('This list is built in a later feature.'); });
     });
 
     // ---- dialog ----
@@ -490,7 +540,6 @@
         $('#periodLabel').textContent = p.label;
         $('#livePill').textContent = p.pill;
         $$('[data-kpi]').forEach(function (el) { if (p[el.dataset.kpi] !== undefined) el.textContent = p[el.dataset.kpi]; });
-        $('#couplesBar').style.width = p.couplesPct + '%';
         $$('#periodMenu [data-period]').forEach(function (b) { $('[data-tick]', b).classList.toggle('hidden', b.dataset.period !== key); });
     }
     $$('#periodMenu [data-period]').forEach(function (b) {
@@ -498,22 +547,22 @@
     });
 
     // =================== header buttons ===================
-    $('#auditBtn').addEventListener('click', function () { toast('Generating audit PDF - demo only, no file was created.'); });
+    $('#auditBtn').addEventListener('click', function () { toast('Preparing the report - demo only, no file was created.'); });
     var paused = false;
     $('#pauseBtn').addEventListener('click', function () {
         openDialog({
-            title: paused ? 'Resume escrow releases?' : 'Pause all escrow releases?',
-            body: paused ? 'Milestone releases and settlements would resume across SafeHaven.' : 'All milestone releases and settlements across SafeHaven would be frozen until an administrator resumes them.',
-            confirm: paused ? 'Resume Escrow' : 'Pause Escrow',
+            title: paused ? 'Resume payments?' : 'Pause all payments?',
+            body: paused ? 'New payments and payout releases would start again across the platform.' : 'New payments and payout releases would be paused across the platform until an administrator resumes them.',
+            confirm: paused ? 'Resume Payments' : 'Pause Payments',
             onConfirm: function () {
                 paused = !paused;
                 $('#pauseBtn').setAttribute('aria-pressed', String(paused));
-                $('#pauseLabel').textContent = paused ? 'Escrow Pause Active' : 'Emergency Escrow Pause';
+                $('#pauseLabel').textContent = paused ? 'Payments Paused' : 'Pause Payments';
                 $('#pauseBtn').classList.toggle('bg-[#c43d4b]', paused);
                 $('#pauseBtn').classList.toggle('text-white', paused);
                 $('#pauseBtn').classList.toggle('bg-[#f6dede]', !paused);
                 $('#pauseBtn').classList.toggle('text-[#c43d4b]', !paused);
-                toast(paused ? 'Escrow pause shown as active (demo only).' : 'Escrow pause cleared (demo only).');
+                toast(paused ? 'Payments shown as paused (demo only).' : 'Payments resumed (demo only).');
             }
         });
     });
@@ -527,35 +576,28 @@
                 card.remove();
                 if (!$$('[data-alert]').length) $('#alerts').remove();
             }, 280);
-            toast('Alert sent to the duty manager (demo only).');
+            toast('Alert moved to the duty manager (demo only).');
         });
     });
 
-    // =================== escrow table (filter + pagination) ===================
+    // =================== recent bookings table (filter + pagination) ===================
     var state = { filter: 'all', page: 1 };
     var closeFilter = dropdown($('#filterBtn'), $('#filterMenu'));
     function filtered() {
-        return ESCROW.filter(function (r) {
-            if (state.filter === 'all') return true;
-            if (state.filter === 'dispute') return r.dispute;
-            return r.status === state.filter;
+        return BOOKINGS.filter(function (r) {
+            return state.filter === 'all' ? true : r.status === state.filter;
         });
     }
-    function rowHtml(r, i) {
-        var st = STATUS_STYLE[r.status];
-        return '<tr class="' + (r.dispute ? 'bg-[#fffaf6]' : '') + ' transition-colors hover:bg-[#fffaf8]">' +
-            '<td class="px-4 py-3 align-middle"><p class="text-[10.5px] font-bold text-ink">' + esc(r.ref) +
-              (r.dispute ? ' <span class="ml-1 rounded bg-[#fddcdc] px-1 py-px text-[7.5px] font-bold text-[#b3303f]">DISPUTE</span>' : '') + '</p>' +
-              '<p class="mt-0.5 max-w-[150px] text-[9.5px] leading-snug text-muted">' + esc(r.couple) + '</p></td>' +
-            '<td class="px-2 py-3 align-middle"><p class="max-w-[120px] text-[10px] font-semibold leading-snug text-ink">' + esc(r.artisan) + '</p>' +
-              '<p class="mt-0.5 max-w-[120px] text-[9px] font-semibold leading-snug text-gold-ink">' + esc(r.role) + '</p></td>' +
-            '<td class="px-2 py-3 align-middle"><p class="text-[10px] font-medium text-ink">' + esc(r.date) + '</p>' +
-              '<p class="mt-0.5 max-w-[90px] text-[9px] font-semibold leading-snug ' + SUB_TONE[r.subTone] + '">' + esc(r.sub) + '</p></td>' +
-            '<td class="px-2 py-3 text-center align-middle"><p class="text-[9.5px] font-bold leading-none ' + AMT_TONE[r.amtTone] + '">LKR</p>' +
-              '<p class="mt-0.5 text-[13px] font-bold leading-tight ' + AMT_TONE[r.amtTone] + '">' + esc(r.amt) + '</p>' +
-              '<p class="mt-0.5 text-[8.5px] text-muted">' + esc(r.cap) + '</p></td>' +
-            '<td class="px-2 py-3 align-middle"><span class="inline-flex max-w-[130px] items-center gap-1.5 rounded-2xl px-2.5 py-1.5 text-[9px] font-semibold leading-tight ' + st[0] + '">' + st[1] + esc(r.statusLabel) + '</span></td>' +
-            '<td class="px-4 py-3 text-right align-middle"><button type="button" data-escrow="' + r._i + '" class="rounded px-2.5 py-1.5 text-[9px] font-bold transition ' + ACTION_STYLE[r.action] + '">' + esc(r.action) + '</button></td>' +
+    function rowHtml(r) {
+        var st = PAYMENT_STYLE[r.status];
+        return '<tr class="' + (r.status === 'disputed' ? 'bg-[#fffaf6]' : '') + ' transition-colors hover:bg-[#fffaf8]">' +
+            '<td class="px-4 py-3 align-middle"><p class="whitespace-nowrap text-[10.5px] font-bold text-ink">' + esc(r.ref) + '</p></td>' +
+            '<td class="px-2 py-3 align-middle"><p class="max-w-[150px] text-[10px] font-medium leading-snug text-ink">' + esc(r.couple) + '</p></td>' +
+            '<td class="px-2 py-3 align-middle"><p class="max-w-[140px] text-[10px] font-medium leading-snug text-ink">' + esc(r.vendor) + '</p></td>' +
+            '<td class="px-2 py-3 align-middle"><p class="whitespace-nowrap text-[10px] text-ink">' + esc(r.date) + '</p></td>' +
+            '<td class="px-2 py-3 text-right align-middle"><p class="whitespace-nowrap text-[11px] font-bold tabular-nums text-wine-dark">LKR ' + esc(r.amount) + '</p></td>' +
+            '<td class="px-2 py-3 align-middle"><span class="inline-flex max-w-[130px] items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[9px] font-semibold leading-tight ' + st[0] + '">' + st[1] + esc(st[2]) + '</span></td>' +
+            '<td class="px-4 py-3 text-right align-middle"><button type="button" data-booking="' + r._i + '" class="whitespace-nowrap rounded px-2.5 py-1.5 text-[9px] font-bold transition ' + ACTION_STYLE[r.action] + '">' + esc(r.action) + '</button></td>' +
             '</tr>';
     }
     function pageBtn(label, page, o) {
@@ -564,65 +606,80 @@
             (o.active ? 'bg-wine-dark text-white shadow-sm shadow-wine/25' : o.disabled ? 'cursor-not-allowed text-muted-2/60' : 'bg-white text-ink shadow-sm hover:bg-chip');
         return '<button type="button" ' + (o.disabled ? 'disabled ' : '') + 'data-page="' + page + '" class="' + cls + '"' + (o.active ? ' aria-current="page"' : '') + '>' + label + '</button>';
     }
-    ESCROW.forEach(function (r, i) { r._i = i; });
-    function renderEscrow() {
+    BOOKINGS.forEach(function (r, i) { r._i = i; });
+    function renderBookings() {
         var f = filtered(), pages = Math.max(1, Math.ceil(f.length / PAGE_SIZE));
         if (state.page > pages) state.page = pages;
         var slice = f.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
-        $('#escrowBody').innerHTML = slice.map(rowHtml).join('');
-        $('#escrowEmpty').hidden = f.length > 0;
-        $('#escrowShowing').textContent = state.filter === 'all'
-            ? 'Showing ' + slice.length + ' of 382 active transactions'
-            : 'Showing ' + slice.length + ' of ' + f.length + ' matching transactions';
+        $('#bookingsBody').innerHTML = slice.map(rowHtml).join('');
+        $('#bookingsEmpty').hidden = f.length > 0;
+        var first = (state.page - 1) * PAGE_SIZE + 1;
+        var last = first + slice.length - 1;
+        $('#bookingsShowing').textContent = state.filter === 'all'
+            ? 'Showing ' + first + '\u2013' + last + ' of ' + BOOKINGS.length + ' recent bookings'
+            : 'Showing ' + first + '\u2013' + last + ' of ' + f.length + ' matching bookings';
         var h = pageBtn('Prev', state.page - 1, { disabled: state.page === 1 });
         for (var p = 1; p <= pages; p++) h += pageBtn(p, p, { active: p === state.page });
         h += pageBtn('Next', state.page + 1, { disabled: state.page === pages });
-        $('#escrowPager').innerHTML = h;
+        $('#bookingsPager').innerHTML = h;
     }
-    $('#escrowPager').addEventListener('click', function (e) {
+    $('#bookingsPager').addEventListener('click', function (e) {
         var b = e.target.closest('[data-page]');
         if (!b || b.disabled) return;
-        state.page = parseInt(b.dataset.page, 10); renderEscrow();
+        state.page = parseInt(b.dataset.page, 10); renderBookings();
     });
     $$('#filterMenu [data-filter]').forEach(function (b) {
         b.addEventListener('click', function () {
             state.filter = b.dataset.filter; state.page = 1;
-            $('#filterLabel').textContent = state.filter === 'all' ? 'Filters' : b.dataset.label;
+            $('#filterLabel').textContent = b.dataset.label;
             $$('#filterMenu [data-filter]').forEach(function (x) { $('[data-tick]', x).classList.toggle('hidden', x !== b); });
-            closeFilter(); renderEscrow();
+            closeFilter(); renderBookings();
         });
     });
-    $('#escrowBody').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-escrow]');
+    $('#bookingsBody').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-booking]');
         if (!b) return;
-        var r = ESCROW[parseInt(b.dataset.escrow, 10)];
-        var body = '<dl class="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[11.5px]">' +
-            '<dt class="text-muted">Booking</dt><dd class="font-semibold text-ink">' + esc(r.ref) + '</dd>' +
+        var r = BOOKINGS[parseInt(b.dataset.booking, 10)];
+        var body = '<dl class="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-[11.5px]">' +
+            '<dt class="text-muted">Booking reference</dt><dd class="font-semibold text-ink">' + esc(r.ref) + '</dd>' +
             '<dt class="text-muted">Couple</dt><dd class="font-semibold text-ink">' + esc(r.couple) + '</dd>' +
-            '<dt class="text-muted">Artisan / Venue</dt><dd class="font-semibold text-ink">' + esc(r.artisan) + ' (' + esc(r.role) + ')</dd>' +
-            '<dt class="text-muted">Nuptial date</dt><dd class="font-semibold text-ink">' + esc(r.date) + ' - ' + esc(r.sub) + '</dd>' +
-            '<dt class="text-muted">Escrow held</dt><dd class="font-semibold text-ink">LKR ' + esc(r.amt) + ' (' + esc(r.cap) + ')</dd>' +
-            '<dt class="text-muted">Lifecycle</dt><dd class="font-semibold text-ink">' + esc(r.statusLabel) + (r.dispute ? ' - dispute open' : '') + '</dd></dl>';
-        if (r.action === 'Mediate') openDialog({ title: 'Mediate ' + r.ref, body: body, confirm: 'Open Mediation', onConfirm: function () { toast('Mediation workspace for ' + r.ref + ' - demo only.'); } });
-        else if (r.action === 'Receipt') openDialog({ title: 'Receipt ' + r.ref, body: body, confirm: 'Download Receipt', onConfirm: function () { toast('Receipt download - demo only, no file created.'); } });
-        else openDialog({ title: 'Inspect ' + r.ref, body: body });
+            '<dt class="text-muted">Vendor</dt><dd class="font-semibold text-ink">' + esc(r.vendor) + '</dd>' +
+            '<dt class="text-muted">Wedding date</dt><dd class="font-semibold text-ink">' + esc(r.date) + '</dd>' +
+            '<dt class="text-muted">Booking amount</dt><dd class="font-semibold text-ink">LKR ' + esc(r.amount) + '</dd>' +
+            '<dt class="text-muted">Payment status</dt><dd class="font-semibold text-ink">' + esc(PAYMENT_STYLE[r.status][2]) + '</dd></dl>';
+        if (r.status === 'disputed') openDialog({ title: 'Review Booking ' + r.ref, body: body, confirm: 'Open Dispute Review', onConfirm: function () { toast('Dispute review for ' + r.ref + ' - demo only.'); } });
+        else openDialog({ title: 'Booking ' + r.ref, body: body });
     });
-    renderEscrow();
+    renderBookings();
 
-    // =================== vendor KYC queue ===================
-    $$('[data-kyc]').forEach(function (card) {
-        var name = card.dataset.name, cta = card.dataset.cta;
+    // =================== vendor verification ===================
+    $$('[data-vendor]').forEach(function (card) {
+        var name = card.dataset.name;
+
         $('[data-review]', card).addEventListener('click', function () {
-            openDialog({ title: 'Review Dossier', body: '<p class="font-semibold text-ink">' + esc(name) + '</p><p class="mt-1.5">Registration, identity and compliance documents would open here for review.</p>' });
+            openDialog({ title: 'Review Application', body: '<p class="font-semibold text-ink">' + esc(name) + '</p><p class="mt-1.5">Business details and uploaded documents would open here for verification.</p>' });
         });
+
         $('[data-approve]', card).addEventListener('click', function () {
             openDialog({
-                title: cta + '?', body: esc(cta) + ' for <strong class="text-ink">' + esc(name) + '</strong>.',
-                confirm: cta,
+                title: 'Approve this vendor?',
+                body: 'Approve <strong class="text-ink">' + esc(name) + '</strong> and let them receive bookings on WeddingSphere.',
+                confirm: 'Approve',
                 onConfirm: function () {
-                    $('[data-kyc-actions]', card).innerHTML = '<span class="inline-flex items-center gap-1 rounded bg-[#e6efe8] px-2 py-1 text-[9px] font-bold text-[#3b7a52]">' +
-                        (cta === 'Quick Approve' ? 'Approved' : 'Tax PIN requested') + ' (demo only)</span>';
-                    toast(name + ' - ' + (cta === 'Quick Approve' ? 'approved' : 'tax PIN requested') + ' (demo only, nothing saved).');
+                    $('[data-vendor-actions]', card).innerHTML = '<span class="inline-flex items-center gap-1 rounded bg-[#e6efe8] px-2 py-1 text-[9px] font-bold text-[#3b7a52]">Approved (demo only)</span>';
+                    toast(name + ' approved (demo only, nothing saved).');
+                }
+            });
+        });
+
+        $('[data-reject]', card).addEventListener('click', function () {
+            openDialog({
+                title: 'Reject this application?',
+                body: 'Reject <strong class="text-ink">' + esc(name) + '</strong>. The vendor would be asked to submit corrected documents.',
+                confirm: 'Reject',
+                onConfirm: function () {
+                    $('[data-vendor-actions]', card).innerHTML = '<span class="inline-flex items-center gap-1 rounded bg-[#fddcdc] px-2 py-1 text-[9px] font-bold text-[#b3303f]">Rejected (demo only)</span>';
+                    toast(name + ' rejected (demo only, nothing saved).');
                 }
             });
         });
