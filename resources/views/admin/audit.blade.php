@@ -75,58 +75,49 @@
     $number = fn (int|float|null $value): string => number_format((int) $value);
 @endphp
 
-<div class="mx-auto max-w-[1180px]">
+<div>
 
     {{-- ============ Breadcrumb + title + header actions ============ --}}
-    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
-        <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin</a>
-        <x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
-        <strong class="font-semibold text-wine-dark">System Activity &amp; Audit Logs</strong>
-    </nav>
+    <x-admin.page-header
+        crumb="System Activity & Audit Logs"
+        title="System Activity & Audit Logs"
+        description="Track administrative actions, payment activities, account changes, and security events across WeddingSphere.">
+        <x-slot:badge>
+            <span class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#fbd78a] px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[.06em] text-[#8a5a10]">
+                <x-admin.icon name="shield" :size="10" /> Protected Audit Records
+            </span>
+        </x-slot:badge>
 
-    <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div class="min-w-0 max-w-[720px]">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <h1 class="font-serif text-[20px] font-semibold leading-[1.2] text-wine-dark sm:text-[21px] lg:text-[22px]">System Activity &amp; Audit Logs</h1>
-                <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-[3px] text-[9.5px] font-semibold text-gold-ink shadow-[0_1px_3px_rgba(92,19,46,.08)]">
-                    <x-admin.icon name="shield" :size="10" /> Protected Audit Records
-                </span>
-            </div>
-            <p class="mt-2 text-[12px] leading-relaxed text-muted">Track administrative actions, payment activities, account changes, and security events across WeddingSphere.</p>
-        </div>
+        <button type="button" id="verifyBtn"
+                class="inline-flex h-8 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9] disabled:cursor-wait disabled:opacity-70">
+            <x-admin.icon name="shield-check" :size="14" class="text-muted" /> <span id="verifyLabel">Verify Audit Integrity</span>
+        </button>
 
-        <div class="flex flex-wrap items-center gap-2 lg:shrink-0 lg:pt-1">
-            <button type="button" id="verifyBtn"
-                    class="inline-flex h-8 items-center gap-2 rounded-lg bg-white px-3.5 text-[11px] font-semibold text-ink shadow-[0_1px_3px_rgba(92,19,46,.08)] transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0">
-                <x-admin.icon name="shield-check" :size="14" /> <span id="verifyLabel">Verify Audit Integrity</span>
+        <div class="relative">
+            <button type="button" id="exportBtn" aria-haspopup="menu" aria-expanded="false"
+                    class="inline-flex h-8 items-center gap-2 rounded-lg bg-wine-dark px-3.5 text-[11px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
+                <x-admin.icon name="download" :size="14" /> Export Audit Logs <x-admin.icon name="chevron-down" :size="12" class="opacity-80" />
             </button>
-
-            <div class="relative">
-                <button type="button" id="exportBtn" aria-haspopup="menu" aria-expanded="false"
-                        class="inline-flex h-8 items-center gap-2 rounded-lg bg-wine-dark px-3.5 text-[11px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                    <x-admin.icon name="download" :size="14" /> Export Audit Logs <x-admin.icon name="chevron-down" :size="12" class="opacity-80" />
+            <div id="exportMenu" role="menu" hidden
+                 class="absolute right-0 top-full z-30 mt-1.5 w-[250px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.18)] ring-1 ring-line/70">
+                <a role="menuitem" href="{{ route('admin.audit.export', $exportFilters) }}"
+                   class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-chip">
+                    <x-admin.icon name="download" :size="13" class="mt-0.5 text-wine" />
+                    <span><strong class="block text-[11px] font-semibold text-ink">CSV &mdash; current filtered view</strong><span class="block text-[9.5px] text-muted">Up to 500 matching records, oldest first</span></span>
+                </a>
+                <button type="button" role="menuitem" disabled aria-disabled="true"
+                        class="flex w-full cursor-not-allowed items-start gap-2.5 rounded-lg px-2.5 py-2 text-left opacity-60">
+                    <x-admin.icon name="file-lock" :size="13" class="mt-0.5 text-wine" />
+                    <span><strong class="block text-[11px] font-semibold text-ink">Certified PDF &mdash; signed</strong><span class="block text-[9.5px] text-muted">Not available yet</span></span>
                 </button>
-                <div id="exportMenu" role="menu" hidden
-                     class="absolute right-0 top-full z-30 mt-1.5 w-[250px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.18)] ring-1 ring-line/70">
-                    <a role="menuitem" href="{{ route('admin.audit.export', $exportFilters) }}"
-                       class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-chip">
-                        <x-admin.icon name="download" :size="13" class="mt-0.5 text-wine" />
-                        <span><strong class="block text-[11px] font-semibold text-ink">CSV &mdash; current filtered view</strong><span class="block text-[9.5px] text-muted">Up to 500 matching records, oldest first</span></span>
-                    </a>
-                    <button type="button" role="menuitem" disabled aria-disabled="true"
-                            class="flex w-full cursor-not-allowed items-start gap-2.5 rounded-lg px-2.5 py-2 text-left opacity-60">
-                        <x-admin.icon name="file-lock" :size="13" class="mt-0.5 text-wine" />
-                        <span><strong class="block text-[11px] font-semibold text-ink">Certified PDF &mdash; signed</strong><span class="block text-[9.5px] text-muted">Not available yet</span></span>
-                    </button>
-                    <button type="button" role="menuitem" disabled aria-disabled="true"
-                            class="flex w-full cursor-not-allowed items-start gap-2.5 rounded-lg px-2.5 py-2 text-left opacity-60">
-                        <x-admin.icon name="hash" :size="13" class="mt-0.5 text-wine" />
-                        <span><strong class="block text-[11px] font-semibold text-ink">JSON &mdash; with integrity proofs</strong><span class="block text-[9.5px] text-muted">Not available yet</span></span>
-                    </button>
-                </div>
+                <button type="button" role="menuitem" disabled aria-disabled="true"
+                        class="flex w-full cursor-not-allowed items-start gap-2.5 rounded-lg px-2.5 py-2 text-left opacity-60">
+                    <x-admin.icon name="hash" :size="13" class="mt-0.5 text-wine" />
+                    <span><strong class="block text-[11px] font-semibold text-ink">JSON &mdash; with integrity proofs</strong><span class="block text-[9.5px] text-muted">Not available yet</span></span>
+                </button>
             </div>
         </div>
-    </div>
+    </x-admin.page-header>
 
     {{-- ============ Audit ledger status card ============ --}}
     <section class="mt-3.5 flex flex-col gap-4 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] lg:flex-row lg:items-center lg:justify-between" aria-label="Audit ledger status">

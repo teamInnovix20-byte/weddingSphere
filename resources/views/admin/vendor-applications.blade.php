@@ -221,36 +221,26 @@
     $total = count($apps);
 @endphp
 
-<div class="mx-auto max-w-[1180px]">
+<div>
 
-    {{-- ============ Breadcrumb + title ============ --}}
-    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
-        <a href="#" class="transition hover:text-wine">Admin</a>
-        <x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
-        <strong class="font-semibold text-gold-ink">Vendor Applications</strong>
-    </nav>
-
-    <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div class="max-w-[600px]">
-            <h1 class="font-serif text-[25px] font-semibold leading-[1.2] text-wine-dark sm:text-[28px] lg:text-[29px]">Vendor Applications</h1>
-            <p class="mt-2 text-[12px] leading-relaxed text-muted">Review vendor applications, submitted documents, and business details before approving vendors to join WeddingSphere.</p>
-        </div>
-
-        <div class="flex flex-wrap gap-2 lg:shrink-0 lg:pt-1">
-            <button type="button" data-toast="Application Guidelines - demo only, no document attached."
-                    class="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_3px_rgba(92,19,46,.08)] transition hover:-translate-y-0.5 hover:shadow-md">
-                <x-admin.icon name="book-open" :size="14" /> Application Guidelines
-            </button>
-            <button type="button" data-toast="Export Applications - demo only, nothing was exported."
-                    class="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_3px_rgba(92,19,46,.08)] transition hover:-translate-y-0.5 hover:shadow-md">
-                <x-admin.icon name="download" :size="14" /> Export Applications
-            </button>
-            <button type="button" data-toast="Verification Settings - demo only, no rules were changed."
-                    class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-3.5 text-[11.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                <x-admin.icon name="sliders" :size="14" /> Verification Settings
-            </button>
-        </div>
-    </div>
+    {{-- ============ Page header ============ --}}
+    <x-admin.page-header
+        crumb="Vendor Applications"
+        title="Vendor Applications"
+        description="Review vendor applications, submitted documents, and business details before approving vendors to join WeddingSphere.">
+        <button type="button" data-toast="Application Guidelines - demo only, no document attached."
+                class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+            <x-admin.icon name="book-open" :size="14" class="text-muted" /> Application Guidelines
+        </button>
+        <button type="button" data-toast="Export Applications - demo only, nothing was exported."
+                class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+            <x-admin.icon name="download" :size="14" class="text-muted" /> Export Applications
+        </button>
+        <button type="button" data-toast="Verification Settings - demo only, no rules were changed."
+                class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-3.5 text-[11.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
+            <x-admin.icon name="sliders" :size="14" /> Verification Settings
+        </button>
+    </x-admin.page-header>
 
     {{-- ============ Stat cards ============ --}}
     <section class="mt-5 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Queue statistics">

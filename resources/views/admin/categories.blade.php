@@ -27,37 +27,23 @@
     ];
 @endphp
 
-{{-- ================= Page header band (full width, white) ================= --}}
-<div class="-mx-4 -mt-5 border-b border-line/50 bg-white px-4 pb-3.5 pt-[18px] sm:-mx-6 sm:px-6">
-    <div class="mx-auto max-w-[1040px]">
-        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
-            <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin</a>
-            <x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
-            <strong class="font-semibold text-wine-dark">Categories &amp; Subcategories</strong>
-        </nav>
+{{-- ================= Page header ================= --}}
+<x-admin.page-header
+    crumb="Categories & Subcategories"
+    title="Categories & Subcategories"
+    description="Manage WeddingSphere's wedding service categories, subcategories, commission rates, and vendor requirements.">
+    <button type="button" id="btnExport" class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+        <x-admin.icon name="download" :size="13" class="text-muted" /> Export Categories
+    </button>
+    <button type="button" id="btnReorder" aria-pressed="false" class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9] aria-pressed:bg-chip aria-pressed:text-ink">
+        <x-admin.icon name="arrow-up-down" :size="13" class="text-muted" /> Reorder Categories
+    </button>
+    <button type="button" id="btnCreate" class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-4 text-[12px] font-medium text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
+        <x-admin.icon name="circle-plus" :size="14" /> Add New Category
+    </button>
+</x-admin.page-header>
 
-        <div class="mt-1 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div class="min-w-0 lg:flex-1">
-                <h1 class="font-serif text-[24px] font-semibold leading-[1.15] text-wine-dark sm:text-[26px] lg:whitespace-nowrap">Categories &amp; Subcategories</h1>
-                <p class="mt-1.5 text-[12.5px] leading-[1.55] text-[#4d4044] lg:max-w-[560px]">Manage WeddingSphere's wedding service categories, subcategories, commission rates, and vendor requirements.</p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1 lg:shrink-0 lg:pt-1.5">
-                <button type="button" id="btnExport" class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
-                    <x-admin.icon name="download" :size="13" class="text-muted" /> Export Categories
-                </button>
-                <button type="button" id="btnReorder" aria-pressed="false" class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-4 text-[12px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9] aria-pressed:bg-chip aria-pressed:text-ink">
-                    <x-admin.icon name="arrow-up-down" :size="13" class="text-muted" /> Reorder Categories
-                </button>
-                <button type="button" id="btnCreate" class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-4 text-[12px] font-medium text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                    <x-admin.icon name="circle-plus" :size="14" /> Add New Category
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="mx-auto max-w-[1040px]">
+<div>
 
     {{-- ================= Stat cards ================= --}}
     <section class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Category summary">

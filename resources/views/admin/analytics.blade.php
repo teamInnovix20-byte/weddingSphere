@@ -64,25 +64,18 @@
     $auditUrl = \Illuminate\Support\Facades\Route::has('admin.audit') ? route('admin.audit') : '#';
 @endphp
 
-<div class="mx-auto max-w-[1090px]">
+<div>
 
-    {{-- ====================== Header ====================== --}}
-    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-muted">
-        <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin</a><x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
-        <strong class="font-semibold text-wine">Analytics</strong>
-    </nav>
-
-    <div class="mt-2 flex flex-col gap-4 min-[1400px]:flex-row min-[1400px]:items-start min-[1400px]:justify-between">
-        <div class="max-w-[560px]">
-            <h1 class="font-serif text-[25px] font-semibold leading-[1.2] text-wine-dark sm:text-[27px]">Platform Analytics &amp; Intelligence</h1>
-            <p class="mt-2 max-w-[540px] text-[11.5px] leading-relaxed text-muted">Explore platform performance, booking trends, vendor activity, and wedding market insights across Sri Lanka.</p>
-        </div>
-
-        <div class="flex flex-col gap-2 min-[1400px]:w-[480px] min-[1400px]:shrink-0 min-[1400px]:pt-8">
+    {{-- ====================== Page header ====================== --}}
+    <x-admin.page-header
+        crumb="Analytics & Intelligence"
+        title="Platform Analytics & Intelligence"
+        description="Explore platform performance, booking trends, vendor activity, and wedding market insights across Sri Lanka.">
+        <div class="flex w-full flex-col gap-2 lg:w-[480px]">
             <div class="flex flex-wrap items-center gap-2">
                 {{-- period selector --}}
                 <div class="relative w-full sm:w-[222px] sm:shrink-0">
-                    <button type="button" id="periodBtn" aria-haspopup="listbox" aria-expanded="false" class="flex h-8 w-full whitespace-nowrap items-center justify-between gap-2 rounded-lg bg-white px-3 text-[10.5px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.08)] transition hover:shadow-md">
+                    <button type="button" id="periodBtn" aria-haspopup="listbox" aria-expanded="false" class="flex h-8 w-full whitespace-nowrap items-center justify-between gap-2 rounded-lg bg-[#f2ede5] px-3 text-[10.5px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
                         <span id="periodLabel">Q4 2025 High Season</span><x-admin.icon name="calendar" :size="13" class="text-muted" />
                     </button>
                     <ul id="periodMenu" role="listbox" hidden class="absolute left-0 z-30 mt-1.5 w-[250px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60">
@@ -94,7 +87,7 @@
 
                 {{-- province selector --}}
                 <div class="relative w-full sm:min-w-0 sm:flex-1">
-                    <button type="button" id="provBtn" aria-haspopup="listbox" aria-expanded="false" class="flex h-8 w-full whitespace-nowrap items-center justify-between gap-2 rounded-lg bg-white px-3 text-[10.5px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.08)] transition hover:shadow-md">
+                    <button type="button" id="provBtn" aria-haspopup="listbox" aria-expanded="false" class="flex h-8 w-full whitespace-nowrap items-center justify-between gap-2 rounded-lg bg-[#f2ede5] px-3 text-[10.5px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
                         <span id="provLabel" class="truncate">All 9 Provinces (25 Districts)</span><x-admin.icon name="map-pin" :size="13" class="text-muted" />
                     </button>
                     <ul id="provMenu" role="listbox" hidden class="absolute left-0 z-30 mt-1.5 w-full min-w-[250px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60">
@@ -114,7 +107,7 @@
                 </button>
             </div>
         </div>
-    </div>
+    </x-admin.page-header>
 
     {{-- ====================== KPI cards ====================== --}}
     <section class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key figures">
