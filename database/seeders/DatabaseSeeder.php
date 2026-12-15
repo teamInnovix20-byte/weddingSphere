@@ -121,6 +121,11 @@ class DatabaseSeeder extends Seeder
                 );
             }
         }
+
+        // Demo audit history is development-only; the seeder re-checks this too.
+        if (! app()->environment('production')) {
+            $this->call(AuditLogDemoSeeder::class);
+        }
     }
 
     /**
