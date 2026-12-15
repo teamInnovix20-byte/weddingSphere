@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorReview;
 use App\Models\VendorUnavailableDate;
 use App\Models\Wedding;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -117,6 +118,40 @@ class DatabaseSeeder extends Seeder
                     ],
                     [
                         'reason' => 'Booked wedding event',
+                    ]
+                );
+            }
+
+            // Seed two verified couple reviews per vendor for the profile testimonials section
+            $reviews = [
+                [
+                    'couple_name' => 'Kavindi & Roshan Wickremasinghe',
+                    'event_meta' => 'Married September 2025 • Cinnamon Grand Colombo',
+                    'title' => 'Flawless sacred ceremony coordination',
+                    'body' => "Working with {$vendor->business_name} was effortless from our first consultation. During our auspicious Nekath timings they were punctual, respectful, and attentive to every cultural detail.",
+                    'rating' => min(5.0, max(4.7, (float) $vendor->rating)),
+                ],
+                [
+                    'couple_name' => 'Shenali & Michael Fernando',
+                    'event_meta' => 'Married January 2026 • Shangri-La Hambantota',
+                    'title' => 'Exceeded every expectation on our big day',
+                    'body' => "Planning our Sri Lankan destination celebration from overseas was seamless with {$vendor->business_name} through WeddingSphere. Communication was transparent and the final experience was worth every rupee.",
+                    'rating' => min(5.0, max(4.6, (float) $vendor->rating)),
+                ],
+            ];
+
+            foreach ($reviews as $rev) {
+                VendorReview::firstOrCreate(
+                    [
+                        'vendor_id' => $vendor->id,
+                        'couple_name' => $rev['couple_name'],
+                    ],
+                    [
+                        'event_meta' => $rev['event_meta'],
+                        'title' => $rev['title'],
+                        'body' => $rev['body'],
+                        'rating' => $rev['rating'],
+                        'is_verified' => true,
                     ]
                 );
             }

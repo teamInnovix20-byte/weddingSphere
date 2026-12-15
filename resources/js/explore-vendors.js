@@ -66,8 +66,6 @@ function initDirectory(root) {
     const tray = $('[data-compare-tray]');
     const compareModal = document.querySelector('[data-compare-modal]');
     const compareBody = document.querySelector('[data-compare-body]');
-    const previewModal = document.querySelector('[data-preview-modal]');
-    const previewBody = document.querySelector('[data-preview-body]');
 
     const fmtLKR = (val) =>
         val >= budgetMax
@@ -354,15 +352,22 @@ function initDirectory(root) {
         // Save heart toggle -> POST /vendors/{vendor}/save
         const heart = e.target.closest('[data-save]');
         if (heart) {
+            e.stopPropagation();
             handleToggleSave(heart);
             return;
         }
 
-        // View Packages -> GET /vendors/{slug}
-        const viewVendorBtn = e.target.closest('[data-view-vendor]');
-        if (viewVendorBtn) {
-            e.preventDefault();
-            openVendorQuickView(viewVendorBtn.dataset.detailUrl);
+        // Clicking anywhere on a vendor card navigates to its profile page
+        const card = e.target.closest('[data-card][data-profile-url]');
+        if (card && !e.target.closest('a, button, label, input')) {
+            if (window.getSelection && window.getSelection().toString().length > 0) return;
+            const targetUrl = card.dataset.profileUrl;
+            if (!targetUrl) return;
+            if (e.metaKey || e.ctrlKey) {
+                window.open(targetUrl, '_blank', 'noopener');
+            } else {
+                window.location.href = targetUrl;
+            }
         }
     });
 
@@ -556,170 +561,6 @@ function initDirectory(root) {
         }
     });
 
-    // ---------- Quick-View Vendor Modal & Real Quote Inquiry Form ----------
-    async function openVendorQuickView(detailUrl) {
-        if (!detailUrl || !previewModal || !previewBody) return;
-
-        const url = new URL(detailUrl, window.location.origin);
-        if (dateInput?.value) url.searchParams.set('date', dateInput.value);
-
-        previewBody.innerHTML = '<p class="py-10 text-center text-[13px] text-muted">Loading vendor packages...</p>';
-        previewModal.hidden = false;
-
-        try {
-            const res = await fetch(url.toString(), {
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            });
-            if (!res.ok) throw new Error('Load failed');
-            const v = await res.json();
-
-            const tagPills = (v.tags || [])
-                .map(
-                    (t) =>
-                        `<span class="rounded-md bg-[#f3efe9] px-2.5 py-1 text-[11px] font-medium text-[#5b4a4f]">${escapeHtml(t)}</span>`
-                )
-                .join('');
-
-            const packageCards = (v.packages || [])
-                .map(
-                    (pkg) => `
-                    <div class="rounded-lg bg-white p-3 shadow-xs ${pkg.featured ? 'ux-pkg-featured' : ''}">
-                        <span class="block text-[11px] font-semibold ${pkg.featured ? 'text-wine' : 'text-muted'}">${escapeHtml(pkg.tier)}</span>
-                        <strong class="mt-1 block font-serif text-[16px] text-wine-dark">LKR ${Number(pkg.price).toLocaleString('en-US')}</strong>
-                        <span class="mt-1 block text-[11px] text-muted">${escapeHtml(pkg.summary)}</span>
-                    </div>`
-                )
-                .join('');
-
-            const availText = v.checked_date
-                ? v.is_available
-                    ? `Available for ${escapeHtml(fmtDate(v.checked_date))}`
-                    : `Booked on ${escapeHtml(fmtDate(v.checked_date))} — ask about alternate dates`
-                : 'Select a wedding date to verify live availability';
-
-            const defaultName = escapeHtml(root.dataset.userName || '');
-            const defaultEmail = escapeHtml(root.dataset.userEmail || '');
-            const defaultPhone = escapeHtml(root.dataset.userPhone || '');
-            const defaultDate = escapeHtml(v.checked_date || dateInput?.value || '');
-
-            const bannerHtml = v.cover_image_url
-                ? `<div class="relative mb-4 h-[176px] overflow-hidden rounded-xl" style="background:${escapeHtml(v.card_gradient || '')}">
-                        <img src="${escapeHtml(v.cover_image_url)}" alt="${escapeHtml(v.name)}" class="size-full object-cover object-center">
-                        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"></div>
-                        <span class="absolute bottom-3 left-3 rounded-full bg-white/92 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.05em] text-wine-dark shadow-xs">${escapeHtml(v.category)}</span>
-                   </div>`
-                : '';
-
-            previewBody.innerHTML = `
-                ${bannerHtml}
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <p class="text-[11.5px] font-semibold text-gold-ink">${escapeHtml(v.category)} • ${escapeHtml(v.location)}</p>
-                        <h3 class="mt-1 font-serif text-[22px] font-bold text-wine-dark">${escapeHtml(v.name)}</h3>
-                    </div>
-                    <span class="inline-flex items-center gap-1 rounded-lg bg-gold-bg/70 px-2.5 py-1 text-[12px] font-bold text-ink">
-                        ★ ${escapeHtml(v.rating)} <span class="font-medium text-muted">(${escapeHtml(v.reviews_count)})</span>
-                    </span>
-                </div>
-                <p class="mt-3 text-[13px] leading-relaxed text-muted">${escapeHtml(v.description || '')}</p>
-                ${tagPills ? `<div class="mt-4 flex flex-wrap gap-2">${tagPills}</div>` : ''}
-                <div class="ux-pkg-box">
-                    <h4 class="text-[12px] font-bold uppercase tracking-[.05em] text-wine-dark">Packages &amp; Pricing</h4>
-                    <div class="mt-3 grid gap-2.5 sm:grid-cols-3">${packageCards}</div>
-                </div>
-                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted">
-                    <span>${availText}</span>
-                    ${v.contact_phone ? `<span class="font-medium text-ink">${escapeHtml(v.contact_phone)}</span>` : ''}
-                </div>
-                <form data-inquiry-form action="${escapeHtml(v.inquire_url)}" method="POST" class="mt-5 space-y-3 border-t border-line pt-4">
-                    <h4 class="text-[13px] font-bold text-wine-dark">Request Availability &amp; Quote</h4>
-                    <div data-inquiry-error hidden class="rounded-lg bg-[#fde3e3] px-3 py-2 text-[12px] font-medium text-[#b3303f]"></div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <input type="text" name="couple_name" value="${defaultName}" required placeholder="Your name (e.g. Amaya & Kavinda)"
-                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
-                        <input type="email" name="email" value="${defaultEmail}" required placeholder="Email address"
-                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
-                    </div>
-                    <div class="grid gap-3 sm:grid-cols-3">
-                        <input type="tel" name="phone" value="${defaultPhone}" required placeholder="Phone / WhatsApp"
-                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
-                        <input type="date" name="wedding_date" value="${defaultDate}"
-                               class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
-                        <select name="package_tier" class="h-10 rounded-lg bg-[#f6f2ee] px-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15">
-                            <option value="Essential">Essential Tier</option>
-                            <option value="Signature" selected>Signature Tier</option>
-                            <option value="Complete">Complete Tier</option>
-                        </select>
-                    </div>
-                    <textarea name="message" rows="3" required minlength="10"
-                              placeholder="Share your venue, guest count, ceremony type, and any questions..."
-                              class="w-full rounded-lg bg-[#f6f2ee] p-3 text-[12.5px] text-ink outline-none focus:ring-[3px] focus:ring-wine/15"></textarea>
-                    <div class="flex items-center justify-end gap-2">
-                        <button type="button" data-modal-close class="h-10 rounded-full bg-chip px-4 text-[12px] font-semibold text-wine-dark hover:bg-[#ead8d4]">Cancel</button>
-                        <button type="submit" data-inquiry-submit
-                                class="inline-flex h-10 items-center rounded-full bg-wine-dark px-5 text-[12.5px] font-semibold text-white transition hover:bg-wine disabled:opacity-60">
-                            Send Inquiry
-                        </button>
-                    </div>
-                </form>`;
-        } catch {
-            previewBody.innerHTML = '<p class="py-8 text-center text-[13px] text-[#b3303f]">Unable to load vendor details. Please try again.</p>';
-        }
-    }
-
-    // Submit real quote inquiry -> POST /vendors/{vendor}/inquire
-    document.addEventListener('submit', async (e) => {
-        const inqForm = e.target.closest('[data-inquiry-form]');
-        if (!inqForm) return;
-        e.preventDefault();
-
-        const submitBtn = inqForm.querySelector('[data-inquiry-submit]');
-        const errBox = inqForm.querySelector('[data-inquiry-error]');
-        if (errBox) errBox.hidden = true;
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Sending...';
-        }
-
-        try {
-            const formData = new FormData(inqForm);
-            const res = await fetch(inqForm.action, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': csrfToken,
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                body: formData,
-            });
-
-            const data = await res.json();
-            if (!res.ok) {
-                const firstErr = data.errors
-                    ? Object.values(data.errors).flat()[0]
-                    : data.message || 'Please check the form fields.';
-                if (errBox) {
-                    errBox.textContent = firstErr;
-                    errBox.hidden = false;
-                }
-                return;
-            }
-
-            if (previewModal) previewModal.hidden = true;
-            showToast(data.message || 'Inquiry sent successfully!');
-        } catch {
-            if (errBox) {
-                errBox.textContent = 'Network error. Please try again.';
-                errBox.hidden = false;
-            }
-        } finally {
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Send Inquiry';
-            }
-        }
-    });
-
     // Close modals on backdrop, close button, or Escape
     document.addEventListener('click', (e) => {
         if (e.target.closest('[data-modal-close]')) {
@@ -735,7 +576,6 @@ function initDirectory(root) {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             if (compareModal) compareModal.hidden = true;
-            if (previewModal) previewModal.hidden = true;
         }
     });
 
