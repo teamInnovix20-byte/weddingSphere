@@ -3,9 +3,10 @@
 use App\Http\Controllers\AccountController;
 use Illuminate\Support\Facades\Route;
 
-// Landing page
+// Landing & public informational pages
 Route::view('/', 'home')->name('home');
 Route::redirect('/home', '/');
+Route::view('/about', 'about')->name('about');
 
 // Redirect legacy dashboard & guests routes to workspace
 Route::redirect('/dashboard', '/workspace/guests')->name('dashboard');
