@@ -32,7 +32,7 @@
         </div>
 
         <div class="mt-[46px] flex flex-col items-start gap-2.5 text-[10.5px] text-muted sm:flex-row sm:items-center sm:justify-between">
-            <span>&copy; 2025 WeddingSphere SaaS Inc. All rights reserved.</span>
+            <span>&copy; 2027 WeddingSphere SaaS Inc. All rights reserved.</span>
             <span class="inline-flex gap-[18px]">
                 <a href="#" class="transition hover:text-wine">Terms</a>
                 <a href="#" class="transition hover:text-wine">Privacy</a>

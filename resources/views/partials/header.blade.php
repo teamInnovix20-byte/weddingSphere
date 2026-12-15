@@ -20,7 +20,7 @@
             <a href="{{ url('/') }}" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">Home</a>
             <a href="{{ route('vendors.explore') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('vendors.explore') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">Explore Vendors</a>
             <a href="#" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">How It Works</a>
-            <a href="#" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">About Us</a>
+            <a href="{{ route('about') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('about') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">About Us</a>
         </nav>
 
         {{-- Right side --}}
@@ -55,7 +55,7 @@
             <a href="{{ url('/') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">Home</a>
             <a href="{{ route('vendors.explore') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('vendors.explore') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">Explore Vendors</a>
             <a href="#" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">How It Works</a>
-            <a href="#" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">About Us</a>
+            <a href="{{ route('about') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('about') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">About Us</a>
 
             <div class="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
                 <a href="{{ route('login') }}" class="btn btn-soft">Log In</a>
