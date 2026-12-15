@@ -68,7 +68,7 @@
                 ['name' => 'Guest Management', 'icon' => 'users', 'url' => $link('workspace.guests')],
                 ['name' => 'Wishlist', 'icon' => 'heart', 'url' => '#'],
                 ['name' => 'Messages', 'icon' => 'mail', 'url' => $link('workspace.messages')],
-                ['name' => 'Reports', 'icon' => 'file-text', 'url' => '#'],
+                ['name' => 'Reports', 'icon' => 'file-text', 'url' => $link('workspace.reports.index')],
                 ['name' => 'My Profile', 'icon' => 'user', 'url' => $link('profile.show')],
                 ['name' => 'Settings', 'icon' => 'settings', 'url' => url('/settings')],
             ];

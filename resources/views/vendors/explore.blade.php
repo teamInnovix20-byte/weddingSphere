@@ -282,24 +282,27 @@
                             $isBookedOnDate = $filters['date'] && ((int) ($vendor->blocked_on_date_count ?? 0) > 0);
                             $tags = array_slice($vendor->displayTags(), 0, 3);
                             $coverUrl = $vendor->cover_image_url;
+                            $profileUrl = route('vendors.show', array_filter(['vendor' => $vendor, 'date' => $filters['date']]));
                         @endphp
-                        <article data-card data-vendor-id="{{ $vendor->id }}"
-                                 class="group/card flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_rgba(92,19,46,.07),0_1px_3px_rgba(92,19,46,.05)]
+                        <article data-card data-vendor-id="{{ $vendor->id }}" data-profile-url="{{ $profileUrl }}"
+                                 class="group/card flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_rgba(92,19,46,.07),0_1px_3px_rgba(92,19,46,.05)]
                                         transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_44px_rgba(92,19,46,.14),0_1px_3px_rgba(92,19,46,.06)]
                                         group-data-[view=list]/grid:sm:flex-row">
                             <div class="relative h-[200px] shrink-0 overflow-hidden group-data-[view=list]/grid:sm:h-auto group-data-[view=list]/grid:sm:w-[270px]"
                                  style="background: {{ $vendor->card_gradient }}">
-                                @if ($coverUrl)
-                                    <img src="{{ $coverUrl }}"
-                                         alt="{{ $vendor->business_name }}"
-                                         loading="lazy"
-                                         class="size-full object-cover object-center transition-transform duration-700 ease-out group-hover/card:scale-105"
-                                         onerror="this.remove()">
-                                @else
-                                    <span class="pointer-events-none absolute inset-0 flex items-center justify-center text-white/25" aria-hidden="true">
-                                        <x-icon :name="\App\Models\Vendor::DIRECTORY_CATEGORIES[$vendor->canonical_category]['icon'] ?? 'store'" :size="44" />
-                                    </span>
-                                @endif
+                                <a href="{{ $profileUrl }}" class="block size-full" aria-label="View {{ $vendor->business_name }} profile">
+                                    @if ($coverUrl)
+                                        <img src="{{ $coverUrl }}"
+                                             alt="{{ $vendor->business_name }}"
+                                             loading="lazy"
+                                             class="size-full object-cover object-center transition-transform duration-700 ease-out group-hover/card:scale-105"
+                                             onerror="this.remove()">
+                                    @else
+                                        <span class="pointer-events-none absolute inset-0 flex items-center justify-center text-white/25" aria-hidden="true">
+                                            <x-icon :name="\App\Models\Vendor::DIRECTORY_CATEGORIES[$vendor->canonical_category]['icon'] ?? 'store'" :size="44" />
+                                        </span>
+                                    @endif
+                                </a>
                                 {{-- Top scrim for badge legibility & soft bottom white blend into card body --}}
                                 <div class="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/40 via-black/10 to-transparent"></div>
                                 <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/35 to-transparent group-data-[view=list]/grid:sm:hidden"></div>
@@ -337,7 +340,7 @@
                                         data-save-url="{{ route('vendors.save.toggle', $vendor) }}"
                                         aria-pressed="{{ $isSaved ? 'true' : 'false' }}"
                                         aria-label="Save {{ $vendor->business_name }}"
-                                        class="group absolute right-3 top-3 inline-flex size-9 items-center justify-center rounded-full bg-white/95 text-wine shadow-sm transition duration-200 hover:scale-110 hover:shadow-md aria-pressed:bg-wine aria-pressed:text-white">
+                                        class="group absolute right-3 top-3 z-10 inline-flex size-9 items-center justify-center rounded-full bg-white/95 text-wine shadow-sm transition duration-200 hover:scale-110 hover:shadow-md aria-pressed:bg-wine aria-pressed:text-white">
                                     <x-icon name="heart" :size="15" class="group-aria-pressed:fill-current" />
                                 </button>
 
@@ -360,7 +363,12 @@
                                     </span>
                                 </div>
 
-                                <h3 class="mt-2.5 font-serif text-[18px] font-semibold leading-[1.25] text-wine-dark">{{ $vendor->business_name }}</h3>
+                                <h3 class="mt-2.5 font-serif text-[18px] font-semibold leading-[1.25] text-wine-dark">
+                                    <a href="{{ $profileUrl }}"
+                                       class="transition hover:text-wine hover:underline">
+                                        {{ $vendor->business_name }}
+                                    </a>
+                                </h3>
                                 <p class="mt-1.5 line-clamp-2 text-[12.5px] leading-[1.55] text-muted">{{ $vendor->description }}</p>
 
                                 @if (count($tags) > 0)
@@ -385,12 +393,10 @@
                                         </span>
                                         Compare
                                     </label>
-                                    <button type="button"
-                                            data-view-vendor
-                                            data-detail-url="{{ route('vendors.show', $vendor) }}"
-                                            class="ux-card-cta {{ $vendor->is_featured ? 'ux-card-cta--primary' : '' }}">
-                                        View Packages
-                                    </button>
+                                    <a href="{{ $profileUrl }}"
+                                       class="ux-card-cta {{ $vendor->is_featured ? 'ux-card-cta--primary' : '' }}">
+                                        View Profile &amp; Packages
+                                    </a>
                                 </div>
                             </div>
                         </article>
@@ -498,16 +504,6 @@
                 </button>
             </div>
             <div data-compare-body class="mt-4"></div>
-        </div>
-    </div>
-
-    {{-- Vendor Quick-View Packages & Real Quote Inquiry Modal (GET /vendors/{slug} + POST /vendors/{vendor}/inquire) --}}
-    <div data-preview-modal hidden class="ux-modal-backdrop" role="dialog" aria-modal="true" aria-label="Vendor packages and inquiry">
-        <div class="ux-modal ux-modal--narrow relative">
-            <button type="button" data-modal-close aria-label="Close modal" class="ux-modal-close">
-                <x-icon name="x" :size="16" />
-            </button>
-            <div data-preview-body class="pr-6"></div>
         </div>
     </div>
 

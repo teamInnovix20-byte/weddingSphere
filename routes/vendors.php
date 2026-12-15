@@ -18,3 +18,6 @@ Route::post('/vendor/register', [VendorRegistrationController::class, 'store'])-
 Route::get('/vendor/dashboard', [VendorDashboardController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.dashboard');
+Route::patch('/vendor/inquiries/{inquiry}', [VendorDashboardController::class, 'updateInquiry'])
+    ->middleware('auth')
+    ->name('vendor.inquiries.update');

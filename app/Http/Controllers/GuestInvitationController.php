@@ -2,21 +2,144 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SubmitRsvpRequest;
+use App\Invitations\InvitationDesignService;
+use App\Models\Guest;
+use App\Models\GuestParty;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Public pages a wedding GUEST opens from their personal invitation link (no sign-in).
  */
 class GuestInvitationController extends Controller
 {
-    public function show(string $token): View
+    public function __construct(private readonly InvitationDesignService $designs)
     {
-        // TODO: look the token up; if missing/expired -> return $this->expired($token)
-        return view('workspace.guest.rsvp');
     }
 
+    /**
+     * Personalized invitation + RSVP portal for one household.
+     */
+    public function show(string $token): View|RedirectResponse
+    {
+        $party = $this->findParty($token);
+
+        if (! $party) {
+            return redirect()->route('guest.invitation.expired');
+        }
+
+        $party->load([
+            'wedding',
+            'guests' => fn ($query) => $query->with('table')->orderBy('sort_order')->orderBy('id'),
+        ]);
+
+        $this->recordOpen($party);
+
+        $schema = $this->designs->schemaFor($party->wedding);
+
+        return view(
+            'workspace.guest.invitation',
+            array_merge(
+                $this->designs->viewData($party->wedding, $schema, $party, false),
+                ['submitted' => (bool) session('rsvp_submitted', false)]
+            )
+        );
+    }
+
+    /**
+     * Persist the household RSVP decision.
+     */
+    public function submit(SubmitRsvpRequest $request, string $token): RedirectResponse
+    {
+        $party = $this->findParty($token);
+
+        if (! $party) {
+            return redirect()->route('guest.invitation.expired');
+        }
+
+        $validated = $request->validated();
+        $attending = $validated['attending'] === 'yes';
+        $guestAnswers = $validated['guests'];
+        $partyGuestIds = $party->guests()->pluck('id')->all();
+
+        $unknown = array_diff(array_keys($guestAnswers), $partyGuestIds);
+
+        if ($unknown !== []) {
+            abort(422, 'One or more guests do not belong to this invitation.');
+        }
+
+        DB::transaction(function () use ($party, $attending, $guestAnswers, $validated) {
+            foreach ($party->guests as $guest) {
+                $answer = $guestAnswers[$guest->id] ?? null;
+
+                if (! $attending) {
+                    $guest->update([
+                        'rsvp_status' => 'declined',
+                        'responded_at' => now(),
+                    ]);
+
+                    continue;
+                }
+
+                $status = $answer['status'] ?? 'declined';
+
+                $guest->update([
+                    'rsvp_status' => $status,
+                    'responded_at' => now(),
+                    'dietary_requirements' => $status === 'attending'
+                        ? collect($answer['dietary_requirements'] ?? [])
+                            ->filter(fn ($tag) => array_key_exists($tag, Guest::DIETARY_OPTIONS))
+                            ->unique()
+                            ->values()
+                            ->all() ?: null
+                        : $guest->dietary_requirements,
+                    'dietary_notes' => $answer['dietary_notes'] ?? null,
+                    'accessibility_needs' => $answer['accessibility_needs'] ?? null,
+                    'transport_preference' => $status === 'attending'
+                        ? ($validated['transport_preference'] ?? null)
+                        : null,
+                    'wishes' => $validated['wishes'] ?? null,
+                ]);
+            }
+        });
+
+        return redirect()
+            ->route('guest.invitation', ['token' => $token])
+            ->with('rsvp_submitted', true);
+    }
+
+    /**
+     * Friendly fallback for a missing or cancelled token.
+     */
     public function expired(?string $token = null): View
     {
         return view('workspace.guest.expired');
     }
+
+    /**
+     * Resolve a guest party by its invitation token.
+     */
+    private function findParty(string $token): ?GuestParty
+    {
+        return GuestParty::query()
+            ->where('invitation_token', $token)
+            ->first();
+    }
+
+    /**
+     * Track that the guest opened their digital invitation.
+     */
+    private function recordOpen(GuestParty $party): void
+    {
+        $party->forceFill([
+            'opened_count' => $party->opened_count + 1,
+            'last_opened_at' => now(),
+            'dispatch_status' => in_array($party->dispatch_status, ['sent', 'delivered'], true)
+                ? 'opened'
+                : $party->dispatch_status,
+        ])->save();
+    }
+
 }

@@ -7,6 +7,12 @@
 <section class="pb-16 pt-7 sm:pt-9">
     <div class="ws-container space-y-6">
 
+        @if (session('status'))
+            <div role="status" class="flex items-center gap-2 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-[12.5px] font-semibold text-success-ink">
+                <x-icon name="check" :size="16" /> {{ session('status') }}
+            </div>
+        @endif
+
         {{-- Pending Admin Verification Banner --}}
         @if ($vendor->verification_status === 'pending')
             <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-gold-ink/20 bg-gold-bg/75 px-5 py-4 text-gold-ink shadow-xs sm:flex-row sm:items-center">
@@ -70,6 +76,126 @@
                 </form>
             </div>
         </div>
+
+        {{-- Incoming Couple Booking Inquiries (live from vendor_inquiries table) --}}
+        <section aria-labelledby="incoming-inquiries-heading" class="rounded-2xl border border-line/70 bg-white p-6 shadow-[0_10px_28px_rgba(92,19,46,.06)]">
+            <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+                <div>
+                    <span class="text-[9.5px] font-bold uppercase tracking-[.08em] text-wine-dark/80">Live Database Inbox</span>
+                    <h2 id="incoming-inquiries-heading" class="mt-1 font-serif text-[22px] font-bold text-ink">
+                        Incoming Booking Inquiries
+                    </h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                    <span class="rounded-full bg-gold-bg px-3 py-1 text-gold-ink">{{ $inquiryStats['new'] }} Pending</span>
+                    <span class="rounded-full bg-success-bg px-3 py-1 text-success-ink">{{ $inquiryStats['confirmed'] }} Confirmed</span>
+                    <span class="rounded-full bg-bg-soft px-3 py-1 text-muted">{{ $inquiryStats['total'] }} Total</span>
+                </div>
+            </div>
+
+            @if ($inquiries->isEmpty())
+                <div class="mt-5 rounded-xl border border-dashed border-line bg-[#fbf8f6] px-5 py-8 text-center">
+                    <p class="text-[13px] font-semibold text-ink">No booking inquiries received yet</p>
+                    <p class="mt-1 text-[12px] text-muted">
+                        When couples submit the booking form on your public Vendor Profile page, their request will appear here immediately.
+                    </p>
+                </div>
+            @else
+                <div class="mt-5 space-y-3.5">
+                    @foreach ($inquiries as $inquiry)
+                        @php
+                            $badge = match ($inquiry->status) {
+                                'confirmed' => ['label' => 'Confirmed & Date Locked', 'cls' => 'bg-success-bg text-success-ink'],
+                                'declined' => ['label' => 'Declined', 'cls' => 'bg-[#fde3e3] text-[#b3303f]'],
+                                default => ['label' => 'New Inquiry', 'cls' => 'bg-gold-bg text-gold-ink'],
+                            };
+                        @endphp
+                        <article class="rounded-xl border border-line/80 bg-[#fffdfb] p-4 transition hover:border-wine/30">
+                            <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                                <div class="min-w-0 flex-1 space-y-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="rounded bg-chip px-2 py-0.5 font-mono text-[10.5px] font-bold text-wine-dark">
+                                            {{ $inquiry->reference_code ?: 'WS-INQ-#'.$inquiry->id }}
+                                        </span>
+                                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ $badge['cls'] }}">
+                                            {{ $badge['label'] }}
+                                        </span>
+                                        @if ($ownedVendorsCount > 1 && $inquiry->vendor)
+                                            <a href="{{ route('vendors.show', $inquiry->vendor) }}"
+                                               class="text-[11px] font-semibold text-wine underline-offset-2 hover:underline">
+                                                {{ $inquiry->vendor->business_name }}
+                                            </a>
+                                        @endif
+                                        <span class="text-[11px] text-muted-2">
+                                            &bull; Received {{ $inquiry->created_at?->diffForHumans() }}
+                                        </span>
+                                    </div>
+
+                                    <div>
+                                        <h3 class="text-[15px] font-bold text-ink">{{ $inquiry->couple_name }}</h3>
+                                        <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted">
+                                            <span>{{ $inquiry->email }}</span>
+                                            <span>&bull; {{ $inquiry->phone }}</span>
+                                            @if ($inquiry->wedding_date)
+                                                <span class="font-semibold text-ink">&bull; Date: {{ $inquiry->wedding_date->format('M d, Y') }}</span>
+                                            @endif
+                                            @if ($inquiry->event_venue)
+                                                <span>&bull; Venue: {{ $inquiry->event_venue }}</span>
+                                            @endif
+                                        </p>
+                                    </div>
+
+                                    <p class="rounded-lg bg-[#fbf8f6] px-3 py-2 text-[12px] leading-relaxed text-[#4a3a3f]">
+                                        &ldquo;{{ $inquiry->message }}&rdquo;
+                                    </p>
+                                </div>
+
+                                <div class="flex shrink-0 flex-col justify-between gap-3 border-t border-line/60 pt-3 lg:w-[240px] lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+                                    <div class="text-[11.5px]">
+                                        <span class="block text-[9.5px] font-bold uppercase tracking-[.06em] text-muted-2">Requested Package</span>
+                                        <strong class="mt-0.5 block font-semibold text-ink">
+                                            {{ $inquiry->package_name ?: ($inquiry->package_tier ? $inquiry->package_tier.' Package' : 'Signature Package') }}
+                                        </strong>
+                                        @if ($inquiry->package_price !== null)
+                                            <p class="mt-1 font-serif text-[16px] font-bold text-wine-dark">
+                                                LKR {{ number_format((float) $inquiry->package_price) }}
+                                            </p>
+                                            <p class="text-[10.5px] text-muted">
+                                                20% Escrow Deposit: LKR {{ number_format((float) $inquiry->deposit_amount) }}
+                                            </p>
+                                        @endif
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        @if ($inquiry->status !== 'confirmed')
+                                            <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg bg-wine-dark px-3 text-[11px] font-semibold text-white transition hover:bg-wine">
+                                                    <x-icon name="check" :size="12" /> Confirm &amp; Lock Date
+                                                </button>
+                                            </form>
+                                        @endif
+
+                                        @if ($inquiry->status !== 'declined')
+                                            <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="status" value="declined">
+                                                <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-3 text-[11px] font-semibold text-muted transition hover:border-[#b3303f]/40 hover:text-[#b3303f]">
+                                                    Decline
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </section>
 
         {{-- Classification-Specific Modules Grid --}}
         <div>

@@ -27,3 +27,14 @@ if (toggle && menu) {
 if (document.querySelector('[data-directory]')) {
     import('./explore-vendors.js');
 }
+
+// ---------------------------------------------------------
+// Vendor Profile page interactivity
+// ---------------------------------------------------------
+if (document.querySelector('[data-vendor-profile]')) {
+    import('./vendor-profile.js');
+// Digital Invitation Studio (editor autosave + live preview)
+// ---------------------------------------------------------
+if (document.getElementById('studio-form')) {
+    import('./invitation-studio.js');
+}
