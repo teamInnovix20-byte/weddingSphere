@@ -33,6 +33,7 @@ if (document.querySelector('[data-directory]')) {
 // ---------------------------------------------------------
 if (document.querySelector('[data-vendor-profile]')) {
     import('./vendor-profile.js');
+}
 // Digital Invitation Studio (editor autosave + live preview)
 // ---------------------------------------------------------
 if (document.getElementById('studio-form')) {
