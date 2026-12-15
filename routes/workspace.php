@@ -6,6 +6,7 @@ use App\Http\Controllers\GuestTableController;
 use App\Http\Controllers\InvitationStudioController;
 use App\Http\Controllers\MyBookingsController;
 use App\Http\Controllers\MyWeddingsController;
+use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
@@ -71,6 +72,19 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     Route::get('/messages', [WorkspaceController::class, 'messages'])->name('messages');
     Route::get('/notifications', [WorkspaceController::class, 'notifications'])->name('notifications');
 
+    // Reports (frontend only)
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('/', [ReportsController::class, 'overview'])->name('index');
+        Route::get('/wedding-summary', [ReportsController::class, 'weddingSummary'])->name('wedding-summary');
+        Route::get('/bookings', [ReportsController::class, 'bookings'])->name('bookings');
+        Route::get('/budget', [ReportsController::class, 'budget'])->name('budget');
+        Route::get('/vendor-performance', [ReportsController::class, 'vendorPerformance'])->name('vendors');
+        Route::get('/venue-search', [ReportsController::class, 'venueSearch'])->name('venues');
+        Route::get('/guests-rsvp', [ReportsController::class, 'guests'])->name('guests');
+    });
+
+    Route::get('/guests/dispatch', [WorkspaceController::class, 'guestDispatch'])->name('guests.dispatch');
+    Route::get('/guests/invitation-studio', [WorkspaceController::class, 'invitationStudio'])->name('guests.studio');
     Route::get('/guests/dispatch', [GuestController::class, 'dispatch'])->name('guests.dispatch');
 
     // Digital Invitation Studio (no-code design editor)
