@@ -27,3 +27,10 @@ if (toggle && menu) {
 if (document.querySelector('[data-directory]')) {
     import('./explore-vendors.js');
 }
+
+// ---------------------------------------------------------
+// Digital Invitation Studio (editor autosave + live preview)
+// ---------------------------------------------------------
+if (document.getElementById('studio-form')) {
+    import('./invitation-studio.js');
+}

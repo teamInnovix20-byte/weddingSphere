@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestInvitationController;
+use App\Http\Controllers\GuestTableController;
+use App\Http\Controllers\InvitationStudioController;
 use App\Http\Controllers\MyBookingsController;
 use App\Http\Controllers\MyWeddingsController;
 use App\Http\Controllers\ReportsController;
@@ -15,15 +18,16 @@ use Illuminate\Support\Facades\Route;
 |
 |     require __DIR__.'/workspace.php';
 |
-| Note: During frontend development / prototype mode, these routes are accessible
-| directly (matching /dashboard and /profile). When authentication is merged,
-| re-enable ->middleware(['auth']) on the workspace group.
+| The workspace is protected by the `auth` middleware; the public guest
+| invitation pages at the bottom stay open because the token in the URL is
+| the only credential a guest has.
 |
-| The sidebar (partials/userdashboardnav) and dashboard links use the route names below.
+| The sidebar (partials/userdashboardnav) and dashboard links use the route
+| names below.
 */
 
 // ---- Couple dashboard pages ----
-Route::prefix('workspace')->name('workspace.')->group(function () {
+Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(function () {
     // Overview (Central Dashboard)
     Route::get('/overview', [WorkspaceController::class, 'overview'])->name('overview');
     Route::redirect('/', '/workspace/overview');
@@ -33,8 +37,24 @@ Route::prefix('workspace')->name('workspace.')->group(function () {
     Route::get('/my-weddings', [MyWeddingsController::class, 'index'])->name('my-weddings');
 
     // Guest Management (Main Dashboard)
-    Route::get('/guests', [WorkspaceController::class, 'guests'])->name('guests');
+    Route::get('/guests', [GuestController::class, 'index'])->name('guests');
+    Route::post('/guests', [GuestController::class, 'store'])->name('guests.store');
     Route::redirect('/dashboard', '/workspace/guests');
+
+    Route::patch('/guests/bulk/attending', [GuestController::class, 'bulkAttending'])->name('guests.bulk.attending');
+    Route::patch('/guests/bulk/table', [GuestController::class, 'bulkAssignTable'])->name('guests.bulk.table');
+    Route::patch('/guests/bulk/resend', [GuestController::class, 'bulkResend'])->name('guests.bulk.resend');
+
+    Route::post('/guests/import', [GuestController::class, 'import'])->name('guests.import');
+    Route::get('/guests/export', [GuestController::class, 'export'])->name('guests.export');
+
+    Route::put('/guests/{party}', [GuestController::class, 'update'])->name('guests.update');
+    Route::delete('/guests/{party}', [GuestController::class, 'destroy'])->name('guests.destroy');
+    Route::post('/guests/{party}/resend', [GuestController::class, 'resend'])->name('guests.resend');
+
+    Route::post('/guest-tables', [GuestTableController::class, 'store'])->name('guest-tables.store');
+    Route::put('/guest-tables/{table}', [GuestTableController::class, 'update'])->name('guest-tables.update');
+    Route::delete('/guest-tables/{table}', [GuestTableController::class, 'destroy'])->name('guest-tables.destroy');
 
     Route::get('/checklist', [WorkspaceController::class, 'checklist'])->name('checklist');
 
@@ -65,8 +85,26 @@ Route::prefix('workspace')->name('workspace.')->group(function () {
 
     Route::get('/guests/dispatch', [WorkspaceController::class, 'guestDispatch'])->name('guests.dispatch');
     Route::get('/guests/invitation-studio', [WorkspaceController::class, 'invitationStudio'])->name('guests.studio');
+    Route::get('/guests/dispatch', [GuestController::class, 'dispatch'])->name('guests.dispatch');
+
+    // Digital Invitation Studio (no-code design editor)
+    Route::prefix('guests/invitation-studio')->name('guests.studio')->group(function () {
+        Route::get('/', [InvitationStudioController::class, 'index']);
+        Route::get('/preview', [InvitationStudioController::class, 'preview'])->name('.preview');
+        Route::patch('/draft', [InvitationStudioController::class, 'saveDraft'])->name('.draft');
+        Route::post('/publish', [InvitationStudioController::class, 'publish'])->name('.publish');
+        Route::post('/unpublish', [InvitationStudioController::class, 'unpublish'])->name('.unpublish');
+        Route::post('/preset', [InvitationStudioController::class, 'applyPreset'])->name('.preset');
+        Route::post('/blocks', [InvitationStudioController::class, 'addBlock'])->name('.blocks.store');
+        Route::delete('/blocks/{block}', [InvitationStudioController::class, 'removeBlock'])->name('.blocks.destroy');
+        Route::post('/blocks/{block}/move', [InvitationStudioController::class, 'moveBlock'])->name('.blocks.move');
+        Route::post('/assets', [InvitationStudioController::class, 'uploadAsset'])->name('.assets');
+    });
 });
 
-// ---- Public guest pages (no login) ----
+// ---- Public guest pages (no login; the token is the credential) ----
 Route::get('/invitation/expired', [GuestInvitationController::class, 'expired'])->name('guest.invitation.expired');
+Route::post('/invitation/{token}/rsvp', [GuestInvitationController::class, 'submit'])
+    ->middleware('throttle:20,1')
+    ->name('guest.invitation.rsvp');
 Route::get('/invitation/{token}', [GuestInvitationController::class, 'show'])->name('guest.invitation');
