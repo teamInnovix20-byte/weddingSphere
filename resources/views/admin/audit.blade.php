@@ -79,9 +79,7 @@
 
     {{-- ============ Breadcrumb + title + header actions ============ --}}
     <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
-        <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin Console</a>
-        <x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
-        <a href="#" data-toast="Governance &amp; Security - this section index is built in a later feature." class="transition hover:text-wine">Governance &amp; Security</a>
+        <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin</a>
         <x-admin.icon name="chevron-right" :size="10" class="text-muted-2" />
         <strong class="font-semibold text-wine-dark">System Activity &amp; Audit Logs</strong>
     </nav>
@@ -842,16 +840,6 @@
                 });
         });
     }
-
-    /* ======================================================================
-       Placeholder breadcrumb link
-       ====================================================================== */
-    document.querySelectorAll('[data-toast]').forEach(function (link) {
-        link.addEventListener('click', function (event) {
-            event.preventDefault();
-            toast(link.dataset.toast);
-        });
-    });
 })();
 </script>
 @endpush

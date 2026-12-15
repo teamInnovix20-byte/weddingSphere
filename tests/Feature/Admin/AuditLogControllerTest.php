@@ -396,6 +396,111 @@ class AuditLogControllerTest extends TestCase
         $this->assertSame('Ordinary plain text', $rows[5][$columns['title']]);
     }
 
+    public function test_csv_export_leaves_actor_id_blank_for_system_events(): void
+    {
+        $event = $this->record([
+            'domain' => 'sec',
+            'title' => 'Automated security rule triggered',
+        ]);
+
+        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+
+        $rows = $this->csvRowsFromStream($csv);
+        $columns = array_flip($rows[0]);
+        $row = $rows[1];
+
+        // The column is part of the export, even though services have no user row.
+        $this->assertArrayHasKey('actor_id', $columns);
+        $this->assertSame('', $row[$columns['actor_id']]);
+
+        // The non-id columns still identify which service acted.
+        $this->assertSame('system', $row[$columns['actor_type']]);
+        $this->assertSame('SRV-TEST', $row[$columns['actor_ref']]);
+
+        // Guard against the rows shifting if the column list changes.
+        $this->assertSame($event->event_id, $row[$columns['event_id']]);
+    }
+
+    public function test_csv_export_uses_raw_domain_and_severity_codes(): void
+    {
+        $this->record([
+            'domain' => 'esc',
+            'severity' => 'high',
+            'action' => 'escrow.payment.released',
+            'title' => 'Escrow payment released',
+        ]);
+
+        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+
+        $rows = $this->csvRowsFromStream($csv);
+        $columns = array_flip($rows[0]);
+        $row = $rows[1];
+
+        $this->assertArrayHasKey('domain', $columns);
+        $this->assertArrayHasKey('severity', $columns);
+
+        // The export is machine-readable: keys, not the UI labels.
+        $this->assertSame('esc', $row[$columns['domain']]);
+        $this->assertSame('high', $row[$columns['severity']]);
+
+        $this->assertArrayHasKey($row[$columns['domain']], AuditLog::DOMAINS);
+        $this->assertArrayHasKey($row[$columns['severity']], AuditLog::SEVERITIES);
+
+        // The human label from the audit page must not leak into the CSV.
+        $this->assertStringNotContainsString(AuditLog::DOMAINS['esc'], $csv);
+    }
+
+    public function test_csv_export_preserves_commas_and_quotation_marks(): void
+    {
+        $description = 'Approved the payout, then "re-opened" the file, twice.';
+
+        $this->record(['description' => $description]);
+
+        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+
+        $rows = $this->csvRowsFromStream($csv);
+        $columns = array_flip($rows[0]);
+
+        $this->assertSame($description, $rows[1][$columns['description']]);
+
+        // Proves the field was quoted and inner quotes were doubled.
+        $this->assertStringContainsString('""re-opened""', $csv);
+    }
+
+    public function test_csv_export_preserves_embedded_newlines(): void
+    {
+        $lineFeed = "First line of the note.\nSecond line after the break.";
+        $carriageReturnLineFeed = "Windows first line.\r\nWindows second line.";
+
+        $this->record(['description' => $lineFeed]);
+        $this->record(['description' => $carriageReturnLineFeed]);
+
+        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+
+        $rows = $this->csvRowsFromStream($csv);
+        $columns = array_flip($rows[0]);
+
+        // Two records with embedded breaks still produce exactly one row each.
+        $this->assertCount(3, $rows);
+        $this->assertSame($lineFeed, $rows[1][$columns['description']]);
+        $this->assertSame($carriageReturnLineFeed, $rows[2][$columns['description']]);
+    }
+
+    public function test_csv_export_preserves_leading_and_trailing_whitespace(): void
+    {
+        $summary = '  padded summary with spaces  ';
+
+        $this->record(['summary' => $summary]);
+
+        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+
+        $rows = $this->csvRowsFromStream($csv);
+        $columns = array_flip($rows[0]);
+
+        $this->assertSame($summary, $rows[1][$columns['summary']]);
+        $this->assertStringContainsString('"  padded summary with spaces  "', $csv);
+    }
+
     /**
      * Total rows the index page reports for the given query string.
      *
@@ -427,6 +532,35 @@ class AuditLogControllerTest extends TestCase
 
             $rows[] = str_getcsv($line, ',', '"', '');
         }
+
+        return $rows;
+    }
+
+    /**
+     * Parse a CSV body with a real CSV reader, so quoted newlines survive.
+     *
+     * @return list<list<string>>
+     */
+    private function csvRowsFromStream(string $csv): array
+    {
+        $handle = fopen('php://temp', 'r+');
+
+        $this->assertNotFalse($handle, 'Unable to open a temporary stream for CSV parsing.');
+
+        fwrite($handle, ltrim($csv, "\xEF\xBB\xBF"));
+        rewind($handle);
+
+        $rows = [];
+
+        while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+            if ($row === [null]) {
+                continue;
+            }
+
+            $rows[] = array_map(static fn (?string $cell): string => (string) $cell, $row);
+        }
+
+        fclose($handle);
 
         return $rows;
     }
