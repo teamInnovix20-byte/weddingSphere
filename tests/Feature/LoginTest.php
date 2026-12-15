@@ -96,4 +96,25 @@ class LoginTest extends TestCase
         $response->assertRedirect(route('login'));
         $this->assertGuest();
     }
+
+    public function test_dashboard_and_admin_sidebars_render_post_logout_forms(): void
+    {
+        $couple = User::factory()->create([
+            'name' => 'Amaya & Kavinda',
+            'role' => 'couple',
+        ]);
+
+        $this->actingAs($couple)
+            ->get(route('workspace.overview'))
+            ->assertOk()
+            ->assertSee('Amaya &amp; Kavinda', false)
+            ->assertSee('action="'.route('logout').'"', false);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.overview'))
+            ->assertOk()
+            ->assertSee('action="'.route('logout').'"', false);
+    }
 }
