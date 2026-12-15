@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Wedding extends Model
 {
@@ -53,5 +54,45 @@ class Wedding extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Household invitations sent for this wedding.
+     */
+    public function guestParties(): HasMany
+    {
+        return $this->hasMany(GuestParty::class);
+    }
+
+    /**
+     * Individual guests invited to this wedding.
+     */
+    public function guests(): HasMany
+    {
+        return $this->hasMany(Guest::class);
+    }
+
+    /**
+     * Seating tables configured for the venue.
+     */
+    public function guestTables(): HasMany
+    {
+        return $this->hasMany(GuestTable::class);
+    }
+
+    /**
+     * Digital invitation drafts and published snapshots.
+     */
+    public function invitationDesigns(): HasMany
+    {
+        return $this->hasMany(InvitationDesign::class);
+    }
+
+    /**
+     * Image and media uploads used by the invitation studio.
+     */
+    public function invitationAssets(): HasMany
+    {
+        return $this->hasMany(InvitationAsset::class);
     }
 }
