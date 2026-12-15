@@ -9,62 +9,65 @@
 
 @section('content')
 @php
+    $categoryCounts ??= [];
+    $countFor = fn (string $slug): int => (int) ($categoryCounts[\App\Models\Vendor::normalizeCategory($slug) ?? $slug] ?? 0);
+
     $specialties = [
         [
             'title' => 'Wedding Halls',
             'desc'  => 'Colonial ballrooms, beach resorts & heritage estates',
-            'count' => '142 Available',
+            'count' => $countFor('wedding-halls').' Available',
             'icon'  => 'building',
-            'slug'  => 'venues',
+            'slug'  => 'wedding-halls',
         ],
         [
             'title' => 'Photography & Film',
             'desc'  => 'Editorial storytelling, drone shots & highlight films',
-            'count' => '218 Available',
+            'count' => $countFor('photography').' Available',
             'icon'  => 'camera',
             'slug'  => 'photography',
         ],
         [
             'title' => 'Poruwa & Rituals',
             'desc'  => 'Handcrafted wood poruwa sets, ashtaka & jayamangala',
-            'count' => '86 Available',
+            'count' => $countFor('poruwa-suppliers').' Available',
             'icon'  => 'flame',
-            'slug'  => 'decoration',
+            'slug'  => 'poruwa-suppliers',
         ],
         [
             'title' => 'Bridal Styling & MUA',
             'desc'  => 'Kandyan, Indian & Western couture dressing and jewelry',
-            'count' => '164 Available',
+            'count' => $countFor('makeup-artists').' Available',
             'icon'  => 'crown',
-            'slug'  => 'beauty',
+            'slug'  => 'makeup-artists',
         ],
         [
             'title' => 'Floral & Décor',
             'desc'  => 'Lotus chandeliers, entrance arches & table centerpieces',
-            'count' => '112 Available',
+            'count' => $countFor('floral-decorations').' Available',
             'icon'  => 'flower',
-            'slug'  => 'decoration',
+            'slug'  => 'floral-decorations',
         ],
         [
             'title' => 'Catering & Wedding Cakes',
             'desc'  => 'Multi-cuisine banquets, tier cakes & sweet tables',
-            'count' => '94 Available',
+            'count' => $countFor('catering').' Available',
             'icon'  => 'utensils',
             'slug'  => 'catering',
         ],
         [
             'title' => 'Live Bands & DJs',
             'desc'  => 'Acoustic quartets, papare bands & evening dance party sets',
-            'count' => '78 Available',
+            'count' => $countFor('music-bands').' Available',
             'icon'  => 'music',
-            'slug'  => 'music',
+            'slug'  => 'music-bands',
         ],
         [
             'title' => 'Luxury Wedding Cars',
             'desc'  => 'Vintage Rolls-Royces, Mercedes limousines & convertibles',
-            'count' => '45 Available',
+            'count' => $countFor('luxury-cars').' Available',
             'icon'  => 'car',
-            'slug'  => 'transport',
+            'slug'  => 'luxury-cars',
         ],
     ];
 
