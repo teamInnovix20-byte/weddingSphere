@@ -94,9 +94,12 @@
                 <strong class="block text-[10.5px] font-semibold text-ink">Session #WSL-88204</strong>
                 IP 192.241.140.2 (Secured)
             </div>
-            <a href="{{ route('login') }}" class="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-semibold text-ink transition hover:text-wine">
-                <x-admin.icon name="log-out" :size="12" /> Exit
-            </a>
+            <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+                @csrf
+                <button type="submit" class="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold text-ink transition hover:text-wine">
+                    <x-admin.icon name="log-out" :size="12" /> Exit
+                </button>
+            </form>
         </div>
     </div>
 </aside>

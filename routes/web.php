@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
 
-// Landing page
-Route::view('/', 'home')->name('home');
+// Landing & public informational pages
+Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::redirect('/home', '/');
+Route::view('/about', 'about')->name('about');
 
 // Redirect legacy dashboard & guests routes to workspace
 Route::redirect('/dashboard', '/workspace/guests')->name('dashboard');
