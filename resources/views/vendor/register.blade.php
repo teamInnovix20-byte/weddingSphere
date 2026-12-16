@@ -45,7 +45,7 @@
         {{-- Page header --}}
         <header class="mt-1 max-w-[680px]">
             <span class="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[.1em] text-wine-dark/80">
-                WeddingSphere Collective &bull; Merchant Onboarding
+                WeddingSphere Collective &bull; Vendor Onboarding
             </span>
             <h1 class="mt-1.5 font-serif text-[30px] font-bold leading-[1.15] text-ink sm:text-[36px]">
                 Register Your Artisan Storefront
