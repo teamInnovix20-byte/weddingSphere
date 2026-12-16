@@ -7,20 +7,13 @@
             <img src="{{ asset('images/logo.png') }}" alt="WeddingSphere" class="h-8 w-auto sm:h-9">
         </a>
 
-        {{-- Mode pill (wide screens only) --}}
-        @php
-            $modeBadge = trim($__env->yieldContent('mode_badge')) ?: (auth()->user()?->role === 'vendor' ? 'Vendor Mode' : 'Couple Mode');
-        @endphp
-        <span class="hidden items-center gap-[5px] rounded-full bg-[#efe5e3] px-[11px] py-1.5 text-[9.5px] font-bold uppercase tracking-[.06em] text-[#5b4a4f] xl:inline-flex">
-            <x-icon name="swap" :size="11" /> {{ $modeBadge }}
-        </span>
-
         {{-- Desktop navigation --}}
-        <nav class="ml-2 hidden gap-5 lg:flex xl:ml-3.5 xl:gap-[26px]" aria-label="Main navigation">
-            <a href="{{ url('/') }}" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">Home</a>
+        <nav class="ml-2 hidden gap-5 lg:flex xl:ml-4 xl:gap-[24px]" aria-label="Main navigation">
+            <a href="{{ route('home') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('home') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">Home</a>
             <a href="{{ route('vendors.explore') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('vendors.explore') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">Explore Vendors</a>
-            <a href="#" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">How It Works</a>
+            <a href="{{ route('home') }}#how-it-works" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">How It Works</a>
             <a href="{{ route('about') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('about') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">About Us</a>
+            <a href="{{ route('faq') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('faq') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">Help &amp; FAQ</a>
         </nav>
 
         {{-- Right side --}}
@@ -48,14 +41,11 @@
     {{-- Mobile / tablet menu --}}
     <div id="mobile-menu" data-mobile-menu class="hidden border-t border-line bg-bg shadow-lg shadow-wine/10 lg:hidden">
         <div class="ws-container flex flex-col gap-1 py-3">
-            <span class="mb-1 inline-flex w-fit items-center gap-[5px] rounded-full bg-[#efe5e3] px-[11px] py-1.5 text-[9.5px] font-bold uppercase tracking-[.06em] text-[#5b4a4f]">
-                <x-icon name="swap" :size="11" /> {{ $modeBadge }}
-            </span>
-
-            <a href="{{ url('/') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">Home</a>
+            <a href="{{ route('home') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('home') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">Home</a>
             <a href="{{ route('vendors.explore') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('vendors.explore') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">Explore Vendors</a>
-            <a href="#" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">How It Works</a>
+            <a href="{{ route('home') }}#how-it-works" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">How It Works</a>
             <a href="{{ route('about') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('about') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">About Us</a>
+            <a href="{{ route('faq') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('faq') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">Help &amp; FAQ</a>
 
             <div class="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
                 <a href="{{ route('login') }}" class="btn btn-soft">Log In</a>

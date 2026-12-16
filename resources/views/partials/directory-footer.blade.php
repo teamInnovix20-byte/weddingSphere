@@ -42,7 +42,7 @@
                 <a href="{{ route('login') }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Vendor Hub Login</a>
                 <a href="{{ route('vendors.explore') }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Featured Placements</a>
                 <a href="{{ route('workspace.messages') }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Bridal Concierge Support</a>
-                <a href="{{ route('home') }}#how-it-works" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Frequently Asked Questions</a>
+                <a href="{{ route('faq') }}" class="mb-2.5 block text-[12px] leading-snug text-muted transition hover:translate-x-1 hover:text-wine">Frequently Asked Questions</a>
             </div>
         </div>
 
