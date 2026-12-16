@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::redirect('/home', '/');
 Route::view('/about', 'about')->name('about');
+Route::view('/faq', 'faq')->name('faq');
+Route::redirect('/help', '/faq');
 
 // Redirect legacy dashboard & guests routes to workspace
 Route::redirect('/dashboard', '/workspace/guests')->name('dashboard');

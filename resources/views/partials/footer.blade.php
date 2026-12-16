@@ -10,7 +10,7 @@
 
             <div>
                 <h4 class="mb-3.5 text-[13px] font-bold">Planning Tools</h4>
-                <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Vendor Directory</a>
+                <a href="{{ route('vendors.explore') }}" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Vendor Directory</a>
                 <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Interactive Checklist</a>
                 <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Budget Planner</a>
                 <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Guest List Management</a>
@@ -18,16 +18,16 @@
 
             <div>
                 <h4 class="mb-3.5 text-[13px] font-bold">For Vendors</h4>
-                <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Join the Collective</a>
-                <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Vendor Portal</a>
+                <a href="{{ route('vendor.register') }}" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Join the Collective</a>
+                <a href="{{ route('login') }}" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Vendor Portal</a>
                 <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Pricing &amp; Tiers</a>
             </div>
 
             <div>
                 <h4 class="mb-3.5 text-[13px] font-bold">About</h4>
-                <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Our Philosophy</a>
-                <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Frequently Asked Questions</a>
-                <a href="#" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Concierge Support</a>
+                <a href="{{ route('about') }}" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Our Philosophy</a>
+                <a href="{{ route('faq') }}" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Frequently Asked Questions</a>
+                <a href="{{ route('faq') }}#concierge" class="mb-[9px] block text-[12px] text-muted transition hover:translate-x-1 hover:text-wine">Concierge Support</a>
             </div>
         </div>
 

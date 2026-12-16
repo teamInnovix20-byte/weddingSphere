@@ -160,7 +160,7 @@
             {{-- Right: Notifications & Quick Help --}}
             <div class="flex items-center gap-3 md:gap-4">
                 {{-- Quick Link / Help Button --}}
-                <a href="#" class="hidden md:inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted hover:text-wine px-2 py-1 rounded-md hover:bg-chip transition">
+                <a href="{{ route('faq') }}" class="hidden md:inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted hover:text-wine px-2 py-1 rounded-md hover:bg-chip transition">
                     <svg class="size-3.5 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <circle cx="12" cy="12" r="10" stroke-width="2" />
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3m.08 4h.01" />
