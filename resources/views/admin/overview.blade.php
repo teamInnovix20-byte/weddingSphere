@@ -120,63 +120,50 @@
     ];
 @endphp
 
-{{-- ====================== Page header band (full width) ====================== --}}
-<div class="-mx-4 -mt-5 border-b border-line/60 bg-[#fdfcfb] px-4 pb-5 pt-4 sm:-mx-6 sm:px-6">
-    <div class="mx-auto max-w-[1130px]">
+{{-- ====================== Page header ====================== --}}
+<x-admin.page-header
+    crumb="Overview"
+    title="Executive Administration & Platform"
+    description="Monitor platform activity, manage important operations, and oversee the WeddingSphere platform.">
+    <x-slot:status>
+        <p class="flex items-center gap-1.5 text-[10px] text-muted">
+            <i class="relative inline-flex size-1.5"><span class="absolute inset-0 animate-ping rounded-full bg-[#2f8f5b]/50"></span><span class="relative size-1.5 rounded-full bg-[#2f8f5b]"></span></i>
+            Platform status: Operational
+        </p>
+    </x-slot:status>
 
-        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-            <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-muted">
-                <a href="{{ route('admin.overview') }}" class="transition hover:text-wine">Admin</a>
-                <span class="text-muted-2">/</span>
-                <strong class="font-semibold text-ink">Overview</strong>
-            </nav>
-            <p class="flex items-center gap-1.5 text-[10px] text-muted">
-                <i class="relative inline-flex size-1.5"><span class="absolute inset-0 animate-ping rounded-full bg-[#2f8f5b]/50"></span><span class="relative size-1.5 rounded-full bg-[#2f8f5b]"></span></i>
-                Platform status: Operational
-            </p>
-        </div>
+    <x-slot:badge>
+        <span id="livePill" class="shrink-0 whitespace-nowrap rounded-md bg-[#fbd78a] px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[.06em] text-[#8a5a10]">Live 2025</span>
+    </x-slot:badge>
 
-        <div class="mt-3 flex flex-col gap-4 min-[1500px]:flex-row min-[1500px]:items-center min-[1500px]:justify-between">
-            <div>
-                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 lg:flex-nowrap">
-                    <h1 class="font-serif text-[24px] font-semibold leading-[1.2] text-wine-dark sm:text-[26px] lg:whitespace-nowrap lg:text-[25px]">Executive Administration &amp; Platform</h1>
-                    <span id="livePill" class="shrink-0 whitespace-nowrap rounded-md bg-[#fbd78a] px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[.06em] text-[#8a5a10]">Live 2025</span>
-                </div>
-                <p class="mt-1.5 max-w-[560px] text-[11.5px] leading-relaxed text-muted">Monitor platform activity, manage important operations, and oversee the WeddingSphere platform.</p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 min-[1400px]:shrink-0">
-                {{-- period selector --}}
-                <div class="relative">
-                    <button type="button" id="periodBtn" aria-haspopup="listbox" aria-expanded="false"
-                            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f4efe8] px-3 text-[10.5px] font-semibold text-ink transition hover:bg-[#eee7dd]">
-                        <x-admin.icon name="calendar" :size="13" class="text-muted" />
-                        <span id="periodLabel">Nuptial High Season (Q4 2025)</span>
-                        <x-admin.icon name="chevron-down" :size="12" class="text-muted" />
-                    </button>
-                    <ul id="periodMenu" role="listbox" hidden
-                        class="absolute left-0 z-30 mt-1.5 w-[236px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60 sm:left-auto sm:right-0">
-                        <li><button type="button" role="option" data-period="q4" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Nuptial High Season (Q4 2025) <x-admin.icon name="check" :size="12" class="text-wine" data-tick /></button></li>
-                        <li><button type="button" role="option" data-period="q1" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Off-Season (Q1 2026) <x-admin.icon name="check" :size="12" class="hidden text-wine" data-tick /></button></li>
-                        <li><button type="button" role="option" data-period="fy" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Full Year 2025 <x-admin.icon name="check" :size="12" class="hidden text-wine" data-tick /></button></li>
-                    </ul>
-                </div>
-
-                <button type="button" id="pauseBtn" aria-pressed="false"
-                        class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f6dede] px-3 text-[10.5px] font-semibold text-[#c43d4b] transition hover:bg-[#f2cfcf]">
-                    <x-admin.icon name="lock" :size="13" /> <span id="pauseLabel">Pause Payments</span>
-                </button>
-
-                <button type="button" id="auditBtn"
-                        class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                    <x-admin.icon name="download" :size="13" /> Download Report (PDF)
-                </button>
-            </div>
-        </div>
+    {{-- period selector --}}
+    <div class="relative">
+        <button type="button" id="periodBtn" aria-haspopup="listbox" aria-expanded="false"
+                class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f4efe8] px-3 text-[10.5px] font-semibold text-ink transition hover:bg-[#eee7dd]">
+            <x-admin.icon name="calendar" :size="13" class="text-muted" />
+            <span id="periodLabel">Nuptial High Season (Q4 2025)</span>
+            <x-admin.icon name="chevron-down" :size="12" class="text-muted" />
+        </button>
+        <ul id="periodMenu" role="listbox" hidden
+            class="absolute left-0 z-30 mt-1.5 w-[236px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60 sm:left-auto sm:right-0">
+            <li><button type="button" role="option" data-period="q4" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Nuptial High Season (Q4 2025) <x-admin.icon name="check" :size="12" class="text-wine" data-tick /></button></li>
+            <li><button type="button" role="option" data-period="q1" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Off-Season (Q1 2026) <x-admin.icon name="check" :size="12" class="hidden text-wine" data-tick /></button></li>
+            <li><button type="button" role="option" data-period="fy" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Full Year 2025 <x-admin.icon name="check" :size="12" class="hidden text-wine" data-tick /></button></li>
+        </ul>
     </div>
-</div>
 
-<div class="mx-auto max-w-[1090px] space-y-5 pt-5 sm:pt-6">
+    <button type="button" id="pauseBtn" aria-pressed="false"
+            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f6dede] px-3 text-[10.5px] font-semibold text-[#c43d4b] transition hover:bg-[#f2cfcf]">
+        <x-admin.icon name="lock" :size="13" /> <span id="pauseLabel">Pause Payments</span>
+    </button>
+
+    <button type="button" id="auditBtn"
+            class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
+        <x-admin.icon name="download" :size="13" /> Download Report (PDF)
+    </button>
+</x-admin.page-header>
+
+<div class="space-y-5 pt-5 sm:pt-6">
 
     {{-- ====================== KPI cards ====================== --}}
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Platform key figures">

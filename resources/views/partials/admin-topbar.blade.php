@@ -1,6 +1,6 @@
 {{-- Admin top bar: logo, role pill, system status, search, notifications, profile --}}
 <header class="sticky top-0 z-30 border-b border-line/60 bg-white/95 backdrop-blur-md">
-    <div class="flex h-[60px] items-center gap-3 px-4 sm:px-6">
+    <div class="flex h-[60px] items-center gap-3 px-4 sm:px-6 xl:gap-2 2xl:gap-3">
 
         {{-- hamburger (below lg) --}}
         <button type="button" data-admin-menu-open aria-expanded="false" aria-controls="adminSidebar" aria-label="Open menu"
@@ -14,14 +14,14 @@
 
         <span class="hidden rounded-[5px] bg-gold-bg px-2 py-[3px] text-[9.5px] font-bold uppercase tracking-[.05em] text-gold-ink sm:inline-block">SuperAdmin</span>
 
-        <span class="hidden items-center gap-1.5 rounded-full bg-[#f6f1e8] px-3 py-1.5 text-[10px] font-semibold text-[#5b4a3a] xl:inline-flex">
+        <span class="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#f6f1e8] px-3 py-1.5 text-[10px] font-semibold text-[#5b4a3a] xl:inline-flex">
             <i class="inline-block size-1.5 rounded-full bg-[#2f8f5b]"></i>
             Payment Service: Operational <span class="text-muted-2">&bull;</span> DB Sync: 100% <span class="text-muted-2">&bull;</span> Colombo UTC+05:30
         </span>
 
-        <div class="ml-auto flex items-center gap-2 sm:gap-3">
+        <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-3 xl:gap-2 2xl:gap-3">
             {{-- search (md+) --}}
-            <label class="hidden h-[34px] w-[230px] items-center gap-2 rounded-lg bg-[#f4f0e9] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10 md:flex lg:w-[250px] xl:w-[300px]">
+            <label class="hidden h-[34px] w-[230px] min-w-0 items-center gap-2 rounded-lg bg-[#f4f0e9] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10 md:flex lg:w-[250px] xl:w-[220px] 2xl:w-[300px]">
                 <x-admin.icon name="search" :size="14" class="text-muted" />
                 <input id="globalSearch" type="search" placeholder="Search users, vendors, bookings, invoices..."
                        class="min-w-0 flex-1 border-0 bg-transparent text-[11px] text-ink outline-none placeholder:text-muted-2">
@@ -39,7 +39,7 @@
             {{-- profile --}}
             <button type="button" class="flex items-center gap-2 rounded-full bg-[#f6f1e8] py-1 pl-1 pr-2.5 text-left transition hover:bg-chip sm:pr-3">
                 <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-wine text-white"><x-admin.icon name="user" :size="14" /></span>
-                <span class="hidden leading-tight sm:block">
+                <span class="hidden leading-tight sm:block xl:hidden 2xl:block">
                     <strong class="block text-[10.5px] font-bold text-ink">Dr. Lasantha Alwis</strong>
                     <small class="block text-[9.5px] font-semibold text-gold-ink">Lead Platform Administrator</small>
                 </span>

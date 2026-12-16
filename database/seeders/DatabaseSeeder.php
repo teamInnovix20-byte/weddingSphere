@@ -159,6 +159,11 @@ class DatabaseSeeder extends Seeder
 
         $this->call(GuestSeeder::class);
         $this->call(InvitationDesignSeeder::class);
+
+        // Demo audit history is development-only; the seeder re-checks this too.
+        if (! app()->environment('production')) {
+            $this->call(AuditLogDemoSeeder::class);
+        }
     }
 
     /**
