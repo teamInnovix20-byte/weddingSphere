@@ -471,8 +471,8 @@ class VendorActivationService
         VendorApplication $application,
         ?VendorApplicationDocument $latestDocument,
     ): array {
-        if ($application->record_origin !== 'live' || $application->vendor_id === null) {
-            return ['A linked live vendor application is required.'];
+        if (! in_array($application->record_origin, array_keys(VendorApplication::ORIGINS), true) || $application->vendor_id === null) {
+            return ['A linked vendor application is required.'];
         }
 
         if ($latestDocument === null) {
@@ -624,7 +624,7 @@ class VendorActivationService
     {
         return VendorApplication::query()
             ->whereKey($application->getKey())
-            ->where('record_origin', 'live')
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS))
             ->with(['vendor.user', 'vendor.activationChecks'])
             ->firstOrFail();
     }
@@ -633,7 +633,7 @@ class VendorActivationService
     {
         return VendorApplication::query()
             ->whereKey($application->getKey())
-            ->where('record_origin', 'live')
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS))
             ->lockForUpdate()
             ->firstOrFail();
     }

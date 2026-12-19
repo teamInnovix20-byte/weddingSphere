@@ -140,6 +140,12 @@
             'class' => 'bg-[#e4efe6] text-[#3b7a52]',
             'icon' => 'circle-check',
         ],
+        'activated' => [
+            'label' => 'Activated',
+            'note' => 'Active and publicly visible in the directory',
+            'class' => 'bg-[#e4efe6] text-[#3b7a52]',
+            'icon' => 'shield-check',
+        ],
         'rejected' => [
             'label' => 'Rejected / Incomplete',
             'note' => 'Application was not approved',
@@ -147,12 +153,15 @@
             'icon' => 'file-x',
         ],
     ];
-    $statusMeta = $statusStyles[$application->status] ?? [
-        'label' => $application->statusLabel(),
-        'note' => '',
-        'class' => 'bg-chip text-muted',
-        'icon' => 'clipboard-clock',
-    ];
+    $isActivated = $application->status === 'approved' && $vendor?->activation_status === 'active';
+    $statusMeta = $isActivated
+        ? $statusStyles['activated']
+        : ($statusStyles[$application->status] ?? [
+            'label' => $application->statusLabel(),
+            'note' => '',
+            'class' => 'bg-chip text-muted',
+            'icon' => 'clipboard-clock',
+        ]);
 
     $canDecide = in_array($application->status, ['pending', 'documents_requested'], true);
     $canReviewLatestDocument = $latestDocument !== null
@@ -226,6 +235,9 @@
             <div class="min-w-0 max-w-[720px]">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <h1 class="font-serif text-[24px] font-semibold leading-[1.2] text-wine-dark sm:text-[26px]">Vendor Application Review</h1>
+                    @if ($application->isDemo())
+                        <span data-demo-badge class="inline-flex items-center rounded-full bg-chip px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.06em] text-wine-dark">Demo</span>
+                    @endif
                     <span class="inline-flex items-center gap-1.5 rounded-2xl px-2.5 py-1.5 text-[9px] font-bold leading-tight {{ $statusMeta['class'] }}">
                         <x-admin.icon :name="$statusMeta['icon']" :size="12" /> {{ $statusMeta['label'] }}
                     </span>
@@ -917,7 +929,11 @@
                         Approval and activation are separate steps
                     </p>
                     <p class="mt-1.5 pl-[22px] text-[10px] leading-relaxed text-muted">
-                        Approving this application moves it to <strong class="font-semibold text-ink">Approved &ndash; Awaiting Activation</strong>. It does not activate the vendor account or publish the vendor publicly; activation is completed separately.
+                        @if ($isActivated)
+                            This application has been approved and the vendor account has been explicitly activated. The vendor is now eligible for public visibility.
+                        @else
+                            Approving this application moves it to <strong class="font-semibold text-ink">Approved &ndash; Awaiting Activation</strong>. It does not activate the vendor account or publish the vendor publicly; activation is completed separately.
+                        @endif
                     </p>
                 </div>
 
@@ -1123,13 +1139,15 @@
     @endpush
 @endif
 
-@include('admin.partials.vendor-application-decision-popup', [
-    'applicationName' => $businessName,
-    'applicationCategory' => $categoryLabel,
-    'applicationDistrict' => $districtLabel,
-    'approveUrl' => $canDecide ? route('admin.vendor-applications.approve', $application->getKey()) : null,
-    'requestDocumentsUrl' => $canDecide ? route('admin.vendor-applications.documents.request', $application->getKey()) : null,
-    'rejectUrl' => $canDecide ? route('admin.vendor-applications.reject', $application->getKey()) : null,
-])
+@if ($canDecide)
+    @include('admin.partials.vendor-application-decision-popup', [
+        'applicationName' => $businessName,
+        'applicationCategory' => $categoryLabel,
+        'applicationDistrict' => $districtLabel,
+        'approveUrl' => route('admin.vendor-applications.approve', $application->getKey()),
+        'requestDocumentsUrl' => route('admin.vendor-applications.documents.request', $application->getKey()),
+        'rejectUrl' => route('admin.vendor-applications.reject', $application->getKey()),
+    ])
+@endif
 
 @endsection

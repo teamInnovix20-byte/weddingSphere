@@ -150,17 +150,20 @@ class VendorActivationAdminTest extends TestCase
             $this->assertSame('not_ready', $vendor->fresh()->activation_status);
         }
 
-        $demo = VendorApplication::factory()->create(['status' => 'approved']);
+        $invalidOrigin = VendorApplication::factory()->create([
+            'record_origin' => 'unknown_origin',
+            'status' => 'approved',
+        ]);
 
         $this->post(
             route('admin.vendor-applications.activation-checks.update', [
-                'application' => $demo->getKey(),
+                'application' => $invalidOrigin->getKey(),
                 'area' => 'vendor_account_readiness',
             ]),
             ['is_checked' => true],
         )->assertNotFound();
 
-        $this->post(route('admin.vendor-applications.activate', $demo->getKey()), [])
+        $this->post(route('admin.vendor-applications.activate', $invalidOrigin->getKey()), [])
             ->assertNotFound();
 
         $this->post('/admin/vendor-applications/not-a-number/activate', [])
@@ -471,6 +474,93 @@ class VendorActivationAdminTest extends TestCase
             ->assertOk()
             ->assertSee('Your vendor application was not approved.')
             ->assertDontSee('Your storefront is live to couples across Sri Lanka.');
+    }
+
+    public function test_activated_live_and_demo_applications_display_activated_and_leave_awaiting_activation_tab(): void
+    {
+        $activationService = app(VendorActivationService::class);
+
+        // Live approved (inactive).
+        [$awaitingLive] = $this->makeReadyApprovedApplication(
+            ['business_name' => 'Awaiting Live Studio'],
+            ['status' => 'approved'],
+        );
+
+        // Live approved + active.
+        [$activeLive, $activeLiveVendor] = $this->makeReadyApprovedApplication(
+            ['business_name' => 'Activated Live Studio'],
+            ['status' => 'approved'],
+        );
+        foreach (array_keys(VendorActivationCheck::AREAS) as $area) {
+            $activationService->updateCheck($activeLive, $area, true, null);
+        }
+        $activationService->activate($activeLive, null);
+
+        // Demo approved + active.
+        [$activeDemo, $activeDemoVendor] = $this->makeReadyApprovedApplication(
+            ['business_name' => 'Activated Demo Studio'],
+            ['status' => 'approved', 'record_origin' => 'application_demo', 'demo_key' => 'demo-active-check'],
+        );
+        foreach (array_keys(VendorActivationCheck::AREAS) as $area) {
+            $activationService->updateCheck($activeDemo, $area, true, null);
+        }
+        $activationService->activate($activeDemo, null);
+
+        // Other standard statuses stay unchanged.
+        $this->makeReadyApprovedApplication(
+            ['business_name' => 'Pending Status Studio', 'verification_status' => 'pending'],
+            ['status' => 'pending'],
+        );
+        $this->makeReadyApprovedApplication(
+            ['business_name' => 'Docs Requested Status Studio', 'verification_status' => 'pending'],
+            ['status' => 'documents_requested'],
+        );
+        $this->makeReadyApprovedApplication(
+            ['business_name' => 'Rejected Status Studio', 'verification_status' => 'pending'],
+            ['status' => 'rejected'],
+        );
+
+        // Underlying application status remains approved after activation.
+        $this->assertSame('approved', $activeLive->fresh()->status);
+        $this->assertSame('active', $activeLiveVendor->fresh()->activation_status);
+        $this->assertSame('approved', $activeDemo->fresh()->status);
+        $this->assertSame('active', $activeDemoVendor->fresh()->activation_status);
+
+        // Approved – Awaiting Activation tab includes only the inactive approved app.
+        $approvedTab = $this->get(route('admin.vendor-applications', ['status' => 'approved']))->assertOk();
+        $this->assertSame([$awaitingLive->id], collect($approvedTab->viewData('applications')->items())->pluck('id')->all());
+        $this->assertSame(1, $approvedTab->viewData('counts')['approved']);
+        $this->assertSame(6, $approvedTab->viewData('counts')['all']);
+        $approvedTab->assertSee('Awaiting Live Studio');
+        $approvedTab->assertDontSee('Activated Live Studio');
+        $approvedTab->assertDontSee('Activated Demo Studio');
+
+        // All Applications tab shows Activated label for both live and demo active apps, and keeps other labels intact.
+        $allTabPage1 = $this->get(route('admin.vendor-applications', ['status' => 'all', 'sort' => 'newest', 'page' => 1]))->assertOk();
+        $allTabPage2 = $this->get(route('admin.vendor-applications', ['status' => 'all', 'sort' => 'newest', 'page' => 2]))->assertOk();
+        $content = $allTabPage1->getContent().$allTabPage2->getContent();
+
+        $this->assertStringContainsString('Pending Review', $content);
+        $this->assertStringContainsString('Documents Requested', $content);
+        $this->assertStringContainsString('Approved – Awaiting Activation', $content);
+        $this->assertStringContainsString('Rejected / Incomplete', $content);
+
+        foreach ([$activeLive, $activeDemo] as $activeApp) {
+            preg_match('/<article[^>]*data-id="'.$activeApp->id.'"[^>]*>.*?<\/article>/s', $content, $rowMatch);
+            $this->assertNotEmpty($rowMatch[0] ?? '', "Row missing for application {$activeApp->id}");
+            $this->assertStringContainsString('Activated', $rowMatch[0]);
+            $this->assertStringNotContainsString('Approved – Awaiting Activation', $rowMatch[0]);
+
+            // Review page shows Activated and never displays Approved – Awaiting Activation.
+            $review = $this->get(route('admin.vendor-applications.show', $activeApp->getKey()))->assertOk();
+            $review->assertSee('Activated');
+            $review->assertDontSee('Approved – Awaiting Activation');
+            $review->assertDontSee('Approved &ndash; Awaiting Activation', false);
+        }
+
+        // Inactive approved review page still shows Approved – Awaiting Activation.
+        $awaitingReview = $this->get(route('admin.vendor-applications.show', $awaitingLive->getKey()))->assertOk();
+        $awaitingReview->assertSee('Approved – Awaiting Activation');
     }
 
     /**

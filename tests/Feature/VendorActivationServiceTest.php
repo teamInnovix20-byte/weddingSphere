@@ -393,18 +393,21 @@ class VendorActivationServiceTest extends TestCase
             $this->assertSame('not_ready', $vendor->fresh()->activation_status);
         }
 
-        $demo = VendorApplication::factory()->create(['status' => 'approved']);
+        $invalidOrigin = VendorApplication::factory()->create([
+            'record_origin' => 'unknown_origin',
+            'status' => 'approved',
+        ]);
 
         try {
-            $service->evaluateReadiness($demo);
-            $this->fail('Expected demo readiness evaluation to fail.');
+            $service->evaluateReadiness($invalidOrigin);
+            $this->fail('Expected invalid-origin readiness evaluation to fail.');
         } catch (ModelNotFoundException) {
             // Expected.
         }
 
         try {
-            $service->activate($demo);
-            $this->fail('Expected demo activation to fail.');
+            $service->activate($invalidOrigin);
+            $this->fail('Expected invalid-origin activation to fail.');
         } catch (ModelNotFoundException) {
             // Expected.
         }

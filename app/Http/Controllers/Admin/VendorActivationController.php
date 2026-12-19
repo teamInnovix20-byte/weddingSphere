@@ -112,7 +112,7 @@ class VendorActivationController extends Controller
 
         return VendorApplication::query()
             ->whereKey($id)
-            ->where('record_origin', 'live')
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS))
             ->firstOrFail();
     }
 

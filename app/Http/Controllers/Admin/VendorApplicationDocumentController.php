@@ -159,7 +159,7 @@ class VendorApplicationDocumentController extends Controller
 
         $liveApplication = VendorApplication::query()
             ->whereKey($applicationId)
-            ->where('record_origin', 'live')
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS))
             ->firstOrFail();
 
         $scopedDocument = VendorApplicationDocument::query()

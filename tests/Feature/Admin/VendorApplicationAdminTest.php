@@ -21,7 +21,7 @@ class VendorApplicationAdminTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_queue_lists_only_live_applications_and_reports_live_counts(): void
+    public function test_queue_includes_live_and_demo_applications_with_demo_badge_and_combined_counts(): void
     {
         [$pending] = $this->makeLive([
             'business_name' => 'Serendib Live Studio',
@@ -33,7 +33,17 @@ class VendorApplicationAdminTest extends TestCase
         ]);
 
         $demo = VendorApplication::factory()->create([
-            'business_name' => 'Demo Cohort Should Stay Hidden',
+            'business_name' => 'Demo Cohort Pending Studio',
+            'status' => 'pending',
+            'category' => 'photography',
+            'category_label' => 'Photography',
+            'location' => 'colombo',
+            'location_label' => 'Colombo',
+        ]);
+
+        $invalidOrigin = VendorApplication::factory()->create([
+            'business_name' => 'Invalid Origin Should Stay Hidden',
+            'record_origin' => 'unknown_origin',
             'status' => 'pending',
         ]);
 
@@ -43,28 +53,41 @@ class VendorApplicationAdminTest extends TestCase
             ->assertViewIs('admin.vendor-applications');
 
         $applications = $response->viewData('applications');
-        $this->assertSame(1, $applications->total());
-        $this->assertSame([$pending->id], collect($applications->items())->pluck('id')->all());
+        $this->assertSame(2, $applications->total());
+        $this->assertEqualsCanonicalizing(
+            [$pending->id, $demo->id],
+            collect($applications->items())->pluck('id')->all(),
+        );
 
         $response->assertSee('Serendib Live Studio');
-        $response->assertDontSee('Demo Cohort Should Stay Hidden');
-        $response->assertDontSee('data-demo-row', false);
-        $response->assertDontSee('data-demo-badge', false);
-        $response->assertDontSee('Preview only');
+        $response->assertSee('Demo Cohort Pending Studio');
+        $response->assertSee('data-demo-row', false);
+        $response->assertSee('data-demo-badge', false);
+        $response->assertSee('>Demo<', false);
+        $response->assertDontSee('Invalid Origin Should Stay Hidden');
 
         $queue = $response->viewData('queue');
-        $this->assertSame(1, $queue->total());
-        $this->assertSame([$pending->id], collect($queue->items())->pluck('id')->all());
+        $this->assertSame(2, $queue->total());
 
         $counts = $response->viewData('counts');
-        $this->assertSame(1, $counts['pending']);
+        $this->assertSame(2, $counts['pending']);
         $this->assertSame(0, $counts['documents_requested']);
         $this->assertSame(1, $counts['approved']);
         $this->assertSame(0, $counts['rejected']);
-        $this->assertSame(2, $counts['all']);
+        $this->assertSame(3, $counts['all']);
+
+        // Search, category and district filters also match demo applications.
+        $filtered = $this->get(route('admin.vendor-applications', [
+            'status' => 'pending',
+            'category' => 'photography',
+            'location' => 'colombo',
+            'q' => 'Demo Cohort',
+        ]))->assertOk();
+        $this->assertSame([$demo->id], collect($filtered->viewData('applications')->items())->pluck('id')->all());
 
         $this->assertNotSame($approved->id, $applications->items()[0]->id);
         $this->assertTrue($demo->isDemo());
+        $this->assertFalse($invalidOrigin->isDemo());
     }
 
     public function test_queue_supports_search_status_category_and_location_filters(): void
@@ -133,27 +156,28 @@ class VendorApplicationAdminTest extends TestCase
 
         $this->assertContains('Kandy Bride Films', $namesFor(['status' => 'all', 'q' => 'Chathura']));
         $this->assertNotContains('Colombo Ballroom', $namesFor(['status' => 'all', 'q' => 'Chathura']));
-        $this->assertNotContains('Hidden Demo Halls', $namesFor(['status' => 'all', 'q' => 'Hidden']));
+        $this->assertContains('Hidden Demo Halls', $namesFor(['status' => 'all', 'q' => 'Hidden']));
 
         $this->assertSame(
             ['Colombo Ballroom'],
             $namesFor(['status' => 'all', 'search' => 'ballroom'])
         );
 
-        $this->assertSame(
-            ['Colombo Ballroom'],
+        $this->assertEqualsCanonicalizing(
+            ['Colombo Ballroom', 'Hidden Demo Halls'],
             $namesFor(['status' => 'documents_requested'])
         );
 
         // Legacy status alias remains accepted from the existing Admin UI.
-        $this->assertSame(
-            ['Colombo Ballroom'],
+        $this->assertEqualsCanonicalizing(
+            ['Colombo Ballroom', 'Hidden Demo Halls'],
             $namesFor(['status' => 'documents_under_review'])
         );
 
         $hallNames = $namesFor(['status' => 'all', 'category' => 'venues']);
         $this->assertContains('Colombo Ballroom', $hallNames);
         $this->assertContains('Galle Legacy Hall', $hallNames);
+        $this->assertContains('Hidden Demo Halls', $hallNames);
         $this->assertNotContains('Kandy Bride Films', $hallNames);
         $this->assertNotContains('Galle Approved Lens', $hallNames);
 
@@ -179,11 +203,11 @@ class VendorApplicationAdminTest extends TestCase
                 ->items())->pluck('id')->sort()->values()->all()
         );
 
-        $this->assertSame(
-            collect([$kandyPhoto->id, $colomboHall->id, $legacyHall->id, $approvedPhoto->id])->sort()->values()->all(),
-            collect($this->get(route('admin.vendor-applications', ['status' => 'all']))
+        $this->assertCount(
+            5,
+            $this->get(route('admin.vendor-applications', ['status' => 'all']))
                 ->viewData('applications')
-                ->items())->pluck('id')->sort()->values()->all()
+                ->items()
         );
     }
 
@@ -535,17 +559,27 @@ class VendorApplicationAdminTest extends TestCase
             ->assertSee('Not recorded');
     }
 
-    public function test_review_page_returns_404_for_unknown_demo_and_non_numeric_ids(): void
+    public function test_review_page_displays_demo_badge_and_returns_404_for_unknown_invalid_origin_and_non_numeric_ids(): void
     {
         $admin = $this->makeAdmin();
         $demo = VendorApplication::factory()->create([
-            'business_name' => 'Demo Review Should Not Leak',
+            'business_name' => 'Demo Review Visible Studio',
+        ]);
+        $invalidOrigin = VendorApplication::factory()->create([
+            'business_name' => 'Invalid Origin Should Not Leak',
+            'record_origin' => 'unknown_origin',
         ]);
 
         $this->actingAs($admin)
             ->get(route('admin.vendor-applications.show', $demo->getKey()))
+            ->assertOk()
+            ->assertSee('Demo Review Visible Studio')
+            ->assertSee('data-demo-badge', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.vendor-applications.show', $invalidOrigin->getKey()))
             ->assertNotFound()
-            ->assertDontSee('Demo Review Should Not Leak');
+            ->assertDontSee('Invalid Origin Should Not Leak');
 
         $this->get('/admin/vendor-applications/999999')->assertNotFound();
         $this->get('/admin/vendor-applications/not-a-number')->assertNotFound();
@@ -1214,24 +1248,49 @@ class VendorApplicationAdminTest extends TestCase
         $this->assertSame('couple', $log->actor_role);
     }
 
-    public function test_decision_routes_return_404_for_demo_and_unknown_applications(): void
+    public function test_decision_routes_support_demo_applications_and_return_404_for_unknown_or_invalid_origin_applications(): void
     {
         $admin = $this->makeAdmin();
+        $demoVendorOwner = User::factory()->create(['role' => 'vendor']);
+        $demoVendor = Vendor::factory()->create([
+            'user_id' => $demoVendorOwner->id,
+            'verification_status' => 'pending',
+            'activation_status' => 'not_ready',
+        ]);
         $demo = VendorApplication::factory()->create([
-            'business_name' => 'Demo Decision Must Not Change',
+            'vendor_id' => $demoVendor->id,
+            'user_id' => $demoVendorOwner->id,
+            'business_name' => 'Demo Decision Workflow Studio',
+            'record_origin' => 'application_demo',
+            'status' => 'pending',
+        ]);
+        $this->attachAcceptedDocument($demo, $demoVendorOwner);
+
+        $invalidOrigin = VendorApplication::factory()->create([
+            'business_name' => 'Invalid Origin Must Not Change',
+            'record_origin' => 'unknown_origin',
             'status' => 'pending',
         ]);
 
         $this->actingAs($admin)
-            ->post(route('admin.vendor-applications.approve', $demo->getKey()), ['note' => 'No.'])
+            ->post(route('admin.vendor-applications.approve', $demo->getKey()), ['note' => 'Approved demo.'])
+            ->assertRedirect(route('admin.vendor-applications.show', $demo->getKey()));
+
+        $this->assertSame('approved', $demo->fresh()->status);
+        $this->assertSame('approved', $demoVendor->fresh()->verification_status);
+        $this->assertSame('not_ready', $demoVendor->fresh()->activation_status);
+        $this->assertFalse($demoVendor->fresh()->isPubliclyVisible());
+
+        $this->actingAs($admin)
+            ->post(route('admin.vendor-applications.approve', $invalidOrigin->getKey()), ['note' => 'No.'])
             ->assertNotFound();
 
         $this->actingAs($admin)
-            ->post(route('admin.vendor-applications.reject', $demo->getKey()), ['note' => 'No.'])
+            ->post(route('admin.vendor-applications.reject', $invalidOrigin->getKey()), ['note' => 'No.'])
             ->assertNotFound();
 
         $this->actingAs($admin)
-            ->post(route('admin.vendor-applications.documents.request', $demo->getKey()), ['note' => 'No.'])
+            ->post(route('admin.vendor-applications.documents.request', $invalidOrigin->getKey()), ['note' => 'No.'])
             ->assertNotFound();
 
         $this->actingAs($admin)
@@ -1242,9 +1301,9 @@ class VendorApplicationAdminTest extends TestCase
             ->post('/admin/vendor-applications/not-a-number/approve', [])
             ->assertNotFound();
 
-        $this->assertSame('pending', $demo->fresh()->status);
-        $this->assertSame(0, $demo->events()->count());
-        $this->assertSame(0, AuditLog::query()->count());
+        $this->assertSame('pending', $invalidOrigin->fresh()->status);
+        $this->assertSame(0, $invalidOrigin->events()->count());
+        $this->assertSame(1, AuditLog::query()->count());
     }
 
     public function test_approval_does_not_modify_the_existing_seeded_directory_demo_vendors(): void

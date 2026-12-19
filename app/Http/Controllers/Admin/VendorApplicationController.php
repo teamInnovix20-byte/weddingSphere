@@ -99,7 +99,10 @@ class VendorApplicationController extends Controller
         $counts = [
             'pending' => (clone $base)->where('status', 'pending')->count(),
             'documents_requested' => (clone $base)->where('status', 'documents_requested')->count(),
-            'approved' => (clone $base)->where('status', 'approved')->count(),
+            'approved' => (clone $base)
+                ->where('status', 'approved')
+                ->whereDoesntHave('vendor', fn (Builder $vendor): Builder => $vendor->where('activation_status', 'active'))
+                ->count(),
             'rejected' => (clone $base)->where('status', 'rejected')->count(),
             'all' => (clone $base)->count(),
         ];
@@ -271,17 +274,17 @@ class VendorApplicationController extends Controller
     }
 
     /**
-     * Base query for genuine applications only.
+     * Base query for queue applications (both genuine and demo applications).
      */
     private function liveApplicationsQuery(): Builder
     {
         return VendorApplication::query()
-            ->where('record_origin', 'live');
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS));
     }
 
     /**
-     * Load a live application by numeric primary key, returning 404 for
-     * unknown, non-numeric and demo records.
+     * Load a queue application (genuine or demo) by numeric primary key,
+     * returning 404 for unknown, non-numeric or invalid-origin records.
      */
     private function findLiveApplication(mixed $application): VendorApplication
     {
@@ -291,7 +294,7 @@ class VendorApplicationController extends Controller
 
         return VendorApplication::query()
             ->whereKey($id)
-            ->where('record_origin', 'live')
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS))
             ->firstOrFail();
     }
 
@@ -304,6 +307,10 @@ class VendorApplicationController extends Controller
     {
         if ($filters['status'] !== 'all') {
             $query->where('status', $filters['status']);
+
+            if ($filters['status'] === 'approved') {
+                $query->whereDoesntHave('vendor', fn (Builder $vendor): Builder => $vendor->where('activation_status', 'active'));
+            }
         }
 
         if ($filters['q'] !== '') {

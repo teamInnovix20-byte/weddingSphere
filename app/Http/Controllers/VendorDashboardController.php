@@ -81,7 +81,7 @@ class VendorDashboardController extends Controller
         ];
 
         $application = $vendor->application()
-            ->where('record_origin', 'live')
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS))
             ->with(['documents' => fn ($query) => $query->orderByDesc('version')->orderByDesc('id')])
             ->first();
 
@@ -114,7 +114,7 @@ class VendorDashboardController extends Controller
         $user = $request->user();
         $vendor = $user?->vendor;
 
-        abort_if($application->record_origin !== 'live', 404);
+        abort_if(! in_array($application->record_origin, array_keys(VendorApplication::ORIGINS), true), 404);
 
         $application->loadMissing('vendor');
 

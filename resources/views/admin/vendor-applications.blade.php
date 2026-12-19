@@ -37,6 +37,12 @@
             'class' => 'bg-[#e4efe6] text-[#3b7a52]',
             'icon' => 'circle-check',
         ],
+        'activated' => [
+            'label' => 'Activated',
+            'note' => 'Active and publicly visible in the directory',
+            'class' => 'bg-[#e4efe6] text-[#3b7a52]',
+            'icon' => 'shield-check',
+        ],
         'rejected' => [
             'label' => 'Rejected / Incomplete',
             'note' => 'Application was not approved',
@@ -234,12 +240,15 @@
             @forelse ($queue as $application)
                 @php
                     $vendor = $application->vendor;
-                    $status = $statusMeta[$application->status] ?? [
-                        'label' => $application->statusLabel(),
-                        'note' => '',
-                        'class' => 'bg-chip text-muted',
-                        'icon' => 'clipboard-clock',
-                    ];
+                    $isActivated = $application->status === 'approved' && $vendor?->activation_status === 'active';
+                    $status = $isActivated
+                        ? $statusMeta['activated']
+                        : ($statusMeta[$application->status] ?? [
+                            'label' => $application->statusLabel(),
+                            'note' => '',
+                            'class' => 'bg-chip text-muted',
+                            'icon' => 'clipboard-clock',
+                        ]);
 
                     $businessName = filled($application->business_name)
                         ? $application->business_name
@@ -286,7 +295,7 @@
                     $submittedAgo = $application->created_at?->diffForHumans(short: true) ?? '';
                     $canDecide = in_array($application->status, ['pending', 'documents_requested'], true);
                 @endphp
-                <article data-row data-id="{{ $application->getKey() }}" data-status="{{ $application->status }}"
+                <article data-row @if ($application->isDemo()) data-demo-row @endif data-id="{{ $application->getKey() }}" data-status="{{ $application->status }}"
                          class="grid grid-cols-[24px_minmax(0,1fr)] gap-x-3 gap-y-3.5 px-4 py-3.5 transition-colors hover:bg-[#fffaf8]
                                 xl:grid-cols-[24px_minmax(0,2.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.05fr)_232px] xl:items-center xl:gap-x-4 xl:gap-y-0">
 
@@ -303,6 +312,9 @@
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                                 <h3 class="text-[11.5px] font-semibold leading-tight text-ink">{{ $businessName }}</h3>
+                                @if ($application->isDemo())
+                                    <span data-demo-badge class="inline-flex shrink-0 items-center rounded-full bg-chip px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[.06em] text-wine-dark">Demo</span>
+                                @endif
                             </div>
                             <p class="mt-0.5 text-[9.5px] text-muted-2">Owner: {{ $ownerName }}</p>
                         </div>

@@ -466,7 +466,7 @@ class VendorApplicationDocumentService
     {
         return VendorApplication::query()
             ->whereKey($application->getKey())
-            ->where('record_origin', 'live')
+            ->whereIn('record_origin', array_keys(VendorApplication::ORIGINS))
             ->lockForUpdate()
             ->firstOrFail();
     }

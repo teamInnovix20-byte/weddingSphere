@@ -188,8 +188,11 @@ class VendorApplicationDocumentServiceTest extends TestCase
     {
         [$approved, , $approvedOwner] = $this->makeLive(['status' => 'approved']);
         [$rejected, , $rejectedOwner] = $this->makeLive(['status' => 'rejected']);
-        $demo = VendorApplication::factory()->create(['status' => 'pending']);
-        $demoOwner = User::factory()->create(['role' => 'vendor']);
+        $invalidOrigin = VendorApplication::factory()->create([
+            'record_origin' => 'unknown_origin',
+            'status' => 'pending',
+        ]);
+        $invalidOwner = User::factory()->create(['role' => 'vendor']);
         $service = app(VendorApplicationDocumentService::class);
 
         foreach ([[$approved, $approvedOwner], [$rejected, $rejectedOwner]] as [$application, $owner]) {
@@ -207,11 +210,11 @@ class VendorApplicationDocumentServiceTest extends TestCase
 
         try {
             $service->uploadReplacement(
-                $demo,
+                $invalidOrigin,
                 UploadedFile::fake()->create('br.pdf', 50, 'application/pdf'),
-                $demoOwner,
+                $invalidOwner,
             );
-            $this->fail('Expected demo application upload to be rejected.');
+            $this->fail('Expected invalid-origin application upload to be rejected.');
         } catch (ModelNotFoundException) {
             // Expected.
         }
@@ -463,9 +466,12 @@ class VendorApplicationDocumentServiceTest extends TestCase
             'review_status' => 'submitted',
         ]);
 
-        $demo = VendorApplication::factory()->create(['status' => 'pending']);
-        $demoDoc = VendorApplicationDocument::factory()->create([
-            'vendor_application_id' => $demo->id,
+        $invalidOrigin = VendorApplication::factory()->create([
+            'record_origin' => 'unknown_origin',
+            'status' => 'pending',
+        ]);
+        $invalidDoc = VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $invalidOrigin->id,
             'version' => 1,
             'disk' => 'local',
             'review_status' => 'submitted',
@@ -497,20 +503,20 @@ class VendorApplicationDocumentServiceTest extends TestCase
         }
 
         try {
-            $service->accept($demo, $demoDoc, null);
-            $this->fail('Expected demo application accept to fail.');
+            $service->accept($invalidOrigin, $invalidDoc, null);
+            $this->fail('Expected invalid-origin application accept to fail.');
         } catch (ModelNotFoundException) {
             // Expected.
         }
 
         try {
-            $service->requestReplacement($demo, $demoDoc, null, 'No demo edits.');
-            $this->fail('Expected demo application replacement request to fail.');
+            $service->requestReplacement($invalidOrigin, $invalidDoc, null, 'No invalid edits.');
+            $this->fail('Expected invalid-origin application replacement request to fail.');
         } catch (ModelNotFoundException) {
             // Expected.
         }
 
-        $this->assertSame('submitted', $demoDoc->fresh()->review_status);
+        $this->assertSame('submitted', $invalidDoc->fresh()->review_status);
     }
 
     /**

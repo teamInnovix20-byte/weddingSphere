@@ -132,18 +132,29 @@ class VendorDocumentUploadTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
-    public function test_demo_application_upload_is_rejected_with_404(): void
+    public function test_unowned_demo_and_invalid_origin_application_uploads_are_rejected(): void
     {
         [, , $vendorUser] = $this->makeLive(['status' => 'pending']);
-        $demo = VendorApplication::factory()->create(['status' => 'pending']);
+        $unownedDemo = VendorApplication::factory()->create(['status' => 'pending']);
+        $invalidOrigin = VendorApplication::factory()->create([
+            'record_origin' => 'unknown_origin',
+            'status' => 'pending',
+        ]);
 
         $this->actingAs($vendorUser)
-            ->post(route('vendor.application.documents.store', $demo), [
+            ->post(route('vendor.application.documents.store', $unownedDemo), [
                 'verification_doc' => UploadedFile::fake()->create('demo.pdf', 100, 'application/pdf'),
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($vendorUser)
+            ->post(route('vendor.application.documents.store', $invalidOrigin), [
+                'verification_doc' => UploadedFile::fake()->create('invalid.pdf', 100, 'application/pdf'),
             ])
             ->assertNotFound();
 
-        $this->assertSame(0, $demo->documents()->count());
+        $this->assertSame(0, $unownedDemo->documents()->count());
+        $this->assertSame(0, $invalidOrigin->documents()->count());
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 

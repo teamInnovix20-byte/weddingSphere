@@ -236,15 +236,18 @@ class VendorApplicationDocumentAdminTest extends TestCase
         ]);
         Storage::disk('local')->put($secondDoc->path, 'second-body');
 
-        $demo = VendorApplication::factory()->create(['status' => 'pending']);
-        $demoDoc = VendorApplicationDocument::factory()->create([
-            'vendor_application_id' => $demo->id,
+        $invalidOrigin = VendorApplication::factory()->create([
+            'record_origin' => 'unknown_origin',
+            'status' => 'pending',
+        ]);
+        $invalidDoc = VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $invalidOrigin->id,
             'version' => 1,
             'disk' => 'local',
-            'path' => 'vendor-docs/applications/'.$demo->id.'/demo.pdf',
+            'path' => 'vendor-docs/applications/'.$invalidOrigin->id.'/invalid.pdf',
             'review_status' => 'submitted',
         ]);
-        Storage::disk('local')->put($demoDoc->path, 'demo-body');
+        Storage::disk('local')->put($invalidDoc->path, 'invalid-body');
 
         // Cross-application mismatch.
         $this->get(route('admin.vendor-applications.documents.download', [$firstApplication->getKey(), $secondDoc->getKey()]))
@@ -255,13 +258,13 @@ class VendorApplicationDocumentAdminTest extends TestCase
             'note' => 'Mismatch.',
         ])->assertNotFound();
 
-        // Demo application rejected.
-        $this->get(route('admin.vendor-applications.documents.download', [$demo->getKey(), $demoDoc->getKey()]))
+        // Invalid record_origin rejected.
+        $this->get(route('admin.vendor-applications.documents.download', [$invalidOrigin->getKey(), $invalidDoc->getKey()]))
             ->assertNotFound();
-        $this->post(route('admin.vendor-applications.documents.accept', [$demo->getKey(), $demoDoc->getKey()]), [])
+        $this->post(route('admin.vendor-applications.documents.accept', [$invalidOrigin->getKey(), $invalidDoc->getKey()]), [])
             ->assertNotFound();
-        $this->post(route('admin.vendor-applications.documents.request-replacement', [$demo->getKey(), $demoDoc->getKey()]), [
-            'note' => 'Demo.',
+        $this->post(route('admin.vendor-applications.documents.request-replacement', [$invalidOrigin->getKey(), $invalidDoc->getKey()]), [
+            'note' => 'Invalid.',
         ])->assertNotFound();
 
         // Non-numeric IDs rejected.
@@ -271,7 +274,7 @@ class VendorApplicationDocumentAdminTest extends TestCase
             ->assertNotFound();
 
         $this->assertSame('submitted', $secondDoc->fresh()->review_status);
-        $this->assertSame('submitted', $demoDoc->fresh()->review_status);
+        $this->assertSame('submitted', $invalidDoc->fresh()->review_status);
         $this->assertSame(0, AuditLog::count());
     }
 
