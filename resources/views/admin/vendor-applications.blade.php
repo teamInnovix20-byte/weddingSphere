@@ -59,6 +59,14 @@
         crumb="Vendor Applications"
         title="Vendor Applications"
         description="Review vendor applications and submitted business details before approving them to move to activation.">
+        <button type="button" data-toast="Application Guidelines - demo only, no document is available."
+                class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+            <x-admin.icon name="book-open" :size="14" class="text-muted" /> Application Guidelines
+        </button>
+        <button type="button" data-toast="Export Applications - demo only, nothing was exported."
+                class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+            <x-admin.icon name="download" :size="14" class="text-muted" /> Export Applications
+        </button>
     </x-admin.page-header>
 
     @if (session('status'))
@@ -446,6 +454,22 @@
         }
     }
 
+    var toast = document.getElementById('toast');
+    var toastTimer;
+    function showToast(message) {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('opacity-0', 'translate-y-3');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.add('opacity-0', 'translate-y-3'); }, 2800);
+    }
+
+    document.querySelectorAll('[data-toast]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            showToast(button.dataset.toast);
+        });
+    });
+
     var list = document.getElementById('appRows');
     var selectAll = document.getElementById('selectAll');
     if (!list || !selectAll) return;
@@ -467,16 +491,6 @@
     picks.forEach(function (pick) {
         pick.addEventListener('change', syncSelectAll);
     });
-
-    var toast = document.getElementById('toast');
-    var toastTimer;
-    function showToast(message) {
-        if (!toast) return;
-        toast.textContent = message;
-        toast.classList.remove('opacity-0', 'translate-y-3');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { toast.classList.add('opacity-0', 'translate-y-3'); }, 2800);
-    }
 
     document.querySelectorAll('[data-batch]').forEach(function (button) {
         button.addEventListener('click', function () {
