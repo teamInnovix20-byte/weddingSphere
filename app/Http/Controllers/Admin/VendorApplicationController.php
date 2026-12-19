@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
+use App\Services\VendorActivationService;
 use App\Services\VendorApplicationDecisionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -121,7 +122,7 @@ class VendorApplicationController extends Controller
      * Show one live application for review, using linked vendor details where
      * the application snapshot does not carry a value.
      */
-    public function show(mixed $application): View
+    public function show(VendorActivationService $activation, mixed $application): View
     {
         $application = $this->findLiveApplication($application);
         $application->load([
@@ -151,8 +152,15 @@ class VendorApplicationController extends Controller
             'events' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
         ]);
 
+        $readiness = $application->status === 'approved'
+            && $application->vendor !== null
+            && $application->vendor->verification_status === 'approved'
+                ? $activation->evaluateReadiness($application)
+                : null;
+
         return view('admin.vendor-application-review', [
             'application' => $application,
+            'readiness' => $readiness,
         ]);
     }
 

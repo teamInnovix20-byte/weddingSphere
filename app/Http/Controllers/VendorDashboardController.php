@@ -92,6 +92,7 @@ class VendorDashboardController extends Controller
             'vendor' => $vendor,
             'application' => $application,
             'latestDocument' => $latestDocument,
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
             'modules' => self::MODULES_BY_TYPE[$type],
             'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
             'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),

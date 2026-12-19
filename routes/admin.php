@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\VendorActivationController;
 use App\Http\Controllers\Admin\VendorApplicationController;
 use App\Http\Controllers\Admin\VendorApplicationDocumentController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,10 @@ Route::post('/admin/vendor-applications/{application}/documents/{document}/accep
     ->name('admin.vendor-applications.documents.accept');
 Route::post('/admin/vendor-applications/{application}/documents/{document}/request-replacement', [VendorApplicationDocumentController::class, 'requestReplacement'])
     ->name('admin.vendor-applications.documents.request-replacement');
+Route::post('/admin/vendor-applications/{application}/activation-checks/{area}', [VendorActivationController::class, 'updateCheck'])
+    ->name('admin.vendor-applications.activation-checks.update');
+Route::post('/admin/vendor-applications/{application}/activate', [VendorActivationController::class, 'activate'])
+    ->name('admin.vendor-applications.activate');
 
 // Audit ledger: real records, hash-chain verification and CSV export.
 Route::get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit');

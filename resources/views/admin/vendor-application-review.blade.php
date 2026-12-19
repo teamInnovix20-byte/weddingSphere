@@ -672,6 +672,184 @@
                 </dl>
             </section>
 
+            {{-- Activation readiness (approved live applications only) --}}
+            @if (isset($readiness) && is_array($readiness) && $application->status === 'approved' && $vendor !== null && $vendor->verification_status === 'approved')
+                @php
+                    $isVendorActive = $vendor->activation_status === 'active';
+                    $activatedEvent = $events->firstWhere('type', 'activated');
+                    $activatedByLabel = $activatedEvent?->actor_name
+                        ?: ($vendor->activated_by ? 'Administrator #'.$vendor->activated_by : 'Not recorded');
+                    $activatedAtLabel = $vendor->activated_at?->format('M j, Y g:i A') ?? 'Not recorded';
+                    $canActivateVendor = ! $isVendorActive && ! empty($readiness['is_eligible_for_activation']);
+                    $areaTitles = [
+                        'vendor_account_readiness' => 'Vendor Account Readiness',
+                        'business_profile_completeness' => 'Business Profile Completeness',
+                        'required_document_readiness' => 'Required Document Readiness',
+                        'public_profile_readiness' => 'Public Profile Readiness',
+                    ];
+                    $incompleteSummaries = [];
+                    foreach ($readiness['checks'] as $areaKey => $areaCheck) {
+                        $areaTitle = $areaTitles[$areaKey] ?? $areaCheck['label'];
+                        if (! $areaCheck['prerequisites_met']) {
+                            $incompleteSummaries[] = $areaTitle.' (requirements pending)';
+                        } elseif (! $areaCheck['is_checked']) {
+                            $incompleteSummaries[] = $areaTitle.' (check incomplete)';
+                        }
+                    }
+                @endphp
+                <section class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] sm:p-5" aria-labelledby="activationReadinessTitle">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 id="activationReadinessTitle" class="font-serif text-[18px] font-semibold text-wine-dark">Activation Readiness</h2>
+                            <p class="mt-0.5 text-[10px] text-muted">
+                                @if ($isVendorActive)
+                                    This vendor has been activated and is eligible for public visibility.
+                                @else
+                                    Complete all four readiness checks before activating this approved vendor.
+                                @endif
+                            </p>
+                        </div>
+                        @if ($isVendorActive)
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#e4efe6] px-2.5 py-1 text-[9px] font-bold text-[#3b7a52]">
+                                <x-admin.icon name="circle-check" :size="12" /> Active – Publicly Visible
+                            </span>
+                        @elseif ($canActivateVendor)
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#e4efe6] px-2.5 py-1 text-[9px] font-bold text-[#3b7a52]">
+                                <x-admin.icon name="circle-check" :size="12" /> Ready to Activate
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-gold-bg px-2.5 py-1 text-[9px] font-bold text-gold-ink">
+                                <x-admin.icon name="clock" :size="12" /> Awaiting Activation
+                            </span>
+                        @endif
+                    </div>
+
+                    @if ($isVendorActive)
+                        <dl class="mt-4 grid gap-x-6 gap-y-3 rounded-lg bg-field p-3.5 ring-1 ring-line/60 sm:grid-cols-3">
+                            <div>
+                                <dt class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Activation status</dt>
+                                <dd class="mt-0.5 text-[11px] font-semibold text-[#3b7a52]">Active</dd>
+                            </div>
+                            <div>
+                                <dt class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Activated on</dt>
+                                <dd class="mt-0.5 text-[11px] font-medium text-ink">{{ $activatedAtLabel }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Activated by</dt>
+                                <dd class="mt-0.5 text-[11px] font-medium text-ink">
+                                    {{ $activatedByLabel }}@if ($activatedEvent?->actor_role) ({{ $activatedEvent->actor_role }})@endif
+                                </dd>
+                            </div>
+                        </dl>
+                    @endif
+
+                    <ol class="mt-4 space-y-2.5">
+                        @foreach ($readiness['checks'] as $areaKey => $areaCheck)
+                            @php
+                                $areaTitle = $areaTitles[$areaKey] ?? $areaCheck['label'];
+                                $prerequisitesMet = (bool) $areaCheck['prerequisites_met'];
+                                $isChecked = (bool) $areaCheck['is_checked'];
+                            @endphp
+                            <li class="rounded-lg bg-field p-3.5 ring-1 ring-line/60">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="text-[11.5px] font-semibold text-ink">{{ $areaTitle }}</p>
+                                        @if ($areaKey === 'public_profile_readiness' && $prerequisitesMet && ! empty($areaCheck['using_default_cover']))
+                                            <p class="mt-0.5 text-[9.5px] text-muted">Using category default cover image (custom upload is optional).</p>
+                                        @endif
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="rounded-full px-2 py-0.5 text-[8.5px] font-bold {{ $prerequisitesMet ? 'bg-[#e4efe6] text-[#3b7a52]' : 'bg-[#fddcdc] text-[#b3303f]' }}">
+                                            {{ $prerequisitesMet ? 'Requirements met' : 'Action needed' }}
+                                        </span>
+                                        <span class="rounded-full px-2 py-0.5 text-[8.5px] font-bold {{ $isChecked ? 'bg-wine-dark text-white' : 'bg-chip text-muted' }}">
+                                            {{ $isChecked ? 'Checked' : 'Not checked' }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                @if (! $prerequisitesMet && ! empty($areaCheck['issues']))
+                                    <ul class="mt-2 space-y-1 text-[10px] leading-relaxed text-[#b3303f]">
+                                        @foreach ($areaCheck['issues'] as $issue)
+                                            <li class="flex items-start gap-1.5">
+                                                <x-admin.icon name="x" :size="11" class="mt-0.5 shrink-0" />
+                                                <span>{{ $issue }}</span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+
+                                @if (filled($areaCheck['note']))
+                                    <p class="mt-2 rounded-md bg-white px-2.5 py-1.5 text-[10px] leading-relaxed text-ink ring-1 ring-line/60">
+                                        Note: {{ $areaCheck['note'] }}
+                                    </p>
+                                @endif
+
+                                @if (! $isVendorActive)
+                                    <form method="POST"
+                                          action="{{ route('admin.vendor-applications.activation-checks.update', ['application' => $application->getKey(), 'area' => $areaKey]) }}"
+                                          class="mt-2.5 flex flex-col gap-2 border-t border-line/60 pt-2.5 sm:flex-row sm:items-center">
+                                        @csrf
+                                        <input type="hidden" name="is_checked" value="{{ $isChecked ? '0' : '1' }}">
+                                        <input type="text"
+                                               name="note"
+                                               maxlength="255"
+                                               value="{{ $areaCheck['note'] ?? '' }}"
+                                               placeholder="Optional note (max 255 characters)"
+                                               aria-label="Note for {{ $areaTitle }}"
+                                               class="h-8 min-w-0 flex-1 rounded-md bg-white px-2.5 text-[10.5px] text-ink outline-none ring-1 ring-line/70 transition placeholder:text-muted-2 focus:ring-2 focus:ring-wine/25">
+                                        @if ($isChecked)
+                                            <button type="submit"
+                                                    class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md bg-white px-3 text-[10.5px] font-semibold text-ink ring-1 ring-line/70 transition hover:bg-chip">
+                                                <x-admin.icon name="rotate" :size="11" /> Mark Incomplete
+                                            </button>
+                                        @else
+                                            <button type="submit"
+                                                    @disabled(! $prerequisitesMet)
+                                                    class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[10.5px] font-semibold transition {{ $prerequisitesMet ? 'bg-wine-dark text-white hover:bg-wine' : 'cursor-not-allowed bg-chip text-muted-2' }}">
+                                                <x-admin.icon name="check" :size="11" :stroke="2.5" /> Mark Complete
+                                            </button>
+                                        @endif
+                                    </form>
+                                @elseif ($areaCheck['checked_at'])
+                                    <p class="mt-1.5 text-[9.5px] text-muted">
+                                        Completed {{ $areaCheck['checked_at']->format('M j, Y g:i A') }}
+                                    </p>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ol>
+
+                    @if (! $isVendorActive)
+                        <div class="mt-4 flex flex-col gap-3 rounded-lg bg-chip/60 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="min-w-0 text-[10.5px] leading-relaxed text-muted">
+                                @if ($canActivateVendor)
+                                    <p class="font-semibold text-ink">All four readiness checks are complete.</p>
+                                    <p class="mt-0.5">Activating this vendor makes their approved storefront eligible for public visibility.</p>
+                                @else
+                                    <p class="font-semibold text-ink">Activation unavailable until all checks are complete.</p>
+                                    @if ($incompleteSummaries !== [])
+                                        <p class="mt-0.5">Remaining: {{ implode('; ', $incompleteSummaries) }}.</p>
+                                    @endif
+                                @endif
+                            </div>
+
+                            @if ($canActivateVendor)
+                                <button type="button" data-activation-open
+                                        class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
+                                    <x-admin.icon name="shield-check" :size="14" /> Activate Vendor
+                                </button>
+                            @else
+                                <button type="button" disabled
+                                        class="inline-flex h-9 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-chip px-4 text-[11.5px] font-semibold text-muted-2">
+                                    <x-admin.icon name="lock" :size="13" /> Activate Vendor
+                                </button>
+                            @endif
+                        </div>
+                    @endif
+                </section>
+            @endif
+
             {{-- Application history --}}
             <section class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] sm:p-5" aria-labelledby="historyTitle">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -858,6 +1036,77 @@
 
         document.addEventListener('click', function (event) {
             if (event.target.closest('[data-doc-replacement-open]')) {
+                if (!dialog.open) {
+                    clearNote();
+                    dialog.showModal();
+                }
+            }
+        });
+
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) dialog.close();
+        });
+        dialog.addEventListener('close', clearNote);
+    })();
+    </script>
+    @endpush
+@endif
+
+@if (isset($readiness) && is_array($readiness) && $application->status === 'approved' && $vendor !== null && $vendor->verification_status === 'approved' && $vendor->activation_status !== 'active' && ! empty($readiness['is_eligible_for_activation']))
+    <x-admin.dialog
+        id="activateVendorDialog"
+        title="Activate vendor?"
+        description="Confirm that this approved vendor should be activated and made eligible for public visibility."
+        :width="460">
+        <x-slot:body>
+            <form id="activateVendorForm"
+                  method="POST"
+                  action="{{ route('admin.vendor-applications.activate', $application->getKey()) }}">
+                @csrf
+                <div class="rounded-lg bg-field px-3.5 py-2.5 ring-1 ring-line/60">
+                    <p class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Vendor</p>
+                    <p class="mt-0.5 break-words text-[11.5px] font-semibold leading-snug text-ink">{{ $businessName }}</p>
+                    <p class="mt-0.5 text-[10px] leading-snug text-muted">{{ $categoryLabel }}@if ($districtLabel) &middot; {{ $districtLabel }}@endif</p>
+                </div>
+
+                <div class="mt-3">
+                    <label for="activationNote" class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Activation note (optional)</label>
+                    <textarea id="activationNote" name="note" rows="3" maxlength="2000"
+                              placeholder="Optional internal note about this activation."
+                              class="mt-1.5 w-full resize-y rounded-lg bg-field px-3 py-2 text-[11.5px] leading-relaxed text-ink outline-none ring-1 ring-line/60 transition placeholder:text-muted-2 focus:ring-2 focus:ring-wine/30"></textarea>
+                </div>
+
+                <p class="mt-3 rounded-lg bg-chip px-3 py-2 text-[10.5px] leading-relaxed text-[#5d4a50]">
+                    Activating this vendor keeps its application approved, records the activation in the application history and Admin audit log, and makes the storefront eligible for public visibility.
+                </p>
+            </form>
+        </x-slot:body>
+
+        <x-slot:actions>
+            <button type="button" data-dialog-close
+                    class="inline-flex h-9 items-center justify-center rounded-lg bg-[#f2ede5] px-4 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+                Cancel
+            </button>
+            <button type="submit" form="activateVendorForm"
+                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
+                <x-admin.icon name="check" :size="14" :stroke="2.5" /> Confirm Activation
+            </button>
+        </x-slot:actions>
+    </x-admin.dialog>
+
+    @push('scripts')
+    <script>
+    (function () {
+        var dialog = document.getElementById('activateVendorDialog');
+        if (!dialog) return;
+
+        function clearNote() {
+            var field = dialog.querySelector('#activationNote');
+            if (field) field.value = '';
+        }
+
+        document.addEventListener('click', function (event) {
+            if (event.target.closest('[data-activation-open]')) {
                 if (!dialog.open) {
                     clearNote();
                     dialog.showModal();

@@ -13,8 +13,78 @@
             </div>
         @endif
 
-        {{-- Pending Admin Verification Banner --}}
-        @if ($vendor->verification_status === 'pending')
+        {{-- Vendor Verification & Activation Status Banner --}}
+        @php
+            $dashboardApplicationStatus = $application?->status;
+            $isActiveAndPublic = $vendor->verification_status === 'approved'
+                && $vendor->activation_status === 'active'
+                && ($isPubliclyVisible ?? $vendor->isPubliclyVisible());
+        @endphp
+        @if ($dashboardApplicationStatus === 'rejected')
+            <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-[#f5c2c7] bg-[#fde3e3]/75 px-5 py-4 text-[#7a1f28] shadow-xs sm:flex-row sm:items-center">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-[#b3303f]">
+                        <x-icon name="x" :size="16" />
+                    </span>
+                    <div>
+                        <p class="text-[12.5px] font-bold">
+                            Your vendor application was not approved.
+                        </p>
+                        <p class="mt-0.5 text-[11px] opacity-90">
+                            Your storefront is not publicly listed. Please contact WeddingSphere support if you need more information.
+                        </p>
+                    </div>
+                </div>
+                <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-[#b3303f]">
+                    Not Approved
+                </span>
+            </div>
+        @elseif ($dashboardApplicationStatus === 'documents_requested')
+            <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-gold-ink/20 bg-gold-bg/75 px-5 py-4 text-gold-ink shadow-xs sm:flex-row sm:items-center">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-gold-ink">
+                        <x-icon name="file-text" :size="16" />
+                    </span>
+                    <div>
+                        <p class="text-[12.5px] font-bold">
+                            Additional verification documents have been requested for your application.
+                        </p>
+                        <p class="mt-0.5 text-[11px] opacity-90">
+                            Please review the note in the Verification Document section below and upload an updated file.
+                        </p>
+                    </div>
+                </div>
+                <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-gold-ink">
+                    Documents Requested
+                </span>
+            </div>
+        @elseif ($isActiveAndPublic)
+            <div role="status" class="flex items-center justify-between gap-3 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-success-ink">
+                <span class="inline-flex items-center gap-2 text-[12px] font-semibold">
+                    <x-icon name="shield-check" :size="16" /> Sphere Verified Artisan — Your storefront is live to couples across Sri Lanka.
+                </span>
+                <span class="rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em]">Active</span>
+            </div>
+        @elseif ($vendor->verification_status === 'approved')
+            <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-gold-ink/20 bg-gold-bg/75 px-5 py-4 text-gold-ink shadow-xs sm:flex-row sm:items-center">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-gold-ink">
+                        <x-icon name="clock" :size="16" />
+                    </span>
+                    <div>
+                        <p class="text-[12.5px] font-bold">
+                            Approved – Awaiting Activation
+                        </p>
+                        <p class="mt-0.5 text-[11px] opacity-90">
+                            An administrator still needs to complete the final readiness checks and activate your vendor account before your storefront becomes publicly visible.
+                        </p>
+                    </div>
+                </div>
+                <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-gold-ink">
+                    Awaiting Activation
+                </span>
+            </div>
+        @elseif ($vendor->verification_status === 'pending')
             <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-gold-ink/20 bg-gold-bg/75 px-5 py-4 text-gold-ink shadow-xs sm:flex-row sm:items-center">
                 <div class="flex items-start gap-3">
                     <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-gold-ink">
@@ -32,13 +102,6 @@
                 <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-gold-ink">
                     Pending Review
                 </span>
-            </div>
-        @elseif ($vendor->verification_status === 'approved')
-            <div role="status" class="flex items-center justify-between gap-3 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-success-ink">
-                <span class="inline-flex items-center gap-2 text-[12px] font-semibold">
-                    <x-icon name="shield-check" :size="16" /> Sphere Verified Artisan &mdash; Your storefront is live to couples across Sri Lanka.
-                </span>
-                <span class="rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em]">Approved</span>
             </div>
         @endif
 

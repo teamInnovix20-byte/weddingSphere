@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
+use App\Models\VendorApplicationDocument;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -143,6 +144,10 @@ class VendorApplicationDecisionService
             $locked = $this->lockLiveApplication($application);
             $this->ensureDecidable($locked);
 
+            if ($targetStatus === 'approved') {
+                $this->ensureAcceptedVerificationDocument($locked);
+            }
+
             $fromStatus = (string) $locked->status;
 
             $locked->status = $targetStatus;
@@ -222,6 +227,35 @@ class VendorApplicationDecisionService
         if ($application->events()->whereIn('type', ['approved', 'rejected'])->exists()) {
             throw ValidationException::withMessages([
                 'status' => 'A decision has already been recorded for this application.',
+            ]);
+        }
+    }
+
+    /**
+     * Require the latest verification document version to be accepted before
+     * an application can be approved.
+     *
+     * @throws ValidationException
+     */
+    private function ensureAcceptedVerificationDocument(VendorApplication $application): void
+    {
+        $latestDocument = VendorApplicationDocument::query()
+            ->where('vendor_application_id', $application->getKey())
+            ->where('document_type', 'verification_document')
+            ->orderByDesc('version')
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->first();
+
+        if ($latestDocument === null) {
+            throw ValidationException::withMessages([
+                'document' => 'A verification document must be submitted and accepted before approving this application.',
+            ]);
+        }
+
+        if ($latestDocument->review_status !== 'accepted') {
+            throw ValidationException::withMessages([
+                'document' => 'The latest verification document must be accepted before approving this application.',
             ]);
         }
     }

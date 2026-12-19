@@ -587,10 +587,11 @@ class VendorApplicationAdminTest extends TestCase
     public function test_admin_can_approve_pending_application_without_activating_or_publishing_vendor(): void
     {
         $admin = $this->makeAdmin();
-        [$application, $vendor] = $this->makeLive([
+        [$application, $vendor, $owner] = $this->makeLive([
             'business_name' => 'Approved Awaiting Activation Studio',
             'status' => 'pending',
         ]);
+        $this->attachAcceptedDocument($application, $owner);
 
         $response = $this->actingAs($admin)->post(
             route('admin.vendor-applications.approve', $application->getKey()),
@@ -730,13 +731,90 @@ class VendorApplicationAdminTest extends TestCase
         $this->assertSame(1, $chain['checked']);
     }
 
+    public function test_approval_is_blocked_when_latest_verification_document_is_missing_submitted_or_changes_requested(): void
+    {
+        $admin = $this->makeAdmin();
+
+        // 1. Missing required verification document.
+        [$missingApp, $missingVendor] = $this->makeLive([
+            'business_name' => 'Missing Doc Studio',
+            'status' => 'pending',
+        ]);
+        $missingUrl = route('admin.vendor-applications.show', $missingApp->getKey());
+
+        $this->actingAs($admin)
+            ->from($missingUrl)
+            ->post(route('admin.vendor-applications.approve', $missingApp->getKey()), [])
+            ->assertRedirect($missingUrl)
+            ->assertSessionHasErrors('document');
+
+        $this->assertSame('pending', $missingApp->fresh()->status);
+        $this->assertSame('pending', $missingVendor->fresh()->verification_status);
+        $this->assertSame(0, $missingApp->events()->count());
+
+        // 2. Latest verification document is still submitted (even when v1 was accepted).
+        [$submittedApp, $submittedVendor, $submittedOwner] = $this->makeLive([
+            'business_name' => 'Submitted Doc Studio',
+            'status' => 'pending',
+        ]);
+        $v1 = $this->attachAcceptedDocument($submittedApp, $submittedOwner);
+        VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $submittedApp->id,
+            'document_type' => 'verification_document',
+            'version' => 2,
+            'supersedes_id' => $v1->id,
+            'disk' => 'local',
+            'uploaded_by' => $submittedOwner->id,
+            'review_status' => 'submitted',
+        ]);
+        $submittedUrl = route('admin.vendor-applications.show', $submittedApp->getKey());
+
+        $this->actingAs($admin)
+            ->from($submittedUrl)
+            ->post(route('admin.vendor-applications.approve', $submittedApp->getKey()), [])
+            ->assertRedirect($submittedUrl)
+            ->assertSessionHasErrors('document');
+
+        $this->assertSame('pending', $submittedApp->fresh()->status);
+        $this->assertSame('pending', $submittedVendor->fresh()->verification_status);
+        $this->assertSame(0, $submittedApp->events()->count());
+
+        // 3. Latest verification document has changes_requested.
+        [$changesApp, $changesVendor, $changesOwner] = $this->makeLive([
+            'business_name' => 'Changes Requested Doc Studio',
+            'status' => 'documents_requested',
+        ]);
+        VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $changesApp->id,
+            'document_type' => 'verification_document',
+            'version' => 1,
+            'disk' => 'local',
+            'uploaded_by' => $changesOwner->id,
+            'review_status' => 'changes_requested',
+            'review_note' => 'Please upload a clearer scan.',
+        ]);
+        $changesUrl = route('admin.vendor-applications.show', $changesApp->getKey());
+
+        $this->actingAs($admin)
+            ->from($changesUrl)
+            ->post(route('admin.vendor-applications.approve', $changesApp->getKey()), [])
+            ->assertRedirect($changesUrl)
+            ->assertSessionHasErrors('document');
+
+        $this->assertSame('documents_requested', $changesApp->fresh()->status);
+        $this->assertSame('pending', $changesVendor->fresh()->verification_status);
+        $this->assertSame(0, $changesApp->events()->count());
+        $this->assertSame(0, AuditLog::query()->count());
+    }
+
     public function test_decision_failure_rolls_back_status_event_vendor_and_audit_changes(): void
     {
         $admin = $this->makeAdmin();
-        [$application, $vendor] = $this->makeLive([
+        [$application, $vendor, $owner] = $this->makeLive([
             'business_name' => 'Rollback Studio',
             'status' => 'pending',
         ]);
+        $this->attachAcceptedDocument($application, $owner);
 
         $failAudit = true;
         Event::listen('eloquent.creating: '.AuditLog::class, function () use (&$failAudit): void {
@@ -766,10 +844,11 @@ class VendorApplicationAdminTest extends TestCase
     public function test_documents_requested_applications_can_be_approved_or_rejected(): void
     {
         $admin = $this->makeAdmin();
-        [$approvedApplication, $approvedVendor] = $this->makeLive([
+        [$approvedApplication, $approvedVendor, $approvedOwner] = $this->makeLive([
             'business_name' => 'Requested Docs To Approve',
             'status' => 'documents_requested',
         ]);
+        $this->attachAcceptedDocument($approvedApplication, $approvedOwner);
         [$rejectedApplication, $rejectedVendor] = $this->makeLive([
             'business_name' => 'Requested Docs To Reject',
             'status' => 'documents_requested',
@@ -1019,10 +1098,11 @@ class VendorApplicationAdminTest extends TestCase
             'business_name' => 'Anonymous Documents Studio',
             'status' => 'pending',
         ]);
-        [$approvedApplication, $approvedVendor] = $this->makeLive([
+        [$approvedApplication, $approvedVendor, $approvedOwner] = $this->makeLive([
             'business_name' => 'Anonymous Approve Studio',
             'status' => 'pending',
         ]);
+        $this->attachAcceptedDocument($approvedApplication, $approvedOwner);
         [$rejectedApplication, $rejectedVendor] = $this->makeLive([
             'business_name' => 'Anonymous Reject Studio',
             'status' => 'pending',
@@ -1104,10 +1184,11 @@ class VendorApplicationAdminTest extends TestCase
             'name' => 'Local Couple Reviewer',
             'role' => 'couple',
         ]);
-        [$application] = $this->makeLive([
+        [$application, , $owner] = $this->makeLive([
             'business_name' => 'Authenticated Couple Access Studio',
             'status' => 'pending',
         ]);
+        $this->attachAcceptedDocument($application, $owner);
 
         $this->actingAs($couple)
             ->get(route('admin.vendor-applications'))
@@ -1182,10 +1263,11 @@ class VendorApplicationAdminTest extends TestCase
         $this->assertCount(26, $existingVendors);
 
         $admin = $this->makeAdmin();
-        [$application, $liveVendor] = $this->makeLive([
+        [$application, $liveVendor, $owner] = $this->makeLive([
             'business_name' => 'Live Candidate Not Yet Public',
             'status' => 'pending',
         ]);
+        $this->attachAcceptedDocument($application, $owner);
 
         $this->actingAs($admin)
             ->post(route('admin.vendor-applications.approve', $application->getKey()), [])
@@ -1217,6 +1299,21 @@ class VendorApplicationAdminTest extends TestCase
             ->assertOk()
             ->assertDontSee('Live Candidate Not Yet Public');
         $this->get(route('vendors.show', $liveVendor))->assertNotFound();
+    }
+
+    private function attachAcceptedDocument(VendorApplication $application, ?User $owner = null): VendorApplicationDocument
+    {
+        return VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $application->id,
+            'document_type' => 'verification_document',
+            'version' => 1,
+            'disk' => 'local',
+            'path' => 'vendor-docs/applications/'.$application->id.'/'.Str::uuid()->toString().'.pdf',
+            'original_name' => 'accepted-br-certificate.pdf',
+            'uploaded_by' => $owner?->id ?? $application->user_id,
+            'review_status' => 'accepted',
+            'reviewed_at' => now(),
+        ]);
     }
 
     private function makeAdmin(array $overrides = []): User
