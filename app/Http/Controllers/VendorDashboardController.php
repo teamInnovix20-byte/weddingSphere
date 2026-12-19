@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Vendor;
+use App\Models\VendorApplication;
 use App\Models\VendorInquiry;
 use App\Models\VendorUnavailableDate;
+use App\Services\VendorApplicationDocumentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,9 +80,18 @@ class VendorDashboardController extends Controller
             'declined' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'declined')->count(),
         ];
 
+        $application = $vendor->application()
+            ->where('record_origin', 'live')
+            ->with(['documents' => fn ($query) => $query->orderByDesc('version')->orderByDesc('id')])
+            ->first();
+
+        $latestDocument = $application?->documents->first();
+
         return view('vendor.dashboard', [
             'user' => $user,
             'vendor' => $vendor,
+            'application' => $application,
+            'latestDocument' => $latestDocument,
             'modules' => self::MODULES_BY_TYPE[$type],
             'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
             'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
@@ -88,6 +99,61 @@ class VendorDashboardController extends Controller
             'inquiryStats' => $inquiryStats,
             'ownedVendorsCount' => $ownedVendorIds->count(),
         ]);
+    }
+
+    /**
+     * Upload a replacement verification document for the authenticated
+     * vendor's own live application.
+     */
+    public function uploadVerificationDocument(
+        Request $request,
+        VendorApplication $application,
+        VendorApplicationDocumentService $documents,
+    ): RedirectResponse {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        abort_if($application->record_origin !== 'live', 404);
+
+        $application->loadMissing('vendor');
+
+        abort_unless(
+            $vendor !== null
+            && $application->vendor !== null
+            && (int) $application->vendor_id === (int) $vendor->getKey()
+            && (int) $application->vendor->user_id === (int) $user->getKey()
+            && ($application->user_id === null || (int) $application->user_id === (int) $user->getKey()),
+            403,
+        );
+
+        $validated = $request->validate([
+            'verification_doc' => ['required', 'file'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'verification_doc.required' => 'Please select a verification document to upload.',
+            'verification_doc.file' => 'The uploaded verification document is invalid.',
+        ]);
+
+        $wasDocumentsRequested = $application->status === 'documents_requested';
+
+        $document = $documents->uploadReplacement(
+            $application,
+            $request->file('verification_doc'),
+            $user,
+            isset($validated['note']) ? (string) $validated['note'] : null,
+        );
+
+        $flash = $wasDocumentsRequested
+            ? sprintf(
+                'Verification document version %d uploaded successfully. Your application has been returned to Pending Review.',
+                $document->version,
+            )
+            : sprintf(
+                'Verification document version %d uploaded successfully.',
+                $document->version,
+            );
+
+        return back()->with('status', $flash);
     }
 
     /**

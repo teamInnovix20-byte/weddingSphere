@@ -1,0 +1,307 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Models\Vendor;
+use App\Models\VendorApplication;
+use App\Models\VendorApplicationDocument;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class VendorDocumentUploadTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+        Storage::fake('public');
+    }
+
+    public function test_authenticated_vendor_can_upload_replacement_and_return_documents_requested_to_pending(): void
+    {
+        [$application, $vendor, $owner] = $this->makeLive(['status' => 'documents_requested']);
+        $v1Path = 'vendor-docs/applications/'.$application->id.'/initial-secret-uuid.pdf';
+        Storage::disk('local')->put($v1Path, 'v1-body');
+
+        $v1 = VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $application->id,
+            'version' => 1,
+            'disk' => 'local',
+            'path' => $v1Path,
+            'original_name' => 'old-private-cert.pdf',
+            'uploaded_by' => $owner->id,
+            'review_status' => 'changes_requested',
+            'review_note' => 'Please upload a clearer full-page scan.',
+        ]);
+        $vendor->update(['verification_doc_path' => $v1Path]);
+
+        $response = $this->actingAs($owner)
+            ->from(route('vendor.dashboard'))
+            ->post(route('vendor.application.documents.store', $application), [
+                'verification_doc' => UploadedFile::fake()->create('new-private-cert.pdf', 200, 'application/pdf'),
+                'note' => 'Uploaded a clearer scan.',
+            ]);
+
+        $response->assertRedirect(route('vendor.dashboard'));
+        $response->assertSessionHas('status');
+        $this->assertStringContainsString('version 2', (string) session('status'));
+        $this->assertStringContainsString('Pending Review', (string) session('status'));
+
+        $this->assertSame('pending', $application->fresh()->status);
+        $this->assertSame('superseded', $v1->fresh()->review_status);
+
+        $v2 = VendorApplicationDocument::query()
+            ->where('vendor_application_id', $application->id)
+            ->where('version', 2)
+            ->sole();
+
+        $this->assertSame($v1->id, $v2->supersedes_id);
+        $this->assertSame('local', $v2->disk);
+        $this->assertSame('submitted', $v2->review_status);
+        $this->assertSame($owner->id, $v2->uploaded_by);
+        $this->assertSame($v2->path, $vendor->fresh()->verification_doc_path);
+
+        Storage::disk('local')->assertExists($v1Path);
+        Storage::disk('local')->assertExists($v2->path);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $event = $application->events()->sole();
+        $this->assertSame('documents_submitted', $event->type);
+        $this->assertSame($owner->id, $event->actor_id);
+        $this->assertSame('Uploaded a clearer scan.', $event->note);
+
+        $log = AuditLog::query()->sole();
+        $this->assertSame('vendor.application.document_uploaded', $log->action);
+        $this->assertStringNotContainsString($v2->path, json_encode($log->metadata));
+        $this->assertStringNotContainsString('new-private-cert.pdf', json_encode($log->metadata));
+    }
+
+    public function test_upload_while_pending_keeps_application_pending(): void
+    {
+        [$application, , $owner] = $this->makeLive(['status' => 'pending']);
+
+        $this->actingAs($owner)
+            ->from(route('vendor.dashboard'))
+            ->post(route('vendor.application.documents.store', $application), [
+                'verification_doc' => UploadedFile::fake()->create('first.pdf', 120, 'application/pdf'),
+            ])
+            ->assertRedirect(route('vendor.dashboard'))
+            ->assertSessionHas('status');
+
+        $this->assertSame('pending', $application->fresh()->status);
+        $this->assertSame(1, $application->documents()->count());
+        $this->assertSame(1, $application->documents()->sole()->version);
+    }
+
+    public function test_another_vendor_cannot_upload_to_someone_elses_application(): void
+    {
+        [$targetApplication, $targetVendor] = $this->makeLive(['status' => 'pending']);
+        [, , $otherVendorUser] = $this->makeLive(['status' => 'pending']);
+
+        $this->actingAs($otherVendorUser)
+            ->post(route('vendor.application.documents.store', $targetApplication), [
+                'verification_doc' => UploadedFile::fake()->create('intrusion.pdf', 100, 'application/pdf'),
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(0, $targetApplication->documents()->count());
+        $this->assertSame(0, $targetApplication->events()->count());
+        $this->assertSame(0, AuditLog::count());
+        $this->assertNull($targetVendor->fresh()->verification_doc_path);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_unauthenticated_user_cannot_access_vendor_upload_endpoint(): void
+    {
+        [$application] = $this->makeLive(['status' => 'pending']);
+
+        $this->post(route('vendor.application.documents.store', $application), [
+            'verification_doc' => UploadedFile::fake()->create('guest.pdf', 100, 'application/pdf'),
+        ])->assertRedirect(route('login'));
+
+        $this->assertSame(0, $application->documents()->count());
+        $this->assertSame(0, AuditLog::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_demo_application_upload_is_rejected_with_404(): void
+    {
+        [, , $vendorUser] = $this->makeLive(['status' => 'pending']);
+        $demo = VendorApplication::factory()->create(['status' => 'pending']);
+
+        $this->actingAs($vendorUser)
+            ->post(route('vendor.application.documents.store', $demo), [
+                'verification_doc' => UploadedFile::fake()->create('demo.pdf', 100, 'application/pdf'),
+            ])
+            ->assertNotFound();
+
+        $this->assertSame(0, $demo->documents()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_upload_is_blocked_for_approved_and_rejected_applications(): void
+    {
+        [$approved, , $approvedOwner] = $this->makeLive(['status' => 'approved']);
+        [$rejected, , $rejectedOwner] = $this->makeLive(['status' => 'rejected']);
+
+        foreach ([[$approved, $approvedOwner, 'approved'], [$rejected, $rejectedOwner, 'rejected']] as [$application, $owner, $status]) {
+            $this->actingAs($owner)
+                ->from(route('vendor.dashboard'))
+                ->post(route('vendor.application.documents.store', $application), [
+                    'verification_doc' => UploadedFile::fake()->create('late.pdf', 100, 'application/pdf'),
+                ])
+                ->assertRedirect(route('vendor.dashboard'))
+                ->assertSessionHasErrors('status');
+
+            $this->assertSame($status, $application->fresh()->status);
+            $this->assertSame(0, $application->documents()->count());
+        }
+
+        $this->assertSame(0, AuditLog::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_invalid_and_missing_files_are_rejected_without_side_effects(): void
+    {
+        [$application, , $owner] = $this->makeLive(['status' => 'pending']);
+
+        $this->actingAs($owner)
+            ->from(route('vendor.dashboard'))
+            ->post(route('vendor.application.documents.store', $application), [])
+            ->assertRedirect(route('vendor.dashboard'))
+            ->assertSessionHasErrors('verification_doc');
+
+        $this->actingAs($owner)
+            ->from(route('vendor.dashboard'))
+            ->post(route('vendor.application.documents.store', $application), [
+                'verification_doc' => UploadedFile::fake()->create('notes.txt', 10, 'text/plain'),
+            ])
+            ->assertRedirect(route('vendor.dashboard'))
+            ->assertSessionHasErrors('verification_doc');
+
+        $this->actingAs($owner)
+            ->from(route('vendor.dashboard'))
+            ->post(route('vendor.application.documents.store', $application), [
+                'verification_doc' => UploadedFile::fake()->create('huge.pdf', 5121, 'application/pdf'),
+            ])
+            ->assertRedirect(route('vendor.dashboard'))
+            ->assertSessionHasErrors('verification_doc');
+
+        $this->assertSame(0, $application->documents()->count());
+        $this->assertSame(0, AuditLog::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_dashboard_displays_status_version_escaped_review_note_and_form_without_leaking_private_paths_or_download_links(): void
+    {
+        [$application, $vendor, $owner] = $this->makeLive(['status' => 'documents_requested']);
+        $privatePath = 'vendor-docs/applications/'.$application->id.'/secret-uuid-9876.pdf';
+
+        VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $application->id,
+            'version' => 2,
+            'disk' => 'local',
+            'path' => $privatePath,
+            'original_name' => 'confidential-nic-scan.pdf',
+            'uploaded_by' => $owner->id,
+            'review_status' => 'changes_requested',
+            'review_note' => '<script>alert("xss")</script> Please upload a clearer certificate.',
+        ]);
+        $vendor->update(['verification_doc_path' => $privatePath]);
+
+        $response = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $response->assertSee('Verification Document');
+        $response->assertSee('Replacement Requested');
+        $response->assertSee('Version 2');
+        $response->assertSee('Administrator Review Note');
+        $response->assertSee('Please upload a clearer certificate.');
+        $response->assertSee('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;', false);
+        $response->assertDontSee('<script>alert("xss")</script>', false);
+        $response->assertSee('enctype="multipart/form-data"', false);
+        $response->assertSee('5 MB');
+        $response->assertSee('PDF, JPG, JPEG, or PNG');
+        $response->assertSee(route('vendor.application.documents.store', $application), false);
+
+        // Private paths, internal filenames and download links must never be exposed.
+        $response->assertDontSee('vendor-docs/applications/'.$application->id);
+        $response->assertDontSee('secret-uuid-9876.pdf');
+        $response->assertDontSee('confidential-nic-scan.pdf');
+        $response->assertDontSee('/storage/vendor-docs');
+        $response->assertDontSee('Download');
+        $response->assertDontSee('download');
+    }
+
+    public function test_dashboard_hides_upload_form_when_application_is_approved_or_rejected(): void
+    {
+        [$approved, , $approvedOwner] = $this->makeLive(['status' => 'approved']);
+        VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $approved->id,
+            'version' => 1,
+            'disk' => 'local',
+            'uploaded_by' => $approvedOwner->id,
+            'review_status' => 'accepted',
+        ]);
+
+        $approvedResponse = $this->actingAs($approvedOwner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $approvedResponse->assertSee('Accepted');
+        $approvedResponse->assertSee('Version 1');
+        $approvedResponse->assertSee('Document uploads are closed');
+        $approvedResponse->assertDontSee(route('vendor.application.documents.store', $approved), false);
+
+        [$rejected, , $rejectedOwner] = $this->makeLive(['status' => 'rejected']);
+
+        $rejectedResponse = $this->actingAs($rejectedOwner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $rejectedResponse->assertSee('Not Uploaded');
+        $rejectedResponse->assertSee('Document uploads are closed');
+        $rejectedResponse->assertDontSee(route('vendor.application.documents.store', $rejected), false);
+    }
+
+    /**
+     * @return array{0: VendorApplication, 1: Vendor, 2: User}
+     */
+    private function makeLive(array $snapshot = []): array
+    {
+        $owner = User::factory()->create([
+            'name' => 'Owner '.Str::title(Str::random(6)),
+            'role' => 'vendor',
+        ]);
+
+        $vendor = Vendor::factory()->create([
+            'user_id' => $owner->id,
+            'verification_status' => 'pending',
+            'activation_status' => 'not_ready',
+        ]);
+
+        $application = VendorApplication::factory()
+            ->forVendor($vendor)
+            ->create(array_merge([
+                'status' => 'pending',
+                'business_name' => $vendor->business_name,
+                'owner_name' => $owner->name,
+                'vendor_type' => $vendor->vendor_type,
+                'category' => $vendor->category,
+                'category_label' => $vendor->category_label,
+                'location' => $vendor->location,
+                'location_label' => $vendor->location_label,
+            ], $snapshot));
+
+        return [$application, $vendor, $owner];
+    }
+}

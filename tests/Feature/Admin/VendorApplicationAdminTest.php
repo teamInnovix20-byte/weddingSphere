@@ -489,13 +489,11 @@ class VendorApplicationAdminTest extends TestCase
 
         $response->assertDontSee('vendor-samples/sample-one.jpg');
         $response->assertDontSee('storage/vendor-samples');
-        $response->assertDontSee('Document history');
         $response->assertDontSee('private-secret.pdf');
         $response->assertDontSee('vendor-docs/applications/99');
         $response->assertDontSee('/storage/vendor-docs/');
-        $response->assertDontSee('Secure download');
-        $response->assertDontSee('Accept Document');
-        $response->assertDontSee('Request Replacement');
+        $response->assertSee('Accept Document');
+        $response->assertSee('Request Replacement');
         $response->assertDontSee('Activate Vendor');
         $response->assertDontSee('Activation Readiness');
 

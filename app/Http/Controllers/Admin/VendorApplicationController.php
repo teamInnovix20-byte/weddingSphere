@@ -127,7 +127,27 @@ class VendorApplicationController extends Controller
         $application->load([
             'vendor.user',
             'user',
-            'documents',
+            'documents' => fn ($query) => $query
+                ->select([
+                    'id',
+                    'vendor_application_id',
+                    'document_type',
+                    'version',
+                    'supersedes_id',
+                    'disk',
+                    'original_name',
+                    'mime',
+                    'size',
+                    'uploaded_by',
+                    'review_status',
+                    'reviewed_by',
+                    'reviewed_at',
+                    'review_note',
+                    'created_at',
+                    'updated_at',
+                ])
+                ->orderByDesc('version')
+                ->orderByDesc('id'),
             'events' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
         ]);
 

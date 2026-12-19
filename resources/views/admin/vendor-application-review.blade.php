@@ -83,10 +83,37 @@
         ? $application->delivery_setup
         : (is_array($vendor?->delivery_setup) ? $vendor->delivery_setup : []);
 
-    $latestDocument = $application->documents->sortByDesc('version')->first();
+    $documents = $application->documents
+        ->sortBy([['version', 'desc'], ['id', 'desc']])
+        ->values();
+    $latestDocument = $documents->first();
+    $previousDocuments = $documents->slice(1)->values();
     $verificationDocPath = $vendor?->verification_doc_path;
     $hasVerificationDoc = $latestDocument !== null || filled($verificationDocPath);
     $verificationDocName = $latestDocument?->original_name ?: ($hasVerificationDoc ? 'Verification document' : null);
+    $documentTypeLabels = \App\Models\VendorApplicationDocument::DOCUMENT_TYPES;
+    $documentStatusMeta = [
+        'submitted' => ['label' => 'Submitted', 'class' => 'bg-gold-bg text-gold-ink'],
+        'accepted' => ['label' => 'Accepted', 'class' => 'bg-[#e4efe6] text-[#3b7a52]'],
+        'changes_requested' => ['label' => 'Changes Requested', 'class' => 'bg-[#fddcdc] text-[#b3303f]'],
+        'superseded' => ['label' => 'Superseded', 'class' => 'bg-chip text-muted'],
+    ];
+    $formatDocSize = static function (?int $bytes): string {
+        if ($bytes === null || $bytes <= 0) {
+            return 'Size unknown';
+        }
+        if ($bytes >= 1048576) {
+            return number_format($bytes / 1048576, 2).' MB';
+        }
+
+        return number_format(max(1, (int) ceil($bytes / 1024))).' KB';
+    };
+    $formatDocMime = static fn (?string $mime): string => match ($mime) {
+        'application/pdf' => 'PDF',
+        'image/jpeg' => 'JPEG',
+        'image/png' => 'PNG',
+        default => 'File',
+    };
 
     $samples = is_array($vendor?->starter_samples) ? $vendor->starter_samples : [];
     $samples = array_values(array_filter(
@@ -128,6 +155,9 @@
     ];
 
     $canDecide = in_array($application->status, ['pending', 'documents_requested'], true);
+    $canReviewLatestDocument = $latestDocument !== null
+        && $canDecide
+        && $latestDocument->review_status === 'submitted';
     $events = $application->events
         ->sortBy([['created_at', 'asc'], ['id', 'asc']])
         ->values();
@@ -391,23 +421,120 @@
                 @endif
             </section>
 
-            {{-- Submitted documents (presence only; document workflow belongs to Stage 5) --}}
+            {{-- Submitted documents (private storage, versioned review & forced downloads) --}}
             <section class="rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] sm:p-5" aria-labelledby="documentsTitle">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <h2 id="documentsTitle" class="font-serif text-[18px] font-semibold text-wine-dark">Submitted Documents</h2>
-                    <span class="text-[10px] text-muted">Document review and download are handled separately.</span>
+                    <span class="text-[10px] text-muted">Stored privately &middot; downloads are served as attachments only.</span>
                 </div>
 
                 {{-- Verification document --}}
                 <div class="mt-4">
                     <div class="flex items-center justify-between gap-2">
                         <p class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Verification document</p>
-                        <span class="rounded-full bg-chip px-2 py-0.5 text-[9px] font-semibold text-muted">
-                            {{ $hasVerificationDoc ? 'Submitted' : 'Not submitted' }}
-                        </span>
+                        @if ($latestDocument)
+                            @php
+                                $latestStatusMeta = $documentStatusMeta[$latestDocument->review_status] ?? [
+                                    'label' => ucfirst(str_replace('_', ' ', (string) $latestDocument->review_status)),
+                                    'class' => 'bg-chip text-muted',
+                                ];
+                            @endphp
+                            <span class="rounded-full px-2 py-0.5 text-[9px] font-bold {{ $latestStatusMeta['class'] }}">
+                                {{ $latestStatusMeta['label'] }}
+                            </span>
+                        @else
+                            <span class="rounded-full bg-chip px-2 py-0.5 text-[9px] font-semibold text-muted">
+                                {{ $hasVerificationDoc ? 'Submitted' : 'Not submitted' }}
+                            </span>
+                        @endif
                     </div>
 
-                    @if ($hasVerificationDoc)
+                    @if ($latestDocument)
+                        @php
+                            $latestTypeLabel = $documentTypeLabels[$latestDocument->document_type]
+                                ?? ucfirst(str_replace('_', ' ', (string) $latestDocument->document_type));
+                            $latestStatusMeta = $documentStatusMeta[$latestDocument->review_status] ?? [
+                                'label' => ucfirst(str_replace('_', ' ', (string) $latestDocument->review_status)),
+                                'class' => 'bg-chip text-muted',
+                            ];
+                            $canDownloadLatest = $latestDocument->disk === \App\Services\VendorApplicationDocumentService::PRIVATE_DISK;
+                        @endphp
+                        <div class="mt-2 rounded-lg bg-field p-3.5 ring-1 ring-line/60">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="flex min-w-0 items-start gap-2.5">
+                                    <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-chip text-wine"><x-admin.icon name="file-text" :size="15" /></span>
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <p class="truncate text-[11.5px] font-semibold text-ink">{{ $verificationDocName }}</p>
+                                            <span class="rounded-full bg-white px-2 py-0.5 text-[8.5px] font-bold text-wine-dark ring-1 ring-line/70">Current</span>
+                                            <span class="rounded-full bg-chip px-2 py-0.5 text-[8.5px] font-semibold text-muted">Version {{ $latestDocument->version }}</span>
+                                        </div>
+                                        <p class="mt-1 text-[9.5px] text-muted">
+                                            {{ $latestTypeLabel }}
+                                            &middot; {{ $formatDocMime($latestDocument->mime) }}
+                                            &middot; {{ $formatDocSize($latestDocument->size) }}
+                                            &middot; Submitted {{ $latestDocument->created_at?->format('M j, Y g:i A') ?? 'Unknown' }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-white px-2.5 text-[10px] font-semibold text-muted ring-1 ring-line/60">
+                                    <x-admin.icon name="lock" :size="11" /> Private
+                                </span>
+                            </div>
+
+                            @if (filled($latestDocument->review_note))
+                                <div class="mt-3 rounded-md bg-white px-3 py-2 ring-1 ring-line/60">
+                                    <p class="text-[8.5px] font-bold uppercase tracking-[.1em] text-muted-2">
+                                        Review note
+                                        @if ($latestDocument->reviewed_at)
+                                            &middot; {{ $latestDocument->reviewed_at->format('M j, Y g:i A') }}
+                                        @endif
+                                    </p>
+                                    <p class="mt-1 text-[10.5px] leading-relaxed text-ink">{{ $latestDocument->review_note }}</p>
+                                </div>
+                            @elseif ($latestDocument->reviewed_at)
+                                <p class="mt-2.5 text-[9.5px] text-muted">
+                                    Reviewed {{ $latestDocument->reviewed_at->format('M j, Y g:i A') }}
+                                </p>
+                            @endif
+
+                            <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-line/60 pt-3">
+                                @if ($canDownloadLatest)
+                                    <a href="{{ route('admin.vendor-applications.documents.download', [$application->getKey(), $latestDocument->getKey()]) }}"
+                                       class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-white px-3 text-[10.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.08)] ring-1 ring-line/70 transition hover:bg-chip hover:text-wine-dark">
+                                        <x-admin.icon name="download" :size="12" /> Download
+                                    </a>
+                                @endif
+
+                                @if ($canReviewLatestDocument)
+                                    <form method="POST" action="{{ route('admin.vendor-applications.documents.accept', [$application->getKey(), $latestDocument->getKey()]) }}" class="inline">
+                                        @csrf
+                                        <button type="submit"
+                                                class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-wine-dark px-3 text-[10.5px] font-semibold text-white transition hover:bg-wine hover:shadow-md">
+                                            <x-admin.icon name="check" :size="12" :stroke="2.5" /> Accept Document
+                                        </button>
+                                    </form>
+
+                                    <button type="button" data-doc-replacement-open
+                                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-gold-bg px-3 text-[10.5px] font-semibold text-gold-ink transition hover:bg-[#fbe0ad]">
+                                        <x-admin.icon name="rotate" :size="12" /> Request Replacement
+                                    </button>
+                                @elseif ($latestDocument->review_status === 'accepted')
+                                    <span class="text-[10px] font-medium text-[#3b7a52]">Document accepted &middot; overall application approval remains separate.</span>
+                                @elseif ($latestDocument->review_status === 'changes_requested')
+                                    <span class="text-[10px] font-medium text-[#b3303f]">Replacement requested &middot; awaiting a new vendor upload.</span>
+                                @elseif ($latestDocument->review_status === 'superseded')
+                                    <span class="text-[10px] font-medium text-muted">Superseded version &middot; review actions are unavailable.</span>
+                                @elseif (! $canDecide)
+                                    <span class="text-[10px] font-medium text-muted">Application finalized &middot; document review is closed.</span>
+                                @endif
+                            </div>
+
+                            @if ($canReviewLatestDocument)
+                                <p class="mt-2 text-[9.5px] text-muted-2">Accepting this document marks only the file as accepted; it does not approve or activate the vendor application.</p>
+                            @endif
+                        </div>
+                    @elseif ($hasVerificationDoc)
                         <div class="mt-2 flex flex-wrap items-start justify-between gap-3 rounded-lg bg-field px-3 py-2.5 ring-1 ring-line/60">
                             <div class="flex min-w-0 items-center gap-2.5">
                                 <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-chip text-wine"><x-admin.icon name="file-text" :size="15" /></span>
@@ -427,6 +554,56 @@
                                 <p class="text-[11px] font-semibold text-ink">No verification document has been submitted yet.</p>
                                 <p class="mt-0.5 text-[10px] leading-relaxed text-muted">No business registration or identity document is attached to this application.</p>
                             </div>
+                        </div>
+                    @endif
+
+                    @if ($previousDocuments->isNotEmpty())
+                        <div class="mt-3.5 border-t border-line/60 pt-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">
+                                    <x-admin.icon name="history" :size="11" /> Document history
+                                </p>
+                                <span class="text-[9.5px] text-muted">{{ $previousDocuments->count() }} previous {{ $previousDocuments->count() === 1 ? 'version' : 'versions' }}</span>
+                            </div>
+
+                            <ol class="mt-2 space-y-2">
+                                @foreach ($previousDocuments as $doc)
+                                    @php
+                                        $docStatus = $documentStatusMeta[$doc->review_status] ?? [
+                                            'label' => ucfirst(str_replace('_', ' ', (string) $doc->review_status)),
+                                            'class' => 'bg-chip text-muted',
+                                        ];
+                                        $docTypeLabel = $documentTypeLabels[$doc->document_type]
+                                            ?? ucfirst(str_replace('_', ' ', (string) $doc->document_type));
+                                    @endphp
+                                    <li class="rounded-lg bg-field px-3 py-2.5 ring-1 ring-line/60">
+                                        <div class="flex flex-wrap items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="flex flex-wrap items-center gap-1.5">
+                                                    <span class="rounded-full bg-white px-2 py-0.5 text-[8.5px] font-bold text-ink ring-1 ring-line/70">Version {{ $doc->version }}</span>
+                                                    <span class="rounded-full px-2 py-0.5 text-[8.5px] font-bold {{ $docStatus['class'] }}">{{ $docStatus['label'] }}</span>
+                                                    <span class="truncate text-[10.5px] font-semibold text-ink">{{ $doc->original_name ?: 'Verification document' }}</span>
+                                                </div>
+                                                <p class="mt-1 text-[9.5px] text-muted">
+                                                    {{ $docTypeLabel }}
+                                                    &middot; {{ $formatDocMime($doc->mime) }}
+                                                    &middot; {{ $formatDocSize($doc->size) }}
+                                                    &middot; Submitted {{ $doc->created_at?->format('M j, Y g:i A') ?? 'Unknown' }}
+                                                </p>
+                                                @if (filled($doc->review_note))
+                                                    <p class="mt-1 text-[10px] leading-relaxed text-muted">Note: {{ $doc->review_note }}</p>
+                                                @endif
+                                            </div>
+                                            @if ($doc->disk === \App\Services\VendorApplicationDocumentService::PRIVATE_DISK)
+                                                <a href="{{ route('admin.vendor-applications.documents.download', [$application->getKey(), $doc->getKey()]) }}"
+                                                   class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-white px-2.5 text-[9.5px] font-semibold text-ink ring-1 ring-line/70 transition hover:bg-chip hover:text-wine-dark">
+                                                    <x-admin.icon name="download" :size="11" /> Download
+                                                </a>
+                                            @endif
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ol>
                         </div>
                     @endif
                 </div>
@@ -617,6 +794,85 @@
         </aside>
     </div>
 </div>
+
+@if ($canReviewLatestDocument)
+    <x-admin.dialog
+        id="documentReplacementDialog"
+        title="Request document replacement?"
+        description="Explain why this verification document must be replaced. The vendor will see your note on their dashboard."
+        :width="460">
+        <x-slot:body>
+            <form id="documentReplacementForm"
+                  method="POST"
+                  action="{{ route('admin.vendor-applications.documents.request-replacement', [$application->getKey(), $latestDocument->getKey()]) }}">
+                @csrf
+                <div class="rounded-lg bg-field px-3.5 py-2.5 ring-1 ring-line/60">
+                    <p class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Document</p>
+                    <p class="mt-0.5 break-words text-[11.5px] font-semibold leading-snug text-ink">{{ $verificationDocName }}</p>
+                    <p class="mt-0.5 text-[10px] leading-snug text-muted">Version {{ $latestDocument->version }} &middot; {{ $businessName }}</p>
+                </div>
+
+                <div class="mt-3">
+                    <label for="documentReplacementNote" class="text-[9px] font-bold uppercase tracking-[.1em] text-muted-2">Review note (required)</label>
+                    <textarea id="documentReplacementNote" name="note" rows="3" maxlength="2000" required
+                              placeholder="Explain what is missing, unclear, or needs to be corrected."
+                              class="mt-1.5 w-full resize-y rounded-lg bg-field px-3 py-2 text-[11.5px] leading-relaxed text-ink outline-none ring-1 ring-line/60 transition placeholder:text-muted-2 focus:ring-2 focus:ring-wine/30"></textarea>
+                    <p class="mt-1.5 text-[10px] leading-relaxed text-muted-2">The review note is recorded in the application history and shown to the vendor. The request action and administrator are recorded in the Admin audit log.</p>
+                </div>
+
+                <ul class="mt-3 space-y-1.5 text-[11px] leading-relaxed text-muted">
+                    <li class="flex items-start gap-2">
+                        <x-admin.icon name="file-text" :size="13" class="mt-px shrink-0 text-gold-ink" />
+                        <span>Marks version {{ $latestDocument->version }} as <strong class="font-semibold text-ink">Changes Requested</strong>.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <x-admin.icon name="clock" :size="13" class="mt-px shrink-0 text-gold-ink" />
+                        <span>If the application is <strong class="font-semibold text-ink">Pending Review</strong>, it moves to <strong class="font-semibold text-ink">Documents Requested</strong>.</span>
+                    </li>
+                </ul>
+            </form>
+        </x-slot:body>
+
+        <x-slot:actions>
+            <button type="button" data-dialog-close
+                    class="inline-flex h-9 items-center justify-center rounded-lg bg-[#f2ede5] px-4 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+                Cancel
+            </button>
+            <button type="submit" form="documentReplacementForm"
+                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#b0701a] px-4 text-[11.5px] font-semibold text-white transition hover:bg-[#965e15] hover:shadow-md">
+                <x-admin.icon name="rotate" :size="13" /> Confirm Request
+            </button>
+        </x-slot:actions>
+    </x-admin.dialog>
+
+    @push('scripts')
+    <script>
+    (function () {
+        var dialog = document.getElementById('documentReplacementDialog');
+        if (!dialog) return;
+
+        function clearNote() {
+            var field = dialog.querySelector('#documentReplacementNote');
+            if (field) field.value = '';
+        }
+
+        document.addEventListener('click', function (event) {
+            if (event.target.closest('[data-doc-replacement-open]')) {
+                if (!dialog.open) {
+                    clearNote();
+                    dialog.showModal();
+                }
+            }
+        });
+
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) dialog.close();
+        });
+        dialog.addEventListener('close', clearNote);
+    })();
+    </script>
+    @endpush
+@endif
 
 @include('admin.partials.vendor-application-decision-popup', [
     'applicationName' => $businessName,

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\VendorApplicationController;
+use App\Http\Controllers\Admin\VendorApplicationDocumentController;
 use Illuminate\Support\Facades\Route;
 
 // Admin console (frontend preview only - no controllers, no database)
@@ -21,6 +22,12 @@ Route::post('/admin/vendor-applications/{application}/reject', [VendorApplicatio
     ->name('admin.vendor-applications.reject');
 Route::post('/admin/vendor-applications/{application}/documents/request', [VendorApplicationController::class, 'requestDocuments'])
     ->name('admin.vendor-applications.documents.request');
+Route::get('/admin/vendor-applications/{application}/documents/{document}/download', [VendorApplicationDocumentController::class, 'download'])
+    ->name('admin.vendor-applications.documents.download');
+Route::post('/admin/vendor-applications/{application}/documents/{document}/accept', [VendorApplicationDocumentController::class, 'accept'])
+    ->name('admin.vendor-applications.documents.accept');
+Route::post('/admin/vendor-applications/{application}/documents/{document}/request-replacement', [VendorApplicationDocumentController::class, 'requestReplacement'])
+    ->name('admin.vendor-applications.documents.request-replacement');
 
 // Audit ledger: real records, hash-chain verification and CSV export.
 Route::get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit');
