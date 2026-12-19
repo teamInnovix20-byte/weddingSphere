@@ -81,6 +81,23 @@ class VendorApplication extends Model
     }
 
     /**
+     * Whether this record is part of the legacy demo preview cohort.
+     */
+    public function isDemo(): bool
+    {
+        return $this->record_origin === 'application_demo';
+    }
+
+    /**
+     * Human-readable label for the current status.
+     */
+    public function statusLabel(): string
+    {
+        return self::STATUSES[(string) $this->status]
+            ?? ucfirst(str_replace('_', ' ', (string) $this->status));
+    }
+
+    /**
      * Real vendor profile linked to this application, when it exists.
      */
     public function vendor(): BelongsTo

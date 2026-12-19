@@ -1,16 +1,26 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\VendorApplicationController;
 use Illuminate\Support\Facades\Route;
 
 // Admin console (frontend preview only - no controllers, no database)
 Route::redirect('/admin', '/admin/overview');
 Route::view('/admin/overview', 'admin.overview')->name('admin.overview');
 Route::view('/admin/analytics', 'admin.analytics')->name('admin.analytics');
-Route::view('/admin/vendor-applications', 'admin.vendor-applications')->name('admin.vendor-applications');
-// Application review page (view added in Stage 3; route registered now so queue links resolve).
-Route::view('/admin/vendor-applications/{application}', 'admin.vendor-application-review')->name('admin.vendor-applications.show');
 Route::view('/admin/categories', 'admin.categories')->name('admin.categories');
+
+// Vendor applications: live queue, review page and transactional decisions.
+Route::get('/admin/vendor-applications', [VendorApplicationController::class, 'index'])
+    ->name('admin.vendor-applications');
+Route::get('/admin/vendor-applications/{application}', [VendorApplicationController::class, 'show'])
+    ->name('admin.vendor-applications.show');
+Route::post('/admin/vendor-applications/{application}/approve', [VendorApplicationController::class, 'approve'])
+    ->name('admin.vendor-applications.approve');
+Route::post('/admin/vendor-applications/{application}/reject', [VendorApplicationController::class, 'reject'])
+    ->name('admin.vendor-applications.reject');
+Route::post('/admin/vendor-applications/{application}/documents/request', [VendorApplicationController::class, 'requestDocuments'])
+    ->name('admin.vendor-applications.documents.request');
 
 // Audit ledger: real records, hash-chain verification and CSV export.
 Route::get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit');

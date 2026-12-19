@@ -359,10 +359,35 @@ class Vendor extends Model
 
     /**
      * Scope: only approved vendors visible in the public directory.
+     *
+     * Vendors created directly (legacy directory profiles and admin fixtures)
+     * remain visible once approved. Vendors linked to a vendor application only
+     * become public after an explicit activation step.
      */
     public function scopeApproved(Builder $query): Builder
     {
-        return $query->where('verification_status', 'approved');
+        return $query->where('verification_status', 'approved')
+            ->where(function (Builder $sub): void {
+                $sub->where('activation_status', 'active')
+                    ->orWhereDoesntHave('application');
+            });
+    }
+
+    /**
+     * Whether this vendor may be shown in the public directory or handled by
+     * public vendor endpoints.
+     */
+    public function isPubliclyVisible(): bool
+    {
+        if ($this->verification_status !== 'approved') {
+            return false;
+        }
+
+        if ($this->activation_status === 'active') {
+            return true;
+        }
+
+        return ! $this->application()->exists();
     }
 
     /**
