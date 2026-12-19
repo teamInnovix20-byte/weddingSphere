@@ -56,6 +56,18 @@
     $approvedCount = $counts['approved'];
     $rejectedCount = $counts['rejected'];
     $hasActiveFilters = $filters['q'] !== '' || $filters['category'] !== null || $filters['location'] !== null;
+    $hasExplicitQueueSelection = request()->has('status')
+        || $hasActiveFilters
+        || $filters['sort'] !== 'default';
+    $exportQuery = $hasExplicitQueueSelection
+        ? array_filter([
+            'status' => request()->has('status') ? $filters['status'] : null,
+            'q' => $filters['q'] !== '' ? $filters['q'] : null,
+            'category' => $filters['category'],
+            'location' => $filters['location'],
+            'sort' => $filters['sort'] !== 'default' ? $filters['sort'] : null,
+        ], fn ($value) => $value !== null && $value !== '')
+        : [];
 @endphp
 
 <div>
@@ -65,14 +77,14 @@
         crumb="Vendor Applications"
         title="Vendor Applications"
         description="Review vendor applications and submitted business details before approving them to move to activation.">
-        <button type="button" data-toast="Application Guidelines - demo only, no document is available."
+        <button type="button" data-guidelines-open
                 class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="book-open" :size="14" class="text-muted" /> Application Guidelines
         </button>
-        <button type="button" data-toast="Export Applications - demo only, nothing was exported."
-                class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+        <a href="{{ route('admin.vendor-applications.export', $exportQuery) }}"
+           class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="download" :size="14" class="text-muted" /> Export Applications
-        </button>
+        </a>
     </x-admin.page-header>
 
     @if (session('status'))
@@ -439,6 +451,71 @@
 
 </div>
 
+{{-- ============ Application Guidelines dialog ============ --}}
+<x-admin.dialog
+    id="applicationGuidelinesDialog"
+    title="Application Review Guidelines"
+    description="Follow these steps when reviewing genuine and demo vendor applications in WeddingSphere."
+    :width="640">
+    <x-slot:body>
+        <div class="space-y-4 text-[11.5px] leading-relaxed text-muted">
+            <section class="rounded-lg bg-field p-3.5 ring-1 ring-line/60">
+                <h3 class="text-[10px] font-bold uppercase tracking-[.1em] text-wine-dark">1. Review Submitted Details</h3>
+                <p class="mt-1">Check the business name, owner/contact name, canonical category, Sri Lankan district, vendor type, business registration number, contact details, description, starting price, and starter sample count on the review page.</p>
+            </section>
+
+            <section class="rounded-lg bg-field p-3.5 ring-1 ring-line/60">
+                <h3 class="text-[10px] font-bold uppercase tracking-[.1em] text-wine-dark">2. Application &amp; Activation Statuses</h3>
+                <ul class="mt-1.5 space-y-1">
+                    <li><strong class="font-semibold text-ink">Pending Review:</strong> Awaiting administrator review or document acceptance.</li>
+                    <li><strong class="font-semibold text-ink">Documents Requested:</strong> Waiting for the vendor to upload corrected or replacement verification documents.</li>
+                    <li><strong class="font-semibold text-ink">Approved &ndash; Awaiting Activation:</strong> Application approved, but the vendor is not yet active or publicly visible.</li>
+                    <li><strong class="font-semibold text-ink">Activated:</strong> Application is approved and the vendor has been explicitly activated and is eligible for public visibility.</li>
+                    <li><strong class="font-semibold text-ink">Rejected / Incomplete:</strong> Application was declined with a required rejection reason recorded in the application history.</li>
+                </ul>
+            </section>
+
+            <section class="rounded-lg bg-field p-3.5 ring-1 ring-line/60">
+                <h3 class="text-[10px] font-bold uppercase tracking-[.1em] text-wine-dark">3. Verification Documents &amp; Replacements</h3>
+                <ul class="mt-1.5 space-y-1">
+                    <li>Verification documents are stored privately and downloaded as attachments only. Private paths are never shown publicly.</li>
+                    <li>Review only the latest submitted version. Previous versions remain retained in Document History as <strong class="font-semibold text-ink">Superseded</strong>.</li>
+                    <li>Click <strong class="font-semibold text-ink">Accept Document</strong> when valid. Accepting a document does <strong class="font-semibold text-ink">not</strong> approve the overall application.</li>
+                    <li>Click <strong class="font-semibold text-ink">Request Replacement</strong> with a clear note if the file is unclear, expired, or incomplete. A pending application moves to <strong class="font-semibold text-ink">Documents Requested</strong> until the vendor uploads a replacement (PDF, JPG, JPEG, or PNG up to 5 MB).</li>
+                </ul>
+            </section>
+
+            <section class="rounded-lg bg-field p-3.5 ring-1 ring-line/60">
+                <h3 class="text-[10px] font-bold uppercase tracking-[.1em] text-wine-dark">4. Approving or Rejecting an Application</h3>
+                <ul class="mt-1.5 space-y-1">
+                    <li><strong class="font-semibold text-ink">Approval requirement:</strong> The latest required verification document must already be <strong class="font-semibold text-ink">Accepted</strong> before an application can be approved.</li>
+                    <li>Approval and activation are separate steps. Approving changes the status to <strong class="font-semibold text-ink">Approved &ndash; Awaiting Activation</strong> and does not make the vendor public.</li>
+                    <li><strong class="font-semibold text-ink">Rejection:</strong> A non-empty reason is required and recorded in the application history. Central audit logs store safe structured metadata only, not free-text notes or private file paths.</li>
+                </ul>
+            </section>
+
+            <section class="rounded-lg bg-field p-3.5 ring-1 ring-line/60">
+                <h3 class="text-[10px] font-bold uppercase tracking-[.1em] text-wine-dark">5. Four Activation Readiness Checks</h3>
+                <p class="mt-1">After approval, complete all four checks before clicking <strong class="font-semibold text-ink">Activate Vendor</strong> (each check can only be marked complete when its automatic requirements pass):</p>
+                <ol class="mt-1.5 list-decimal space-y-1 pl-4">
+                    <li><strong class="font-semibold text-ink">Vendor Account Readiness:</strong> Linked vendor user account exists with the vendor role, name, email, and accepted terms timestamp.</li>
+                    <li><strong class="font-semibold text-ink">Business Profile Completeness:</strong> Required business fields, canonical category, and non-negative starting price are complete.</li>
+                    <li><strong class="font-semibold text-ink">Required Document Readiness:</strong> Latest verification document is accepted and validly stored on the private local disk.</li>
+                    <li><strong class="font-semibold text-ink">Public Profile Readiness:</strong> Valid public slug, complete storefront information, and approved application and vendor statuses (custom cover image is optional).</li>
+                </ol>
+                <p class="mt-2 text-[10.5px]">Once activated, the vendor status displays <strong class="font-semibold text-ink">Activated</strong>, moves out of <strong class="font-semibold text-ink">Approved &ndash; Awaiting Activation</strong> (remaining under <strong class="font-semibold text-ink">All Applications</strong>), and becomes eligible for public directory visibility.</p>
+            </section>
+        </div>
+    </x-slot:body>
+
+    <x-slot:actions>
+        <button type="button" data-dialog-close
+                class="inline-flex h-9 items-center justify-center rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:bg-wine">
+            Close Guidelines
+        </button>
+    </x-slot:actions>
+</x-admin.dialog>
+
 {{-- ============ Shared decision popup + toast ============ --}}
 @include('admin.partials.vendor-application-decision-popup')
 
@@ -481,6 +558,19 @@
             showToast(button.dataset.toast);
         });
     });
+
+    var guidelinesDialog = document.getElementById('applicationGuidelinesDialog');
+    if (guidelinesDialog) {
+        document.querySelectorAll('[data-guidelines-open]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                if (!guidelinesDialog.open) guidelinesDialog.showModal();
+            });
+        });
+
+        guidelinesDialog.addEventListener('click', function (event) {
+            if (event.target === guidelinesDialog) guidelinesDialog.close();
+        });
+    }
 
     var list = document.getElementById('appRows');
     var selectAll = document.getElementById('selectAll');

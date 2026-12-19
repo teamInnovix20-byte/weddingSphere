@@ -15,6 +15,8 @@ Route::view('/admin/categories', 'admin.categories')->name('admin.categories');
 // Vendor applications: live queue, review page and transactional decisions.
 Route::get('/admin/vendor-applications', [VendorApplicationController::class, 'index'])
     ->name('admin.vendor-applications');
+Route::get('/admin/vendor-applications/export', [VendorApplicationController::class, 'export'])
+    ->name('admin.vendor-applications.export');
 Route::get('/admin/vendor-applications/{application}', [VendorApplicationController::class, 'show'])
     ->name('admin.vendor-applications.show');
 Route::post('/admin/vendor-applications/{application}/approve', [VendorApplicationController::class, 'approve'])

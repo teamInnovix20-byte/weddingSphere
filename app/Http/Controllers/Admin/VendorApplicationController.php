@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Admin vendor application queue, review page and review decisions.
@@ -67,6 +68,26 @@ class VendorApplicationController extends Controller
     ];
 
     /**
+     * CSV export column headers.
+     *
+     * @var list<string>
+     */
+    private const CSV_HEADERS = [
+        'Application ID',
+        'Record Type',
+        'Business Name',
+        'Vendor Name',
+        'Email',
+        'Category',
+        'District',
+        'Application Status',
+        'Verification Status',
+        'Activation Status',
+        'Submission Date',
+        'Last Updated Date',
+    ];
+
+    /**
      * Query-string status aliases accepted by the queue.
      *
      * @var array<string, string>
@@ -118,6 +139,47 @@ class VendorApplicationController extends Controller
             'locations' => self::DISTRICTS,
             'categoryCount' => (clone $base)->whereNotNull('category')->distinct()->count('category'),
             'locationCount' => (clone $base)->whereNotNull('location')->distinct()->count('location'),
+        ]);
+    }
+
+    /**
+     * Stream matching queue applications (both genuine and demo) as a safe CSV
+     * download without exposing private document paths, credentials or review notes.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = $this->filtersFrom($request, defaultStatus: 'all');
+        $filename = 'weddingsphere-vendor-applications-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($filters): void {
+            $handle = fopen('php://output', 'w');
+
+            if ($handle === false) {
+                return;
+            }
+
+            // UTF-8 BOM so Excel opens Sinhala/Tamil/punctuation cleanly.
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, self::CSV_HEADERS, ',', '"', '');
+
+            $categoryLabels = Vendor::allCategoryLabels();
+
+            $this->filteredQuery($this->liveApplicationsQuery(), $filters)
+                ->with([
+                    'vendor:id,user_id,business_name,category,location,contact_email,verification_status,activation_status',
+                    'user:id,name,email',
+                ])
+                ->cursor()
+                ->each(function (VendorApplication $application) use ($handle, $categoryLabels): void {
+                    fputcsv($handle, $this->csvRow($application, $categoryLabels), ',', '"', '');
+                });
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
         ]);
     }
 
@@ -370,11 +432,92 @@ class VendorApplicationController extends Controller
     }
 
     /**
+     * Build one safe, formula-neutralised CSV row for an application.
+     *
+     * @param  array<string, string>  $categoryLabels
+     * @return list<string>
+     */
+    private function csvRow(VendorApplication $application, array $categoryLabels): array
+    {
+        $vendor = $application->vendor;
+        $recordType = $application->isDemo() ? 'Demo' : 'Live';
+        $businessName = filled($application->business_name)
+            ? $application->business_name
+            : ($vendor?->business_name ?? '');
+        $vendorName = filled($application->owner_name)
+            ? $application->owner_name
+            : ($application->user?->name ?? '');
+        $email = filled($application->contact_email)
+            ? $application->contact_email
+            : ($vendor?->contact_email ?? ($application->user?->email ?? ''));
+
+        $canonicalCategory = Vendor::normalizeCategory($application->category ?: $vendor?->category);
+        $category = $canonicalCategory !== null
+            ? ($categoryLabels[$canonicalCategory] ?? ($application->category_label ?? $canonicalCategory))
+            : ($application->category_label ?? '');
+
+        $rawLocation = $application->location ?: $vendor?->location;
+        $locationKey = is_string($rawLocation) ? strtolower(trim($rawLocation)) : '';
+        $district = $locationKey !== ''
+            ? (self::DISTRICTS[$locationKey] ?? ($application->location_label ?? ucwords(str_replace('-', ' ', $locationKey))))
+            : ($application->location_label ?? '');
+
+        $values = [
+            $application->getKey(),
+            $recordType,
+            $businessName,
+            $vendorName,
+            $email,
+            $category,
+            $district,
+            $application->status,
+            $vendor?->verification_status ?? '',
+            $vendor?->activation_status ?? '',
+            $application->created_at?->toIso8601String(),
+            $application->updated_at?->toIso8601String(),
+        ];
+
+        return array_map(fn (mixed $value): string => $this->csvCell($value), $values);
+    }
+
+    /**
+     * Neutralise spreadsheet formula prefixes while preserving ordinary text.
+     */
+    private function csvCell(mixed $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        $value = (string) $value;
+
+        if ($this->startsWithSpreadsheetFormula($value)) {
+            return "'".$value;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Detect formula prefixes even after leading whitespace or control characters.
+     */
+    private function startsWithSpreadsheetFormula(string $value): bool
+    {
+        $trimmed = preg_replace('/^[\s\p{Z}\x00-\x1F]+/u', '', $value);
+
+        if ($trimmed === null) {
+            $trimmed = (string) preg_replace('/^[\s\x00-\x1F]+/', '', $value);
+        }
+
+        return $trimmed !== '' && str_contains('=+-@', $trimmed[0]);
+    }
+
+    /**
      * Normalise queue query parameters instead of rejecting ordinary browsing.
      *
      * @return array{q: string, status: string, category: string|null, location: string|null, sort: string}
      */
-    private function filtersFrom(Request $request): array
+    private function filtersFrom(Request $request, string $defaultStatus = 'pending'): array
     {
         $q = $request->query('q', $request->query('search'));
         $q = is_string($q) ? trim($q) : '';
@@ -386,7 +529,7 @@ class VendorApplicationController extends Controller
         $rawStatus = $request->query('status');
 
         if ($rawStatus === null) {
-            $status = 'pending';
+            $status = $defaultStatus;
         } elseif (! is_string($rawStatus)) {
             $status = 'all';
         } else {
