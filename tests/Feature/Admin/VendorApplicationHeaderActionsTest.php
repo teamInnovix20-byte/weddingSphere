@@ -64,6 +64,49 @@ class VendorApplicationHeaderActionsTest extends TestCase
         ]);
 
         $response->assertSee('href="'.e($expectedHref).'"', false);
+        $response->assertSee('data-export-link', false);
+        $response->assertSee('data-export-base="'.e(route('admin.vendor-applications.export')).'"', false);
+        $response->assertSee('data-export-has-status="1"', false);
+        $response->assertSee('data-export-initial-q="Royal"', false);
+        $response->assertSee('syncExportLink()', false);
+        $response->assertSee("search.addEventListener('search', syncExportLink)", false);
+        $response->assertSee("exportLink.addEventListener('click', syncExportLink)", false);
+
+        // Without explicit query parameters, has-status stays 0 and initial-q is empty.
+        $bareResponse = $this->get(route('admin.vendor-applications'))->assertOk();
+        $bareResponse->assertSee('data-export-has-status="0"', false);
+        $bareResponse->assertSee('data-export-initial-q=""', false);
+        $bareResponse->assertSee('href="'.e(route('admin.vendor-applications.export')).'"', false);
+    }
+
+    public function test_export_includes_utf8_bom_and_respects_sorting_order(): void
+    {
+        [$older] = $this->makeApplication([
+            'business_name' => 'Older Export Studio',
+            'status' => 'pending',
+            'created_at' => now()->subDays(10),
+        ]);
+        [$newer] = $this->makeApplication([
+            'business_name' => 'Newer Export Studio',
+            'status' => 'pending',
+            'created_at' => now()->subDay(),
+        ]);
+
+        $newestCsv = $this->get(route('admin.vendor-applications.export', ['sort' => 'newest']))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertTrue(str_starts_with($newestCsv, "\xEF\xBB\xBF"), 'CSV export must start with UTF-8 BOM.');
+        $newestRows = $this->parseCsv($newestCsv);
+        $this->assertSame((string) $newer->id, $newestRows[1][0]);
+        $this->assertSame((string) $older->id, $newestRows[2][0]);
+
+        $oldestCsv = $this->get(route('admin.vendor-applications.export', ['sort' => 'oldest']))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertTrue(str_starts_with($oldestCsv, "\xEF\xBB\xBF"), 'CSV export must start with UTF-8 BOM.');
+        $oldestRows = $this->parseCsv($oldestCsv);
+        $this->assertSame((string) $older->id, $oldestRows[1][0]);
+        $this->assertSame((string) $newer->id, $oldestRows[2][0]);
     }
 
     public function test_export_downloads_csv_including_live_and_demo_applications_and_excludes_invalid_origins(): void

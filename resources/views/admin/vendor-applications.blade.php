@@ -82,6 +82,10 @@
             <x-admin.icon name="book-open" :size="14" class="text-muted" /> Application Guidelines
         </button>
         <a href="{{ route('admin.vendor-applications.export', $exportQuery) }}"
+           data-export-link
+           data-export-base="{{ route('admin.vendor-applications.export') }}"
+           data-export-has-status="{{ request()->has('status') ? '1' : '0' }}"
+           data-export-initial-q="{{ $filters['q'] }}"
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="download" :size="14" class="text-muted" /> Export Applications
         </a>
@@ -527,19 +531,72 @@
 <script>
 (function () {
     var form = document.getElementById('appFilters');
+    var exportLink = document.querySelector('[data-export-link]');
+    var initialExportHref = exportLink ? exportLink.getAttribute('href') : null;
+
+    function syncExportLink() {
+        if (!exportLink || !form) return;
+
+        var base = exportLink.dataset.exportBase;
+        if (!base) return;
+
+        var qInput = form.querySelector('#appSearch');
+        var statusInput = form.querySelector('input[name="status"]');
+        var categoryInput = form.querySelector('#appCategory');
+        var locationInput = form.querySelector('#appDistrict');
+        var sortInput = form.querySelector('#appSort');
+
+        var q = qInput ? qInput.value.trim() : '';
+        var category = categoryInput ? categoryInput.value : '';
+        var location = locationInput ? locationInput.value : '';
+        var sort = sortInput ? sortInput.value : 'default';
+        var hasExplicitStatus = exportLink.dataset.exportHasStatus === '1';
+        var searchChanged = q !== (exportLink.dataset.exportInitialQ || '');
+
+        var hasAnySelection = hasExplicitStatus || q !== '' || category !== '' || location !== '' || sort !== 'default' || searchChanged;
+
+        if (!hasAnySelection) {
+            exportLink.setAttribute('href', initialExportHref || base);
+            return;
+        }
+
+        var params = new URLSearchParams();
+        if (hasExplicitStatus && statusInput && statusInput.value) {
+            params.set('status', statusInput.value);
+        } else if (searchChanged && q !== '' && statusInput && statusInput.value) {
+            params.set('status', statusInput.value);
+        }
+
+        if (q !== '') params.set('q', q);
+        if (category !== '') params.set('category', category);
+        if (location !== '') params.set('location', location);
+        if (sort !== '' && sort !== 'default') params.set('sort', sort);
+
+        var queryString = params.toString();
+        exportLink.setAttribute('href', queryString ? base + '?' + queryString : base);
+    }
+
+    if (exportLink) {
+        exportLink.addEventListener('click', syncExportLink);
+    }
 
     if (form) {
         form.querySelectorAll('select').forEach(function (select) {
-            select.addEventListener('change', function () { form.submit(); });
+            select.addEventListener('change', function () {
+                syncExportLink();
+                form.submit();
+            });
         });
 
         var search = document.getElementById('appSearch');
         var searchTimer;
         if (search) {
             search.addEventListener('input', function () {
+                syncExportLink();
                 clearTimeout(searchTimer);
                 searchTimer = setTimeout(function () { form.submit(); }, 500);
             });
+            search.addEventListener('search', syncExportLink);
         }
     }
 
