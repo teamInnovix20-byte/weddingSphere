@@ -184,12 +184,28 @@
                     </div>
                 </div>
 
-                @if ($latestDocument && $latestDocument->review_status === 'changes_requested' && filled($latestDocument->review_note))
+                @if (filled($documentRequestNote ?? null))
                     <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3]/60 px-4 py-3 text-[12px] text-[#7a1f28]">
-                        <p class="text-[10.5px] font-bold uppercase tracking-[.06em] text-[#b3303f]">
-                            Administrator Review Note
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-[10.5px] font-bold uppercase tracking-[.06em] text-[#b3303f]">
+                                Administrator Review Note
+                            </p>
+                            @if ($documentRequestAt ?? null)
+                                <span class="text-[10.5px] font-medium text-[#b3303f]/80">
+                                    Requested {{ $documentRequestAt->format('M j, Y') }}
+                                </span>
+                            @endif
+                        </div>
+                        <p class="mt-1 whitespace-pre-line break-words leading-relaxed">{{ $documentRequestNote }}</p>
+                    </div>
+                @elseif ($application->status === 'pending' && $latestDocument && $latestDocument->review_status === 'submitted')
+                    <div role="status" class="mt-4 rounded-xl border border-gold-ink/20 bg-gold-bg/50 px-4 py-3 text-[12px] text-gold-ink">
+                        <p class="text-[10.5px] font-bold uppercase tracking-[.06em]">
+                            Awaiting Administrator Review
                         </p>
-                        <p class="mt-1 leading-relaxed">{{ $latestDocument->review_note }}</p>
+                        <p class="mt-1 leading-relaxed">
+                            Your latest verification document (Version {{ $latestDocument->version }}) has been submitted and is awaiting administrator review.
+                        </p>
                     </div>
                 @endif
 

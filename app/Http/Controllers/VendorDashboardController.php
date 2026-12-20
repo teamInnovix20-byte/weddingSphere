@@ -86,12 +86,39 @@ class VendorDashboardController extends Controller
             ->first();
 
         $latestDocument = $application?->documents->first();
+        $documentRequestNote = null;
+        $documentRequestAt = null;
+
+        if ($application !== null && $application->status === 'documents_requested') {
+            $latestDocumentRequestEvent = $application->events()
+                ->select(['id', 'vendor_application_id', 'type', 'note', 'created_at'])
+                ->where('type', 'documents_requested')
+                ->whereNotNull('note')
+                ->where('note', '!=', '')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get()
+                ->first(fn ($event) => trim((string) $event->note) !== '');
+
+            if ($latestDocumentRequestEvent !== null) {
+                $documentRequestNote = trim((string) $latestDocumentRequestEvent->note);
+                $documentRequestAt = $latestDocumentRequestEvent->created_at;
+            } elseif ($latestDocument?->review_status === 'changes_requested' && filled($latestDocument->review_note)) {
+                $documentRequestNote = trim((string) $latestDocument->review_note);
+                $documentRequestAt = $latestDocument->reviewed_at;
+            }
+        } elseif ($application?->status === 'pending' && $latestDocument?->review_status === 'changes_requested' && filled($latestDocument->review_note)) {
+            $documentRequestNote = trim((string) $latestDocument->review_note);
+            $documentRequestAt = $latestDocument->reviewed_at;
+        }
 
         return view('vendor.dashboard', [
             'user' => $user,
             'vendor' => $vendor,
             'application' => $application,
             'latestDocument' => $latestDocument,
+            'documentRequestNote' => $documentRequestNote,
+            'documentRequestAt' => $documentRequestAt,
             'isPubliclyVisible' => $vendor->isPubliclyVisible(),
             'modules' => self::MODULES_BY_TYPE[$type],
             'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],

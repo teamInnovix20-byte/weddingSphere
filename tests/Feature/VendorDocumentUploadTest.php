@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
+use App\Services\VendorApplicationDecisionService;
+use App\Services\VendorApplicationDocumentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -282,6 +284,264 @@ class VendorDocumentUploadTest extends TestCase
         $rejectedResponse->assertSee('Not Uploaded');
         $rejectedResponse->assertSee('Document uploads are closed');
         $rejectedResponse->assertDontSee(route('vendor.application.documents.store', $rejected), false);
+    }
+
+    public function test_dashboard_displays_application_level_document_request_instructions_without_document(): void
+    {
+        [$application, , $owner] = $this->makeLive(['status' => 'pending']);
+
+        app(VendorApplicationDecisionService::class)->requestDocuments(
+            $application,
+            null,
+            'Please upload a clear scan of your Business Registration Certificate.',
+        );
+
+        $response = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $response->assertSee('Documents Requested');
+        $response->assertSee('Additional verification documents have been requested for your application.');
+        $response->assertSee('Administrator Review Note');
+        $response->assertSee('Please upload a clear scan of your Business Registration Certificate.');
+        $response->assertSee(route('vendor.application.documents.store', $application), false);
+        $response->assertDontSee('download');
+        $response->assertDontSee('Download');
+    }
+
+    public function test_dashboard_displays_latest_application_level_request_even_when_existing_document_is_accepted(): void
+    {
+        [$application, $vendor, $owner] = $this->makeLive(['status' => 'pending']);
+        $privatePath = 'vendor-docs/applications/'.$application->id.'/accepted-v2-secret.pdf';
+        Storage::disk('local')->put($privatePath, 'accepted-pdf');
+
+        VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $application->id,
+            'version' => 2,
+            'disk' => 'local',
+            'path' => $privatePath,
+            'original_name' => 'old-accepted-br.pdf',
+            'uploaded_by' => $owner->id,
+            'review_status' => 'accepted',
+            'review_note' => 'Previous document accepted.',
+        ]);
+        $vendor->update(['verification_doc_path' => $privatePath]);
+
+        app(VendorApplicationDecisionService::class)->requestDocuments(
+            $application,
+            null,
+            'Please provide the renewed 2026 business registration extract.',
+        );
+
+        $response = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $response->assertSee('Documents Requested');
+        $response->assertSee('Administrator Review Note');
+        $response->assertSee('Please provide the renewed 2026 business registration extract.');
+        $response->assertDontSee('Previous document accepted.');
+        $response->assertDontSee('vendor-docs/applications/'.$application->id);
+        $response->assertDontSee('accepted-v2-secret.pdf');
+        $response->assertDontSee('old-accepted-br.pdf');
+        $response->assertDontSee('download');
+        $response->assertDontSee('Download');
+    }
+
+    public function test_repeated_document_requests_display_only_latest_note_and_preserve_history(): void
+    {
+        [$application, , $owner] = $this->makeLive(['status' => 'pending']);
+        $decisionService = app(VendorApplicationDecisionService::class);
+
+        $decisionService->requestDocuments(
+            $application,
+            null,
+            'First request: upload your NIC front and back.',
+        );
+
+        $this->travel(5)->minutes();
+
+        $decisionService->requestDocuments(
+            $application,
+            null,
+            'Latest request: upload the certified business registration copy.',
+        );
+
+        $events = $application->events()
+            ->where('type', 'documents_requested')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(2, $events);
+        $this->assertSame('First request: upload your NIC front and back.', $events[0]->note);
+        $this->assertSame('Latest request: upload the certified business registration copy.', $events[1]->note);
+
+        $response = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $response->assertSee('Latest request: upload the certified business registration copy.');
+        $response->assertDontSee('First request: upload your NIC front and back.');
+    }
+
+    public function test_individual_document_replacement_note_displays_and_newer_application_request_takes_precedence(): void
+    {
+        [$application, $vendor, $owner] = $this->makeLive(['status' => 'pending']);
+        $v1Path = 'vendor-docs/applications/'.$application->id.'/initial-doc.pdf';
+        Storage::disk('local')->put($v1Path, 'v1-body');
+
+        $v1 = VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $application->id,
+            'version' => 1,
+            'disk' => 'local',
+            'path' => $v1Path,
+            'original_name' => 'initial-doc.pdf',
+            'uploaded_by' => $owner->id,
+            'review_status' => 'submitted',
+        ]);
+        $vendor->update(['verification_doc_path' => $v1Path]);
+
+        app(VendorApplicationDocumentService::class)->requestReplacement(
+            $application,
+            $v1,
+            null,
+            'Document replacement note: the corner stamp is cropped.',
+        );
+
+        $firstResponse = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $firstResponse->assertSee('Replacement Requested');
+        $firstResponse->assertSee('Administrator Review Note');
+        $firstResponse->assertSee('Document replacement note: the corner stamp is cropped.');
+
+        $this->travel(5)->minutes();
+
+        app(VendorApplicationDecisionService::class)->requestDocuments(
+            $application->fresh(),
+            null,
+            'Updated request: submit both the full stamp page and the schedule page.',
+        );
+
+        $secondResponse = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $secondResponse->assertSee('Updated request: submit both the full stamp page and the schedule page.');
+        $secondResponse->assertDontSee('Document replacement note: the corner stamp is cropped.');
+    }
+
+    public function test_after_replacement_upload_dashboard_clears_request_alert_and_shows_awaiting_review(): void
+    {
+        [$application, $vendor, $owner] = $this->makeLive(['status' => 'pending']);
+        $v1Path = 'vendor-docs/applications/'.$application->id.'/v1-to-replace.pdf';
+        Storage::disk('local')->put($v1Path, 'v1-body');
+
+        $v1 = VendorApplicationDocument::factory()->create([
+            'vendor_application_id' => $application->id,
+            'version' => 1,
+            'disk' => 'local',
+            'path' => $v1Path,
+            'original_name' => 'old-br.pdf',
+            'uploaded_by' => $owner->id,
+            'review_status' => 'submitted',
+        ]);
+        $vendor->update(['verification_doc_path' => $v1Path]);
+
+        app(VendorApplicationDecisionService::class)->requestDocuments(
+            $application,
+            null,
+            'Please upload a readable high-resolution scan.',
+        );
+
+        $this->actingAs($owner)
+            ->from(route('vendor.dashboard'))
+            ->post(route('vendor.application.documents.store', $application), [
+                'verification_doc' => UploadedFile::fake()->create('readable-br.pdf', 180, 'application/pdf'),
+            ])
+            ->assertRedirect(route('vendor.dashboard'));
+
+        $this->assertSame('pending', $application->fresh()->status);
+        $this->assertSame('superseded', $v1->fresh()->review_status);
+
+        $v2 = $application->documents()->where('version', 2)->sole();
+        $this->assertSame('submitted', $v2->review_status);
+        $this->assertSame($v1->id, $v2->supersedes_id);
+
+        $response = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $response->assertSee('Submitted');
+        $response->assertSee('Version 2');
+        $response->assertSee('Awaiting Administrator Review');
+        $response->assertSee('Your latest verification document (Version 2) has been submitted and is awaiting administrator review.');
+        $response->assertDontSee('Please upload a readable high-resolution scan.');
+        $response->assertDontSee('Administrator Review Note');
+    }
+
+    public function test_vendor_cannot_see_another_vendors_document_request_instructions(): void
+    {
+        [$otherApplication] = $this->makeLive(['status' => 'pending']);
+        [, , $viewer] = $this->makeLive(['status' => 'pending']);
+
+        app(VendorApplicationDecisionService::class)->requestDocuments(
+            $otherApplication,
+            null,
+            'Confidential instruction exclusively for another vendor.',
+        );
+
+        $response = $this->actingAs($viewer)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $response->assertDontSee('Confidential instruction exclusively for another vendor.');
+        $response->assertDontSee('Administrator Review Note');
+    }
+
+    public function test_dashboard_displays_document_request_instructions_for_owned_demo_application(): void
+    {
+        $owner = User::factory()->create([
+            'name' => 'Demo Owner',
+            'role' => 'vendor',
+        ]);
+        $vendor = Vendor::factory()->create([
+            'user_id' => $owner->id,
+            'verification_status' => 'pending',
+            'activation_status' => 'not_ready',
+        ]);
+        $demoApplication = VendorApplication::factory()
+            ->forVendor($vendor)
+            ->create([
+                'record_origin' => 'application_demo',
+                'status' => 'documents_requested',
+                'business_name' => $vendor->business_name,
+                'owner_name' => $owner->name,
+                'vendor_type' => $vendor->vendor_type,
+                'category' => $vendor->category,
+                'category_label' => $vendor->category_label,
+                'location' => $vendor->location,
+                'location_label' => $vendor->location_label,
+            ]);
+
+        $demoApplication->events()->create([
+            'type' => 'documents_requested',
+            'from_status' => 'pending',
+            'to_status' => 'documents_requested',
+            'actor_name' => 'System Administrator',
+            'actor_role' => 'admin',
+            'note' => 'Demo instruction: upload your updated trade licence.',
+        ]);
+
+        $response = $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk();
+
+        $response->assertSee('Documents Requested');
+        $response->assertSee('Administrator Review Note');
+        $response->assertSee('Demo instruction: upload your updated trade licence.');
     }
 
     /**
