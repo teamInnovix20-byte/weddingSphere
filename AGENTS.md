@@ -235,35 +235,44 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 
 ---
 
-## 5. State of Implementation
+## 5. Progress Tracker
 
-### Completed (Frontend Ready & Routed)
-- [x] **User Dashboard Navigation**: Fully integrated sidebar with dynamic active states.
-- [x] **Workspace Overview**: Countdown clock, KPI widgets, task progress, event timeline.
-- [x] **My Weddings**: Multi-ceremony itinerary manager with progress milestones.
-- [x] **Guest List & RSVP Command Center (Backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, server-side filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
-- [x] **Public Guest RSVP (Backend)**: Token-authenticated invitation page, live open telemetry, per-guest attendance/dietary/accessibility capture, declined-household handling and throttled submit route.
-- [x] **Digital Invitation Studio (Backend)**: No-code, block-based editor with 6 starter presets, 12 block types, 3 languages, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live authenticated preview, publish/unpublish snapshot workflow, image uploads and a seeded published demo design.
-- [x] **Studio Polish**: curated colour picker component (in-app popover with 36 swatches, saturation/brightness square, hue rail and hex field), accent-tint large surfaces with flat editorial itinerary rows, collapsible block cards with remembered state, and preview scroll preserved across autosaves.
-- [x] **Invitation Dispatch & Telemetry**: Postmark / AWS SES bounce diagnostics, delivery telemetry.
-- [x] **Wedding Checklist**: Auspicious Nekath timeline engine, task checklists with priority tags.
-- [x] **Budget & Expenses Hub**: Allocation rings, financial ledger, escrow milestone tracking.
-- [x] **Budget Nuptial Recommendations**: Package intelligence matching budgets to wedding sectors.
-- [x] **My Bookings & Reservations**: Vendor reservation cards, status badges, contract summaries.
-- [x] **Escrow Checkout & Payment**: 3D-Secure / CEFT / QR payment modal simulation.
-- [x] **Certified Tax Invoices & Ledger**: RAMIS / IRD compliant invoice voucher presentation.
-- [x] **Artisan Review Submission**: Nekath punctuality and artistry multi-criteria evaluation form.
-- [x] **Artisan Messaging Hub**: Real-time chat layout with contract dossiers and emergency dispatch.
-- [x] **Notifications & Telemetry Center**: Actionable feed for escrow releases, RSVPs, and alerts.
-- [x] **Explore Vendors Directory**: Client-side search, category filters, and detail preview modal.
-- [x] **Unified Login & Portal Selector**: Bride/Groom vs Vendor role selector.
+_Last updated: 21 Dec 2026_
 
-### Pending / Backend Implementation Needed
-- [ ] **Remaining Domain Schemas**: Relational schemas for the rest of the workspace (`events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages`). Couple auth is wired (`LoginController` + `auth` middleware on `/workspace/*`); the guest and invitation domains are complete.
-- [ ] **Invitation Design Modes**: `card` (uploaded finished card image) and `upload` (zipped static build rendered in a sandboxed iframe with a `postMessage` guest-data bridge) are planned. Custom uploads need an admin review queue before they can be published; drag-and-drop canvas editing is also deferred.
-- [ ] **Live Payment Gateway**: Connecting Stripe / Commercial Bank IPG / LankaPay APIs.
-- [ ] **Live Communications**: Connecting Postmark / AWS SES and WhatsApp Cloud API for dispatch (telemetry columns update, no provider calls yet).
-- [ ] **PDF Generation**: Implementing server-side PDF exports for invoices and reports.
+**Finished** = shipped and tested · **In Progress** = active work · **On Hold** = designed, paused · **Upcoming** = approved, not started.
+
+### Finished
+- [x] **Auth, portals & account settings**: login, couple/vendor registration, portal selector, profile and account settings pages.
+- [x] **Workspace overview, weddings, checklist, budget, bookings, messages, notifications (UI)**: routed couple dashboard pages; several still render sample data (see Upcoming).
+- [x] **Guest management (backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
+- [x] **Public guest RSVP (backend)**: token-authenticated invitation page, open counting, per-guest attendance/dietary/accessibility capture, declined-household handling, throttled submit route.
+- [x] **Digital invitation studio (backend)**: no-code block editor, 6 presets, 12 block types, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live preview, publish/unpublish snapshot workflow, image uploads, seeded published demo design.
+- [x] **Studio polish**: curated 36-swatch colour picker, accent-tint large surfaces, editorial itinerary rows, collapsible block cards, preview scroll retention.
+- [x] **Vendor directory, profiles & inquiries**: vendor exploration, search/filters, reviews, signed-in/guest inquiry submission, vendor dashboard inquiry accept/decline with availability lock.
+- [x] **Admin audit ledger**: real audit records, hash-chain verification, CSV export.
+- [x] **Admin preview screens**: overview, analytics, vendor applications, categories (view-only).
+- [x] **Marketing & help**: landing page, About, Help & FAQ, live vendor counts on landing.
+
+### In Progress
+- [ ] **Notifications (couple-side in-app)**: database notifications, RSVP submitted/updated triggers, real notification center (filters, mark read/read-all), topbar bell and sidebar unread badge, plain-language copy. No vendor-side or preference work in this slice.
+
+### On Hold
+- [ ] **Invitation email delivery**: Postmark mailer, queued `SendInvitationEmail`, dispatch monitor wiring, Postmark webhook. Paused until deployment and a sending domain are sorted; dev fallback plan is Mailjet free (no domain) if needed.
+- [ ] **Multi-language invitations**: cover language switcher, `translations` JSONB + `source_hash`, Azure batch translation, `lang/{en,si,ta}`. Design agreed; deferred by product decision.
+
+### Upcoming
+- [ ] **Admin guard** — `users.role` exists but `/admin/*` is unauthenticated (audit CSV exposes live data); add admin middleware and tests.
+- [ ] **Invitation card upload mode** — uploaded finished card image, admin review queue before publish.
+- [ ] **Static build upload mode** — zipped HTML in a sandboxed iframe with a `postMessage` bridge.
+- [ ] **In-house design requests** — premium custom-quote flow, admin-created designs.
+- [ ] **Remaining workspace schemas** — `events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages` (currently sample data in views).
+- [ ] **Vendor portal notifications** — owned by the vendor dashboard member; couple-side notifications must not depend on it.
+- [ ] **Artisan chat** — polling-first couple↔vendor messaging with attachments and unread state.
+- [ ] **Notification preferences** — wire the existing `/setting/notifications` matrix once email and chat channels exist.
+- [ ] **Live integrations** — Stripe/LankaPay, Postmark/SES/WhatsApp, PDF exports.
+
+### Frontend-only pages (sample data)
+- [ ] **Wedding checklist**, **Budget & expenses**, **Bookings/checkout/invoices/review**, **Messages**, **Notifications preferences** are routed and styled but not persisted yet. The notifications center is being moved to real data in the current slice.
 
 ---
 
