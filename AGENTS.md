@@ -19,7 +19,7 @@ WeddingSphere is a modern Laravel web application tailored for multi-day, herita
   * Display Sans: `Instrument Sans` (via Bunny fonts)
 * **Icons:** In-house blade SVGs (`<x-ws.icon>` and `<x-icon>`), no heavy icon packages required.
 * **JavaScript:** Lightweight vanilla JS modules (`resources/js/`) for interactive widgets, filters, dynamic counters, and popups.
-* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Guest management and the digital invitation studio are fully persisted (see §3.2–3.3); the remaining workspace modules (bookings, budget, checklist, messages) still render sample datasets embedded in views/controllers.
+* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Guest management, the digital invitation studio and couple-side in-app notifications are fully persisted (see §3.2–3.5); the remaining workspace modules (bookings, budget, checklist, messages) still render sample datasets embedded in views/controllers.
 
 ---
 
@@ -38,6 +38,7 @@ weddingSphere/
 │   │   ├── InvitationStudioController.php # No-code invitation editor actions
 │   │   ├── MyBookingsController.php       # Vendor reservations & contract ledger
 │   │   ├── MyWeddingsController.php       # Multi-day ceremony & itinerary listing
+│   │   ├── NotificationController.php     # Couple notification center (filters, read, open)
 │   │   ├── PortalController.php           # Portal selector (Couple vs Vendor)
 │   │   └── WorkspaceController.php        # Core couple workspace & dashboard pages
 │   ├── Http/Requests/                     # Guest party / table / RSVP / invitation schema requests
@@ -47,14 +48,17 @@ weddingSphere/
 │   │   ├── GuestTable.php                 # Seating table
 │   │   ├── InvitationAsset.php            # Uploaded invitation image
 │   │   ├── InvitationDesign.php           # Draft + published invitation schema
-│   │   ├── User.php                       # Base Eloquent user model
+│   │   ├── User.php                       # Base Eloquent user model (Notifiable)
 │   │   └── Wedding.php                    # Wedding + guest + invitation relations
+│   ├── Notifications/
+│   │   ├── WorkspaceNotification.php      # Base database notification + payload shape
+│   │   └── RsvpReceived.php               # RSVP confirmed / declined / updated payload
 │   ├── Policies/                          # GuestPartyPolicy, GuestTablePolicy
 │   └── Invitations/                       # BlockRegistry, PresetRegistry, InvitationDesignService
 ├── database/
 │   ├── factories/                         # Guest, GuestParty, GuestTable, Wedding factories
 │   ├── migrations/                        # Database schema migrations
-│   └── seeders/                           # DatabaseSeeder, GuestSeeder, InvitationDesignSeeder
+│   └── seeders/                           # DatabaseSeeder, GuestSeeder, InvitationDesignSeeder, NotificationSeeder
 ├── public/
 │   ├── build/                             # Compiled Vite assets (CSS/JS)
 │   └── images/                            # Static imagery, mock vendors, event photos
@@ -160,7 +164,10 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 | **Invoices & Tax Ledger** | `/workspace/bookings/invoices` | `workspace.bookings.invoices` | `WorkspaceController@invoices` |
 | **Artisan Review** | `/workspace/bookings/review` | `workspace.bookings.review` | `WorkspaceController@review` |
 | **Messages Hub** | `/workspace/messages` | `workspace.messages` | `WorkspaceController@messages` |
-| **Notifications Center** | `/workspace/notifications` | `workspace.notifications` | `WorkspaceController@notifications` |
+| **Notifications Center** | `/workspace/notifications` | `workspace.notifications` | `NotificationController@index` |
+| **Mark Notification Read** | `PATCH /workspace/notifications/{notification}/read` | `workspace.notifications.read` | `NotificationController@read` |
+| **Open Notification** | `POST /workspace/notifications/{notification}/open` | `workspace.notifications.open` | `NotificationController@open` |
+| **Mark All Read** | `POST /workspace/notifications/read-all` | `workspace.notifications.read-all` | `NotificationController@readAll` |
 | **Digital Invitation Studio** | `/workspace/guests/invitation-studio` | `workspace.guests.studio` | `InvitationStudioController@index` |
 | **Studio Draft Autosave** | `PATCH /workspace/guests/invitation-studio/draft` | `workspace.guests.studio.draft` | `InvitationStudioController@saveDraft` |
 | **Studio Preview** | `/workspace/guests/invitation-studio/preview` | `workspace.guests.studio.preview` | `InvitationStudioController@preview` |
@@ -172,6 +179,18 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 | **Public Guest RSVP** | `/invitation/{token}` | `guest.invitation` | `GuestInvitationController@show` |
 | **Submit RSVP** | `POST /invitation/{token}/rsvp` | `guest.invitation.rsvp` | `GuestInvitationController@submit` |
 | **Expired Invitation** | `/invitation/expired` | `guest.invitation.expired` | `GuestInvitationController@expired` |
+
+### 3.5. In-App Notifications
+Couple-side notifications use Laravel's built-in database channel (`User` already uses `Notifiable`):
+
+* **Table** — `notifications` (`uuid` PK, `type`, `notifiable_type`/`notifiable_id`, `data` JSON, nullable `read_at`, timestamps, unread index). Access via `$user->notifications()` / `$user->unreadNotifications()`.
+* **Payload** (`WorkspaceNotification`, base class) — `category` (`guests|bookings|messages|system`), `tone` (`green|red|wine|gold`), `icon`, `tag`, `title`, `body` (plain text, escaped in views), `reference`, `action_label`, `action_url`, `wedding_id`, `meta`. Concrete notifications live in `app/Notifications/`.
+* **Current trigger** — `GuestInvitationController@submit` dispatches `RsvpReceived` to the wedding owner after commit. Variant is `confirmed` (green "Attending"), `declined` (wine "Declined") or `updated` (gold "RSVP Updated" when the household resubmits with changed answers). `RsvpReceived::signatureFor()` fingerprints the household's answers; identical resubmissions create no duplicate. `meta.party_id` and `meta.signature` support dedupe.
+* **Controller & scoping** — `NotificationController` keeps the index route name `workspace.notifications` (the dashboard bell uses it). Every query is scoped to `$request->user()->notifications()`, so another user's notification ID returns 404. `open` marks read then redirects only to a same-host `action_url` (otherwise falls back to the center).
+* **UI** — `resources/views/workspace/notifications.blade.php` is fully data-driven: category tabs (All + RSVP Replies always; Bookings/Messages/System appear once such notifications exist), server-side category & `unread=1` filters, pagination (`vendor.pagination.ws`), mark-read/mark-all-read/open forms, real stat cards. Copy is plain language; the old static dispatch-channel toggles and sample cards were removed (preferences live on `/setting/notifications`).
+* **Badges** — `AppServiceProvider` shares `unreadNotificationCount` with `layouts.dashboard` and `partials.userdashboardnav` via a view composer; the topbar bell renders `data-bell-count` (hidden at zero) and the sidebar Notifications item renders `data-sidebar-unread`. The sidebar item uses `@section('nav', 'Notifications')`.
+* **Seeder** — `NotificationSeeder` (called by `DatabaseSeeder` after `GuestSeeder`) builds demo RSVP notifications from actual seeded households with RSVP answers, mixing read/unread and timestamps. It skips when notifications already exist.
+* **Not included yet** — vendor-side inbox, booking/message notifications, real-time polling, notification preferences, email. New categories automatically light up their tab and are styled by the same tone maps.
 
 ---
 
@@ -243,18 +262,19 @@ _Last updated: 21 Dec 2026_
 
 ### Finished
 - [x] **Auth, portals & account settings**: login, couple/vendor registration, portal selector, profile and account settings pages.
-- [x] **Workspace overview, weddings, checklist, budget, bookings, messages, notifications (UI)**: routed couple dashboard pages; several still render sample data (see Upcoming).
+- [x] **Workspace overview, weddings, checklist, budget, bookings, messages (UI)**: routed couple dashboard pages; several still render sample data (see Upcoming).
 - [x] **Guest management (backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
 - [x] **Public guest RSVP (backend)**: token-authenticated invitation page, open counting, per-guest attendance/dietary/accessibility capture, declined-household handling, throttled submit route.
 - [x] **Digital invitation studio (backend)**: no-code block editor, 6 presets, 12 block types, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live preview, publish/unpublish snapshot workflow, image uploads, seeded published demo design.
 - [x] **Studio polish**: curated 36-swatch colour picker, accent-tint large surfaces, editorial itinerary rows, collapsible block cards, preview scroll retention.
+- [x] **Notifications (couple-side in-app)**: `notifications` table + database channel, `RsvpReceived` notification on guest RSVP submit/update (confirmed/declined/updated variants, resubmission dedupe), real notification center with category/unread filters, pagination, mark read/read-all/open, topbar bell and sidebar unread badges, `NotificationSeeder`, plain-language copy, feature tests.
 - [x] **Vendor directory, profiles & inquiries**: vendor exploration, search/filters, reviews, signed-in/guest inquiry submission, vendor dashboard inquiry accept/decline with availability lock.
 - [x] **Admin audit ledger**: real audit records, hash-chain verification, CSV export.
 - [x] **Admin preview screens**: overview, analytics, vendor applications, categories (view-only).
 - [x] **Marketing & help**: landing page, About, Help & FAQ, live vendor counts on landing.
 
 ### In Progress
-- [ ] **Notifications (couple-side in-app)**: database notifications, RSVP submitted/updated triggers, real notification center (filters, mark read/read-all), topbar bell and sidebar unread badge, plain-language copy. No vendor-side or preference work in this slice.
+- _Nothing active right now — chat is the next planned feature._
 
 ### On Hold
 - [ ] **Invitation email delivery**: Postmark mailer, queued `SendInvitationEmail`, dispatch monitor wiring, Postmark webhook. Paused until deployment and a sending domain are sorted; dev fallback plan is Mailjet free (no domain) if needed.
@@ -272,7 +292,7 @@ _Last updated: 21 Dec 2026_
 - [ ] **Live integrations** — Stripe/LankaPay, Postmark/SES/WhatsApp, PDF exports.
 
 ### Frontend-only pages (sample data)
-- [ ] **Wedding checklist**, **Budget & expenses**, **Bookings/checkout/invoices/review**, **Messages**, **Notifications preferences** are routed and styled but not persisted yet. The notifications center is being moved to real data in the current slice.
+- [ ] **Wedding checklist**, **Budget & expenses**, **Bookings/checkout/invoices/review**, **Messages**, **Notification preferences** are routed and styled but not persisted yet. The notifications center now renders real data.
 
 ---
 

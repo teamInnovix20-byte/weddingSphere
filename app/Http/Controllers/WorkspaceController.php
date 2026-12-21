@@ -21,5 +21,4 @@ class WorkspaceController extends Controller
     public function review(): View                  { return view('workspace.bookings.review'); }
 
     public function messages(): View                { return view('workspace.messages.index'); }
-    public function notifications(): View           { return view('workspace.notifications'); }
 }

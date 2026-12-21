@@ -6,6 +6,7 @@ use App\Http\Controllers\GuestTableController;
 use App\Http\Controllers\InvitationStudioController;
 use App\Http\Controllers\MyBookingsController;
 use App\Http\Controllers\MyWeddingsController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
@@ -70,7 +71,11 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     });
 
     Route::get('/messages', [WorkspaceController::class, 'messages'])->name('messages');
-    Route::get('/notifications', [WorkspaceController::class, 'notifications'])->name('notifications');
+
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
+    Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::post('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
 
     // Reports (frontend only)
     Route::prefix('reports')->name('reports.')->group(function () {

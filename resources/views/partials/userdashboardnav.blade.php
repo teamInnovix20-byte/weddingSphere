@@ -68,6 +68,7 @@
                 ['name' => 'Guest Management', 'icon' => 'users', 'url' => $link('workspace.guests')],
                 ['name' => 'Wishlist', 'icon' => 'heart', 'url' => '#'],
                 ['name' => 'Messages', 'icon' => 'mail', 'url' => $link('workspace.messages')],
+                ['name' => 'Notifications', 'icon' => 'bell', 'url' => $link('workspace.notifications')],
                 ['name' => 'Reports', 'icon' => 'file-text', 'url' => $link('workspace.reports.index')],
                 ['name' => 'My Profile', 'icon' => 'user', 'url' => $link('profile.show')],
                 ['name' => 'Settings', 'icon' => 'settings', 'url' => url('/settings')],
@@ -103,6 +104,8 @@
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
                     @elseif ($item['name'] === 'Messages')
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+                    @elseif ($item['name'] === 'Notifications')
+                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                     @elseif ($item['name'] === 'Reports')
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     @elseif ($item['name'] === 'My Profile')
@@ -114,6 +117,12 @@
                     @endif
                 </span>
                 <span class="sidebar-expanded-text truncate transition-opacity duration-200">{{ $item['name'] }}</span>
+
+                @if ($item['name'] === 'Notifications' && ($unreadNotificationCount ?? 0) > 0)
+                    <span data-sidebar-unread class="sidebar-expanded-text ml-auto inline-flex min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-[18px] {{ $isActive ? 'bg-white text-wine-dark' : 'bg-[#c43d4b] text-white' }}">
+                        {{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}
+                    </span>
+                @endif
 
                 {{-- Hover Tooltip for Collapsed Icon Mode --}}
                 <span class="sidebar-tooltip">
