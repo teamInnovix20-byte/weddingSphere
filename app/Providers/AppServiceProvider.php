@@ -20,8 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Unread notification badge for the dashboard topbar bell and sidebar item.
-        View::composer(['layouts.dashboard', 'partials.userdashboardnav'], function ($view): void {
+        // Unread notification badge for the dashboard topbar bell.
+        View::composer('layouts.dashboard', function ($view): void {
             $user = auth()->user();
 
             $view->with('unreadNotificationCount', $user ? $user->unreadNotifications()->count() : 0);

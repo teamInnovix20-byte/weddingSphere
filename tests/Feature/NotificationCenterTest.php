@@ -316,7 +316,7 @@ class NotificationCenterTest extends TestCase
         $this->assertNull($notification->fresh()->read_at);
     }
 
-    public function test_topbar_bell_and_sidebar_show_the_real_unread_count(): void
+    public function test_topbar_bell_shows_the_real_unread_count(): void
     {
         $user = User::factory()->create(['role' => 'couple']);
         Wedding::factory()->create(['user_id' => $user->id]);
@@ -328,7 +328,8 @@ class NotificationCenterTest extends TestCase
             ->get(route('workspace.notifications'))
             ->assertOk()
             ->assertSee('data-bell-count', false)
-            ->assertSee('data-sidebar-unread', false)
+            ->assertDontSee('data-sidebar-unread', false)
+            ->assertDontSee('data-nav-name="Notifications"', false)
             ->assertSee('aria-label="Notifications (2 unread)"', false);
 
         $first->markAsRead();
