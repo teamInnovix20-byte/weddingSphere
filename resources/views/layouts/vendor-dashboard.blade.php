@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Vendor Portal — WeddingSphere')</title>
 
     <link rel="icon" href="{{ asset('images/logo.png') }}" type="image/png">
@@ -117,11 +118,15 @@
                     Help &amp; FAQ
                 </a>
 
-                <x-ws.btn variant="primary" size="sm" href="#master-availability" icon="plus" class="hidden sm:inline-flex">
+                @php
+                    $topbarDashboardBase = request()->routeIs('vendor.dashboard') ? '' : route('vendor.dashboard');
+                @endphp
+
+                <x-ws.btn variant="primary" size="sm" href="{{ $topbarDashboardBase }}#master-availability" icon="plus" class="hidden sm:inline-flex">
                     Block Date / Add Item
                 </x-ws.btn>
 
-                <a href="#incoming-inquiries-heading"
+                <a href="{{ $topbarDashboardBase }}#incoming-inquiries-heading"
                    class="relative rounded-full p-2 text-muted hover:bg-chip hover:text-wine transition cursor-pointer"
                    aria-label="Inquiries" title="Pending Inquiries">
                     <x-ws.icon name="bell" :size="17" />
