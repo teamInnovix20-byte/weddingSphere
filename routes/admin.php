@@ -55,9 +55,11 @@ Route::post('/admin/vendor-applications/{application}/activation-checks/{area}',
 Route::post('/admin/vendor-applications/{application}/activate', [VendorActivationController::class, 'activate'])
     ->name('admin.vendor-applications.activate');
 
-// User management: live directory, monitoring profiles and account status actions.
+// User management: live directory, monitoring profiles, CSV export and account status actions.
 Route::get('/admin/users', [UserManagementController::class, 'index'])
     ->name('admin.users');
+Route::get('/admin/users/export', [UserManagementController::class, 'export'])
+    ->name('admin.users.export');
 Route::get('/admin/users/{user}', [UserManagementController::class, 'show'])
     ->whereNumber('user')
     ->name('admin.users.show');

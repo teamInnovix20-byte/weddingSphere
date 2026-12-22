@@ -47,6 +47,7 @@ class UserAccountStatusTest extends TestCase
 
             $response->assertRedirect(route('admin.users.show', $target->getKey()));
             $response->assertSessionHas('status');
+            $this->assertAuthenticatedAs($admin);
 
             $target->refresh();
             $this->assertSame($to, $target->account_status);
@@ -78,6 +79,31 @@ class UserAccountStatusTest extends TestCase
         $this->assertSame(5, UserAccountStatusHistory::query()->count());
         $this->assertSame(5, AuditLog::query()->count());
         $this->assertTrue(app(AuditLogger::class)->verifyChain()['valid']);
+    }
+
+    public function test_admin_status_update_redirects_with_success_and_keeps_admin_signed_in(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Status Admin']);
+        $couple = User::factory()->create(['role' => 'couple', 'name' => 'Anne & John']);
+
+        $response = $this->actingAs($admin)
+            ->post(route('admin.users.status.update', $couple->getKey()), [
+                'status' => User::ACCOUNT_STATUS_SUSPENDED,
+                'reason' => 'Verified issue.',
+            ]);
+
+        $response->assertRedirect(route('admin.users.show', $couple->getKey()));
+        $response->assertSessionHas('status', 'Anne & John is now Suspended.');
+        $this->assertAuthenticatedAs($admin);
+
+        $this->get(route('admin.users.show', $couple->getKey()))
+            ->assertOk()
+            ->assertSee('Anne &amp; John is now Suspended.', false)
+            ->assertSee('Anne &amp; John', false)
+            ->assertDontSee('Anne &amp;amp; John', false)
+            ->assertSee('Reactivate Account')
+            ->assertSee('Deactivate Account');
+        $this->assertAuthenticatedAs($admin);
     }
 
     public function test_reason_is_required_and_length_limited(): void

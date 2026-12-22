@@ -35,6 +35,8 @@
         'icon' => 'shield',
     ];
     $isAdmin = $account->role === 'admin';
+    $viewer = auth()->user();
+    $canManageStatus = $viewer instanceof \App\Models\User && $viewer->isAdmin();
     $transitions = $account->availableStatusTransitions();
     $verified = $account->email_verified_at !== null;
     $roleLabel = $account->accountTypeLabel();
@@ -45,7 +47,8 @@
 
         $parts = array_values(array_filter(
             $parts,
-            fn (string $part): bool => ! in_array(mb_strtolower($part), $skip, true),
+            fn (string $part): bool => ! in_array(mb_strtolower($part), $skip, true)
+                && preg_match('/\p{L}/u', $part) === 1,
         ));
 
         $letters = '';
@@ -79,7 +82,7 @@
     {{-- ============ Breadcrumb + title + actions ============ --}}
     <x-admin.page-header
         crumb="User Management"
-        title="{{ $account->name }}"
+        :title="$account->name"
         description="Read-only account profile with linked records, status history and system activity.">
         <x-slot:badge>
             <span class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[9px] font-bold {{ $status['class'] }}">
@@ -92,7 +95,9 @@
             <x-admin.icon name="chevron-left" :size="13" /> Back to Users
         </a>
 
-        @if (! $isAdmin)
+        @if ($isAdmin)
+            <span class="inline-flex h-8 items-center rounded-lg bg-chip px-3.5 text-[11px] font-semibold text-muted">Monitoring only</span>
+        @elseif ($canManageStatus)
             @foreach ($transitions as $targetStatus)
                 @php
                     $actionLabel = match ($targetStatus) {
@@ -117,7 +122,7 @@
                 </button>
             @endforeach
         @else
-            <span class="inline-flex h-8 items-center rounded-lg bg-chip px-3.5 text-[11px] font-semibold text-muted">Monitoring only</span>
+            <span class="inline-flex h-8 items-center rounded-lg bg-chip px-3.5 text-[11px] font-semibold text-muted">Admin sign-in required to change status</span>
         @endif
     </x-admin.page-header>
 
@@ -413,7 +418,7 @@
 
 </div>
 
-@if (! $isAdmin && count($transitions) > 0)
+@if ($canManageStatus && ! $isAdmin && count($transitions) > 0)
     {{-- ============ Account status confirmation dialog ============ --}}
     <x-admin.dialog
         id="accountStatusDialog"
@@ -459,7 +464,7 @@
 @endsection
 
 @push('scripts')
-@if (! $isAdmin && count($transitions) > 0)
+@if ($canManageStatus && ! $isAdmin && count($transitions) > 0)
 <script>
 (function () {
     var dialog = document.getElementById('accountStatusDialog');

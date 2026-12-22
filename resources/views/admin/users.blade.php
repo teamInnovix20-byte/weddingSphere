@@ -58,13 +58,22 @@
         'to' => $filters['to'],
     ], fn ($value) => $value !== null && $value !== '');
 
+    $exportQuery = array_filter([
+        'q' => $filters['q'] !== '' ? $filters['q'] : null,
+        'type' => $filters['type'] !== 'all' ? $filters['type'] : null,
+        'status' => $filters['status'] !== 'all' ? $filters['status'] : null,
+        'from' => $filters['from'],
+        'to' => $filters['to'],
+    ], fn ($value) => $value !== null && $value !== '');
+
     $initials = function (?string $name): string {
         $parts = preg_split('/\s+/', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $skip = ['dr.', 'dr', 'mr.', 'mr', 'mrs.', 'mrs', 'ms.', 'ms', 'prof.', 'prof'];
 
         $parts = array_values(array_filter(
             $parts,
-            fn (string $part): bool => ! in_array(mb_strtolower($part), $skip, true),
+            fn (string $part): bool => ! in_array(mb_strtolower($part), $skip, true)
+                && preg_match('/\p{L}/u', $part) === 1,
         ));
 
         $letters = '';
@@ -74,6 +83,9 @@
 
         return $letters !== '' ? $letters : 'WS';
     };
+
+    $viewer = auth()->user();
+    $canManageStatus = $viewer instanceof \App\Models\User && $viewer->isAdmin();
 @endphp
 
 <div>
@@ -88,6 +100,11 @@
                 <x-admin.icon name="shield-user" :size="10" /> Account Status
             </span>
         </x-slot:badge>
+
+        <a href="{{ route('admin.users.export', $exportQuery) }}"
+           class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
+            <x-admin.icon name="download" :size="14" class="text-muted" /> Export Users
+        </a>
     </x-admin.page-header>
 
     @if (session('status'))
@@ -107,6 +124,20 @@
             </ul>
         </div>
     @endif
+
+    @unless ($canManageStatus)
+        <div class="mt-3.5 flex items-start gap-2 rounded-xl bg-white px-4 py-3 text-[11px] font-medium text-muted ring-1 ring-line/70">
+            <x-admin.icon name="shield" :size="14" class="mt-px shrink-0 text-gold-ink" />
+            <span>
+                @auth
+                    You are signed in as a {{ auth()->user()->accountTypeLabel() }} account. Sign in with an Admin account to suspend, deactivate or reactivate accounts.
+                @else
+                    Read-only admin preview. Sign in with an Admin account to suspend, deactivate or reactivate accounts.
+                @endauth
+                <a href="{{ route('login') }}" class="font-semibold text-wine underline decoration-wine/30 underline-offset-2 transition hover:text-wine-dark">Sign in as Admin</a>
+            </span>
+        </div>
+    @endunless
 
     {{-- ============ Live summary cards ============ --}}
     <section class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7" aria-label="User summary">
@@ -289,15 +320,17 @@
                     </div>
 
                     {{-- actions --}}
-                    <div class="flex flex-wrap items-center gap-1.5 xl:justify-end">
+                    <div class="flex flex-wrap items-center gap-1.5 xl:flex-nowrap xl:justify-end">
                         <a href="{{ route('admin.users.show', $account->getKey()) }}"
+                           aria-label="View profile for {{ $account->name }}"
+                           title="View profile"
                            class="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-white px-2 text-[9.5px] font-bold text-wine-dark shadow-[0_1px_3px_rgba(92,19,46,.12)] ring-1 ring-line/60 transition hover:-translate-y-0.5 hover:shadow-md">
-                            View Profile <x-admin.icon name="eye" :size="12" />
+                            View <x-admin.icon name="eye" :size="12" />
                         </a>
 
                         @if ($isAdmin)
-                            <span class="shrink-0 whitespace-nowrap rounded-md bg-chip px-2 py-1 text-[9px] font-semibold text-muted">Monitoring only</span>
-                        @else
+                            <span class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md bg-chip px-2 text-[9px] font-semibold text-muted">Monitoring only</span>
+                        @elseif ($canManageStatus)
                             @foreach ($transitions as $targetStatus)
                                 @php
                                     $actionLabel = match ($targetStatus) {

@@ -144,6 +144,43 @@ class UserProfileTest extends TestCase
         $response->assertViewHas('vendors', fn ($vendors): bool => $vendors->count() === 2);
     }
 
+    public function test_profile_title_escapes_ampersands_once_and_non_admin_viewers_are_read_only(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $couple = User::factory()->create(['role' => 'couple', 'name' => 'Anne & John']);
+        $otherCouple = User::factory()->create(['role' => 'couple', 'name' => 'Other Couple']);
+
+        $this->get(route('admin.users.show', $couple->getKey()))
+            ->assertOk()
+            ->assertSee('Anne &amp; John', false)
+            ->assertDontSee('Anne &amp;amp; John', false)
+            ->assertDontSee('data-status="', false)
+            ->assertSee('Admin sign-in required to change status');
+
+        $this->actingAs($otherCouple)
+            ->get(route('admin.users.show', $couple->getKey()))
+            ->assertOk()
+            ->assertSee('Anne &amp; John', false)
+            ->assertDontSee('data-status="', false)
+            ->assertSee('Admin sign-in required to change status');
+
+        $this->actingAs($admin)
+            ->get(route('admin.users.show', $couple->getKey()))
+            ->assertOk()
+            ->assertSee('Anne &amp; John', false)
+            ->assertDontSee('Anne &amp;amp; John', false)
+            ->assertSee('data-status="suspended"', false)
+            ->assertSee('data-status="deactivated"', false);
+
+        $directory = $this->actingAs($admin)
+            ->get(route('admin.users'))
+            ->assertOk()
+            ->assertSee('data-user="Anne &amp; John"', false)
+            ->assertDontSee('Anne &amp;amp; John', false)
+            ->getContent();
+        $this->assertMatchesRegularExpression('/>\s*AJ\s*</', $directory);
+    }
+
     public function test_admin_profile_is_monitoring_only_and_has_no_status_actions(): void
     {
         $admin = User::factory()->create([

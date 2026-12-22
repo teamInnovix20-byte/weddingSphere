@@ -13,12 +13,12 @@ class UserManagementDirectoryTest extends TestCase
 
     public function test_directory_renders_live_summary_cards_tabs_and_accounts(): void
     {
-        User::factory()->create(['role' => 'admin', 'name' => 'Admin Monitor']);
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Admin Monitor']);
         User::factory()->create(['role' => 'couple', 'name' => 'Active Couple']);
         User::factory()->suspended()->create(['role' => 'vendor', 'name' => 'Suspended Vendor']);
         User::factory()->deactivated()->create(['role' => 'couple', 'name' => 'Deactivated Couple']);
 
-        $response = $this->get(route('admin.users'));
+        $response = $this->actingAs($admin)->get(route('admin.users'));
 
         $response->assertOk()
             ->assertViewIs('admin.users')
@@ -31,7 +31,7 @@ class UserManagementDirectoryTest extends TestCase
             ->assertSee('Vendors')
             ->assertSee('Admin Accounts')
             ->assertSee('All Accounts')
-            ->assertSee('View Profile')
+            ->assertSee('aria-label="View profile for Active Couple"', false)
             ->assertSee('Monitoring only')
             ->assertSee('Email verified');
 
@@ -204,7 +204,7 @@ class UserManagementDirectoryTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'name' => 'Protected Admin']);
         $couple = User::factory()->create(['role' => 'couple', 'name' => 'Manageable Couple']);
 
-        $response = $this->get(route('admin.users'))->assertOk();
+        $response = $this->actingAs($admin)->get(route('admin.users'))->assertOk();
         $html = $response->getContent();
 
         $this->assertStringNotContainsString('data-user="'.$admin->name.'"', $html);
@@ -216,6 +216,39 @@ class UserManagementDirectoryTest extends TestCase
         $this->assertSame(2, substr_count($html, 'data-user="'.$couple->name.'"'));
         $this->assertStringNotContainsString('Suspend '.$admin->name, $html);
         $this->assertStringNotContainsString('Deactivate '.$admin->name, $html);
+
+        // Compact desktop action controls stay on one line without wrapping.
+        $this->assertStringContainsString('xl:flex-nowrap', $html);
+        $this->assertStringContainsString('View <svg', $html);
+        $this->assertStringNotContainsString('View Profile', $html);
+    }
+
+    public function test_guest_and_non_admin_sessions_see_read_only_directory_without_status_controls(): void
+    {
+        User::factory()->create(['role' => 'admin', 'name' => 'Admin Viewer']);
+        $couple = User::factory()->create(['role' => 'couple', 'name' => 'Active Couple']);
+
+        $guestHtml = $this->get(route('admin.users'))
+            ->assertOk()
+            ->assertSee('Read-only admin preview')
+            ->assertSee('Sign in as Admin')
+            ->assertDontSee('data-status="', false)
+            ->assertDontSee('data-user="', false)
+            ->getContent();
+        $this->assertStringContainsString(route('admin.users.show', $couple->getKey()), $guestHtml);
+
+        foreach ([
+            $couple,
+            User::factory()->create(['role' => 'vendor', 'name' => 'Vendor Viewer']),
+        ] as $viewer) {
+            $this->actingAs($viewer)
+                ->get(route('admin.users'))
+                ->assertOk()
+                ->assertSee('You are signed in as a '.$viewer->accountTypeLabel().' account.')
+                ->assertSee('Sign in as Admin')
+                ->assertDontSee('data-status="', false)
+                ->assertDontSee('data-user="', false);
+        }
     }
 
     public function test_unknown_roles_and_statuses_are_displayed_gracefully(): void
