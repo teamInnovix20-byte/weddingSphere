@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
 use App\Http\Controllers\Admin\VendorApplicationController;
@@ -12,6 +13,23 @@ Route::redirect('/admin', '/admin/overview');
 Route::view('/admin/overview', 'admin.overview')->name('admin.overview');
 Route::view('/admin/analytics', 'admin.analytics')->name('admin.analytics');
 Route::view('/admin/categories', 'admin.categories')->name('admin.categories');
+
+// Admin notifications: scoped to the signed-in administrator's database notifications.
+Route::get('/admin/notifications', [NotificationController::class, 'index'])
+    ->middleware('auth')
+    ->name('admin.notifications');
+Route::get('/admin/notifications/live', [NotificationController::class, 'live'])
+    ->middleware('auth')
+    ->name('admin.notifications.live');
+Route::post('/admin/notifications/read-all', [NotificationController::class, 'readAll'])
+    ->middleware('auth')
+    ->name('admin.notifications.read-all');
+Route::patch('/admin/notifications/{notification}/read', [NotificationController::class, 'read'])
+    ->middleware('auth')
+    ->name('admin.notifications.read');
+Route::post('/admin/notifications/{notification}/open', [NotificationController::class, 'open'])
+    ->middleware('auth')
+    ->name('admin.notifications.open');
 
 // Vendor applications: live queue, review page and transactional decisions.
 Route::get('/admin/vendor-applications', [VendorApplicationController::class, 'index'])

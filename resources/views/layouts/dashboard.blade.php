@@ -168,14 +168,11 @@
                     Help & Guides
                 </a>
 
-                {{-- Notification Bell with Badge --}}
-                <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : '#' }}"
-                   class="relative rounded-full p-2 text-muted hover:bg-chip hover:text-wine transition cursor-pointer" aria-label="Notifications" title="Notifications & Activity Center">
-                    <svg class="size-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                    </svg>
-                    <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#c43d4b] ring-2 ring-white animate-pulse"></span>
-                </a>
+                {{-- Notification Bell with Recent Notifications Popover --}}
+                <x-ws.notification-bell
+                    :index-url="\Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : null"
+                    empty-message="New guest RSVP replies will show up here."
+                />
 
                 {{-- Signed-in couple chip (matches the Figma top-right) --}}
                 <div class="hidden sm:flex items-center gap-2.5 border-l border-line pl-4">
@@ -245,6 +242,25 @@
             openBtns.forEach(b => b.addEventListener('click', openMobile));
             closeBtns.forEach(b => b.addEventListener('click', closeMobile));
             backdrop?.addEventListener('click', closeMobile);
+
+            document.querySelectorAll('[data-auto-dismiss]').forEach((banner) => {
+                const parsed = parseInt(banner.getAttribute('data-auto-dismiss') || '5000', 10);
+                const delay = Number.isNaN(parsed) || parsed <= 0 ? 5000 : parsed;
+                let dismissed = false;
+                const dismiss = () => {
+                    if (dismissed) return;
+                    dismissed = true;
+                    banner.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+                    banner.style.opacity = '0';
+                    banner.style.transform = 'translateY(-6px)';
+                    setTimeout(() => banner.remove(), 360);
+                };
+                const timer = setTimeout(dismiss, delay);
+                banner.querySelector('[data-dismiss-banner]')?.addEventListener('click', () => {
+                    clearTimeout(timer);
+                    dismiss();
+                });
+            });
         });
 
         // Global Toast Notification Helper

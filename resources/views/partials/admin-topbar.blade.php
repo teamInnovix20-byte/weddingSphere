@@ -29,10 +29,17 @@
             </label>
 
             {{-- notifications --}}
-            <button type="button" class="relative inline-flex rounded-full p-1.5 text-[#4a3a3f] transition hover:bg-chip hover:text-wine" aria-label="Notifications, 5 new">
-                <x-admin.icon name="bell" :size="17" />
-                <span class="absolute -right-0.5 -top-0.5 inline-flex size-[15px] items-center justify-center rounded-full bg-[#c43d4b] text-[8.5px] font-bold text-white ring-2 ring-white">5</span>
-            </button>
+            @if (auth()->user()?->role === 'admin')
+                <x-ws.notification-bell
+                    :index-url="route('admin.notifications')"
+                    read-route="admin.notifications.read"
+                    read-all-route="admin.notifications.read-all"
+                    open-route="admin.notifications.open"
+                    empty-title="No admin alerts yet."
+                    empty-message="New vendor applications and verification document uploads will show up here." />
+            @else
+                <x-ws.notification-bell />
+            @endif
 
             <span class="hidden h-6 w-px bg-line sm:block"></span>
 

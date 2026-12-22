@@ -78,6 +78,7 @@ class User extends Authenticatable
         'account_status',
         'phone',
         'profile_photo_path',
+        'notification_preferences',
     ];
 
     /**
@@ -100,6 +101,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'notification_preferences' => 'array',
         ];
     }
 

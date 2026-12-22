@@ -19,7 +19,7 @@ WeddingSphere is a modern Laravel web application tailored for multi-day, herita
   * Display Sans: `Instrument Sans` (via Bunny fonts)
 * **Icons:** In-house blade SVGs (`<x-ws.icon>` and `<x-icon>`), no heavy icon packages required.
 * **JavaScript:** Lightweight vanilla JS modules (`resources/js/`) for interactive widgets, filters, dynamic counters, and popups.
-* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Guest management and the digital invitation studio are fully persisted (see §3.2–3.3); the remaining workspace modules (bookings, budget, checklist, messages) still render sample datasets embedded in views/controllers.
+* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Guest management, the digital invitation studio and couple-, vendor- and admin-side in-app notifications are fully persisted (see §3.2–3.5); the remaining workspace modules (bookings, budget, checklist, messages) still render sample datasets embedded in views/controllers.
 
 ---
 
@@ -29,6 +29,9 @@ WeddingSphere is a modern Laravel web application tailored for multi-day, herita
 weddingSphere/
 ├── app/
 │   ├── Http/Controllers/
+│   │   ├── Admin/
+│   │   │   ├── NotificationController.php # Admin notification center (filters, read, open)
+│   │   │   └── ...                        # Audit, vendor application, activation controllers
 │   │   ├── Auth/
 │   │   │   └── LoginController.php        # Unified sign-in (validation stubbed)
 │   │   ├── AccountController.php          # User profile & security settings
@@ -38,7 +41,14 @@ weddingSphere/
 │   │   ├── InvitationStudioController.php # No-code invitation editor actions
 │   │   ├── MyBookingsController.php       # Vendor reservations & contract ledger
 │   │   ├── MyWeddingsController.php       # Multi-day ceremony & itinerary listing
+│   │   ├── NotificationController.php     # Couple notification center (filters, live bell, read, open)
 │   │   ├── PortalController.php           # Portal selector (Couple vs Vendor)
+│   │   ├── VendorDashboardController.php  # Vendor dashboard, inquiries & portfolio
+│   │   ├── VendorNotificationController.php # Vendor notification center (filters, live bell, read, open)
+│   │   ├── Admin/
+│   │   │   └── NotificationController.php # Admin notification center (admin-only, live bell)
+│   │   ├── Concerns/
+│   │   │   └── BuildsNotificationBellResponse.php # Shared live polling JSON/popover payload
 │   │   └── WorkspaceController.php        # Core couple workspace & dashboard pages
 │   ├── Http/Requests/                     # Guest party / table / RSVP / invitation schema requests
 │   ├── Models/
@@ -47,14 +57,27 @@ weddingSphere/
 │   │   ├── GuestTable.php                 # Seating table
 │   │   ├── InvitationAsset.php            # Uploaded invitation image
 │   │   ├── InvitationDesign.php           # Draft + published invitation schema
-│   │   ├── User.php                       # Base Eloquent user model
+│   │   ├── User.php                       # Base Eloquent user model (Notifiable)
 │   │   └── Wedding.php                    # Wedding + guest + invitation relations
+│   ├── Notifications/
+│   │   ├── WorkspaceNotification.php      # Base database notification + payload shape
+│   │   ├── RsvpReceived.php               # RSVP confirmed / declined / updated payload
+│   │   ├── InquiryReceived.php            # New booking inquiry sent to the vendor owner
+│   │   ├── InquiryResponded.php           # Vendor confirm / decline sent to the couple
+│   │   ├── VendorApplicationUpdated.php   # Application decision & document review updates
+│   │   ├── VendorActivated.php            # Storefront live notification to the vendor
+│   │   ├── VendorApplicationSubmitted.php # New vendor application alert to every admin
+│   │   ├── VendorDocumentUploaded.php     # Verification document upload alert to every admin
+│   │   ├── SystemAlert.php                # Admin audit-failure and vendor-activation alerts
+│   │   └── TestNotification.php           # In-app test alert from notification preferences
+│   ├── Support/
+│   │   └── NotificationPreferences.php    # Per-user channel matrix, quiet hours, contact details
 │   ├── Policies/                          # GuestPartyPolicy, GuestTablePolicy
 │   └── Invitations/                       # BlockRegistry, PresetRegistry, InvitationDesignService
 ├── database/
 │   ├── factories/                         # Guest, GuestParty, GuestTable, Wedding factories
 │   ├── migrations/                        # Database schema migrations
-│   └── seeders/                           # DatabaseSeeder, GuestSeeder, InvitationDesignSeeder
+│   └── seeders/                           # DatabaseSeeder, GuestSeeder, InvitationDesignSeeder, NotificationSeeder
 ├── public/
 │   ├── build/                             # Compiled Vite assets (CSS/JS)
 │   └── images/                            # Static imagery, mock vendors, event photos
@@ -104,13 +127,20 @@ Routes are decoupled cleanly between public/account pages and couple workspace f
   * `/` $\rightarrow$ Redirects to `/login`
   * `/login` & `/portal` $\rightarrow$ Unified sign-in and account type routing
   * `/home` & `/vendors` $\rightarrow$ Public directory and vendor search
-  * `/profile` & `/settings/{section}` $\rightarrow$ Account management
+  * `/setting/profile` & `/setting/{section}` $\rightarrow$ Authenticated account settings (`security|notifications|connected|billing|sessions`); notification preference POST routes live under `/setting/notifications/*`
   * `/admin/vendor-applications` $\rightarrow$ Admin preview portal
   * `/dashboard` & `/guests` $\rightarrow$ Legacy redirects pointing to `/workspace/guests`
   * `require __DIR__.'/workspace.php';` $\rightarrow$ Loads the workspace route module
 * **`routes/workspace.php`**:
   * Prefix: `/workspace` (Route name prefix: `workspace.`), wrapped in `middleware('auth')`
   * Public Guest URLs: `/invitation/{token}`, `POST /invitation/{token}/rsvp` (throttled) and `/invitation/expired`
+* **`routes/vendors.php`**:
+  * Public vendor directory, profile and inquiry endpoints (`/vendors`, `/vendors/{vendor:slug}`, `POST /vendors/{vendor:slug}/inquire`)
+  * Vendor registration, role-specific dashboard and portfolio (`/vendor/register`, `/vendor/dashboard`, `/vendor/portfolio`)
+  * Vendor notification center (`/vendor/notifications`, `live`, `read-all`, `{notification}/read` and `{notification}/open`), all wrapped in `middleware('auth')`
+* **`routes/admin.php`**:
+  * Admin preview and review pages (`/admin/overview`, `/admin/analytics`, `/admin/categories`, `/admin/vendor-applications*`, `/admin/audit*`) — still unauthenticated pending the admin guard
+  * Admin notification center (`/admin/notifications`, `live`, `read-all`, `{notification}/read`, `{notification}/open`), wrapped in `middleware('auth')` and restricted to `role === 'admin'`
 
 ### 3.2. Guest Domain Model
 Guest management uses three relational layers scoped to the owning couple's wedding:
@@ -160,7 +190,11 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 | **Invoices & Tax Ledger** | `/workspace/bookings/invoices` | `workspace.bookings.invoices` | `WorkspaceController@invoices` |
 | **Artisan Review** | `/workspace/bookings/review` | `workspace.bookings.review` | `WorkspaceController@review` |
 | **Messages Hub** | `/workspace/messages` | `workspace.messages` | `WorkspaceController@messages` |
-| **Notifications Center** | `/workspace/notifications` | `workspace.notifications` | `WorkspaceController@notifications` |
+| **Notifications Center** | `/workspace/notifications` | `workspace.notifications` | `NotificationController@index` |
+| **Notifications Bell Poll** | `GET /workspace/notifications/live` | `workspace.notifications.live` | `NotificationController@live` |
+| **Mark Notification Read** | `PATCH /workspace/notifications/{notification}/read` | `workspace.notifications.read` | `NotificationController@read` |
+| **Open Notification** | `POST /workspace/notifications/{notification}/open` | `workspace.notifications.open` | `NotificationController@open` |
+| **Mark All Read** | `POST /workspace/notifications/read-all` | `workspace.notifications.read-all` | `NotificationController@readAll` |
 | **Digital Invitation Studio** | `/workspace/guests/invitation-studio` | `workspace.guests.studio` | `InvitationStudioController@index` |
 | **Studio Draft Autosave** | `PATCH /workspace/guests/invitation-studio/draft` | `workspace.guests.studio.draft` | `InvitationStudioController@saveDraft` |
 | **Studio Preview** | `/workspace/guests/invitation-studio/preview` | `workspace.guests.studio.preview` | `InvitationStudioController@preview` |
@@ -172,6 +206,50 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 | **Public Guest RSVP** | `/invitation/{token}` | `guest.invitation` | `GuestInvitationController@show` |
 | **Submit RSVP** | `POST /invitation/{token}/rsvp` | `guest.invitation.rsvp` | `GuestInvitationController@submit` |
 | **Expired Invitation** | `/invitation/expired` | `guest.invitation.expired` | `GuestInvitationController@expired` |
+| **Vendor Dashboard** | `/vendor/dashboard` | `vendor.dashboard` | `VendorDashboardController@index` |
+| **Vendor Notifications Center** | `/vendor/notifications` | `vendor.notifications` | `VendorNotificationController@index` |
+| **Vendor Notifications Bell Poll** | `GET /vendor/notifications/live` | `vendor.notifications.live` | `VendorNotificationController@live` |
+| **Vendor Mark Notification Read** | `PATCH /vendor/notifications/{notification}/read` | `vendor.notifications.read` | `VendorNotificationController@read` |
+| **Vendor Open Notification** | `POST /vendor/notifications/{notification}/open` | `vendor.notifications.open` | `VendorNotificationController@open` |
+| **Vendor Mark All Read** | `POST /vendor/notifications/read-all` | `vendor.notifications.read-all` | `VendorNotificationController@readAll` |
+| **Admin Notifications Center** | `/admin/notifications` | `admin.notifications` | `Admin\NotificationController@index` |
+| **Admin Notifications Bell Poll** | `GET /admin/notifications/live` | `admin.notifications.live` | `Admin\NotificationController@live` |
+| **Admin Mark Notification Read** | `PATCH /admin/notifications/{notification}/read` | `admin.notifications.read` | `Admin\NotificationController@read` |
+| **Admin Open Notification** | `POST /admin/notifications/{notification}/open` | `admin.notifications.open` | `Admin\NotificationController@open` |
+| **Admin Mark All Read** | `POST /admin/notifications/read-all` | `admin.notifications.read-all` | `Admin\NotificationController@readAll` |
+| **Notification Preferences** | `/setting/notifications` | `settings.show` (`notifications`) | `AccountController@settings` |
+| **Save Channel Matrix** | `POST /setting/notifications/channels` | `settings.notifications.channels` | `AccountController@updateNotificationChannels` |
+| **Save Quiet Hours** | `POST /setting/notifications/quiet-hours` | `settings.notifications.quiet-hours` | `AccountController@updateQuietHours` |
+| **Save Notification Contacts** | `POST /setting/notifications/contact` | `settings.notifications.contact` | `AccountController@updateNotificationContact` |
+| **Send Test In-App Alert** | `POST /setting/notifications/test` | `settings.notifications.test` | `AccountController@sendTestNotification` |
+
+### 3.5. In-App Notifications
+Couple-, vendor- and admin-side notifications share Laravel's built-in database channel (`User` uses `Notifiable`):
+
+* **Table** — `notifications` (`uuid` PK, `type`, `notifiable_type`/`notifiable_id`, `data` JSON, nullable `read_at`, timestamps, unread index). Access via `$user->notifications()` / `$user->unreadNotifications()`.
+* **Payload** (`WorkspaceNotification`, base class) — `category` (`guests|bookings|messages|system|inquiries|application`), `tone` (`green|red|wine|gold`), `icon`, `tag`, `title`, `body` (plain text, escaped in views), `reference`, `action_label`, `action_url`, `wedding_id`, `meta`. Concrete notifications live in `app/Notifications/`.
+* **Couple trigger** — `GuestInvitationController@submit` dispatches `RsvpReceived` to the wedding owner after commit. Variant is `confirmed` (green "Attending"), `declined` (wine "Declined") or `updated` (gold "RSVP Updated" when the household resubmits with changed answers). `RsvpReceived::signatureFor()` fingerprints the household's answers; identical resubmissions create no duplicate. `meta.party_id` and `meta.signature` support dedupe.
+* **Vendor triggers**:
+  * `ExploreVendorsController@inquire` dispatches `InquiryReceived` (category `inquiries`, gold "New Inquiry") to the vendor owner after the inquiry is stored.
+  * `VendorDashboardController@updateInquiry` dispatches `InquiryResponded` (category `bookings`; green "Booking Confirmed" or wine "Booking Declined") to the signed-in couple only when the status actually changes.
+  * `VendorApplicationDecisionService` dispatches `VendorApplicationUpdated` (category `application`) on `requestDocuments`, `approve` and `reject` after the transaction; `VendorApplicationDocumentService` does the same for `accept` and `requestReplacement` (with document version metadata).
+  * `VendorActivationService@activate` dispatches `VendorActivated` (category `application`, green "Storefront Live") to the vendor owner after activation.
+* **Admin triggers**:
+  * `VendorRegistrationController@store` dispatches `VendorApplicationSubmitted` (category `application`, gold "New Application") to every `role === 'admin'` user after the registration transaction commits.
+  * `VendorApplicationDocumentService@uploadReplacement` dispatches `VendorDocumentUploaded` (category `application`, gold "Document Uploaded", documents anchor URL) to every administrator after the upload transaction commits.
+  * `Admin\AuditLogController@verify` dispatches `SystemAlert::auditChainFailed()` / `SystemAlert::auditVerificationError()` (category `system`) to every administrator when verification finds a broken record or throws; repeat failures are deduped while an identical alert is unread. Error details are not leaked into the body.
+  * `VendorActivationService@activate` dispatches `SystemAlert::vendorActivated()` (category `system`, green "Vendor Live") to every administrator after activation, including the acting administrator's name when present.
+* **Controller & scoping** — `NotificationController` keeps the couple route name `workspace.notifications`; `VendorNotificationController` owns `vendor.notifications` and redirects non-vendor accounts to `vendor.register`; `Admin\NotificationController` owns `admin.notifications` and aborts 403 for non-admin accounts. Every query is scoped to `$request->user()->notifications()`, so another user's notification ID returns 404. `open` marks read then redirects only to a same-host `action_url` (otherwise falls back to the portal center).
+* **Live polling** — `BuildsNotificationBellResponse` (`app/Http/Controllers/Concerns/`) powers `GET .../notifications/live` for all three portals, returning `{unread, count_label, popover_html}` with `Cache-Control: no-store`. The popover HTML is shared with the initial render through `resources/views/components/ws/notification-popover.blade.php`, so routes, scoping and escaped plain-text copy stay identical. `resources/js/app.js` polls the bell (default 30s) while the tab is visible, updates the unread badge/aria-label and refreshes the popover, and retries on focus/visibility change. Bells only poll when they have an `:index-url` (or explicit `:live-url`), so fallback bells never poll another portal's endpoint.
+* **Preferences** — `NotificationPreferences` (`app/Support/NotificationPreferences.php`) stores a per-user JSON payload in `users.notification_preferences` (channels matrix, quiet hours, contact details). The authenticated `/setting/notifications` page persists the channels matrix, quiet hours (`Asia/Colombo`, validated `H:i` start/end) and contact details via real POSTs, and includes a **Send Test In-App Alert** button that creates a real `TestNotification` for the signed-in user. `WorkspaceNotification::via()` gates in-app delivery by category mapping (`guests→guest_replies`, `bookings→payments`, `messages/inquiries/application→vendor_messages`); `system` always bypasses. Quiet hours suppress non-urgent topics while urgent topics (`payments`, `auspicious_time`) and `system` still deliver. Only the App channel is wired for delivery; email/text/WhatsApp choices are saved for future channels and the UI says so.
+* **Seeder** — `NotificationSeeder` builds demo data from real seeded records for every portal: couple RSVP notifications from seeded households, one vendor `InquiryReceived` notification backed by a real `VendorInquiry` between the seeded couple and vendor, and one admin `SystemAlert::vendorActivated()` notification for a real approved vendor. Each portal is skipped independently if it already has notifications, and the inquiry lookup is idempotent.
+* **Couple UI** — `resources/views/workspace/notifications.blade.php` is fully data-driven: category tabs (All + RSVP Replies always; Bookings/Messages/System appear once such notifications exist), server-side category & `unread=1` filters, pagination (`vendor.pagination.ws`), mark-read/mark-all-read/open forms, real stat cards. Copy is plain language; the old static dispatch-channel toggles and sample cards were removed (preferences live on `/setting/notifications`).
+* **Vendor UI** — `resources/views/vendor/notifications.blade.php` extends `layouts.vendor-dashboard` and mirrors the couple center for the vendor portal: All + Inquiries always, Application/System tabs appear once such notifications exist, category & unread filters, stat cards, mark-read/mark-all-read/open forms, quick links to the dashboard anchors and public storefront. Vendor notifications appear under the bell topbar; there is no sidebar item.
+* **Admin UI** — `resources/views/admin/notifications.blade.php` extends `layouts.admin` and lists All + Applications always, System once such notifications exist, with category/unread filters, stat cards, pagination, mark-read/mark-all-read/open forms and quick links to vendor applications, audit log and admin overview. Plain-language trigger notes explain which vendor actions alert admins.
+* **Bell popover component** — `<x-ws.notification-bell>` (`resources/views/components/ws/notification-bell.blade.php`) renders the bell, unread badge (`data-bell-count`, hidden at zero) and a compact popover (`data-notification-popover`) with the signed-in user's latest 6 notifications, unread styling, open/mark-read forms, mark-all-read and an optional **View all notifications** link via `:index-url`. It reads the user's notifications directly when no `:notifications`/`:unread-count` props are passed, and accepts `read-route`, `read-all-route`, `open-route`, `limit`, `empty-title` and `empty-message` props for reuse in other portals. Without JS, an `:index-url` bell falls back to that link.
+* **Where it is used** — the couple dashboard (`layouts/dashboard`) passes `route('workspace.notifications')`; the vendor dashboard (`layouts/vendor-dashboard`) passes `route('vendor.notifications')` along with the vendor read/open route names; the admin topbar (`partials/admin-topbar`) passes `route('admin.notifications')` with the admin read/open route names for signed-in administrators (other accounts keep the generic bell); the authenticated public/vendor header (`partials/header`) renders `<x-ws.notification-bell>` with no "View all" link, while guests see no bell on public pages. Popover toggle/close behavior lives in `resources/js/app.js` and supports multiple bells per page.
+* **No sidebar item** — notifications are reached from the topbar bell only; there is no sidebar item in any portal.
+* **Not included yet** — email delivery, text/WhatsApp delivery, and genuine chat/booking/payout/message notification triggers (blocked until the messages, bookings and payouts modules are persisted; `system` alerts and preferences are wired). New categories automatically light up their tab and are styled by the same tone maps.
 
 ---
 
@@ -235,35 +313,50 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 
 ---
 
-## 5. State of Implementation
+## 5. Progress Tracker
 
-### Completed (Frontend Ready & Routed)
-- [x] **User Dashboard Navigation**: Fully integrated sidebar with dynamic active states.
-- [x] **Workspace Overview**: Countdown clock, KPI widgets, task progress, event timeline.
-- [x] **My Weddings**: Multi-ceremony itinerary manager with progress milestones.
-- [x] **Guest List & RSVP Command Center (Backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, server-side filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
-- [x] **Public Guest RSVP (Backend)**: Token-authenticated invitation page, live open telemetry, per-guest attendance/dietary/accessibility capture, declined-household handling and throttled submit route.
-- [x] **Digital Invitation Studio (Backend)**: No-code, block-based editor with 6 starter presets, 12 block types, 3 languages, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live authenticated preview, publish/unpublish snapshot workflow, image uploads and a seeded published demo design.
-- [x] **Studio Polish**: curated colour picker component (in-app popover with 36 swatches, saturation/brightness square, hue rail and hex field), accent-tint large surfaces with flat editorial itinerary rows, collapsible block cards with remembered state, and preview scroll preserved across autosaves.
-- [x] **Invitation Dispatch & Telemetry**: Postmark / AWS SES bounce diagnostics, delivery telemetry.
-- [x] **Wedding Checklist**: Auspicious Nekath timeline engine, task checklists with priority tags.
-- [x] **Budget & Expenses Hub**: Allocation rings, financial ledger, escrow milestone tracking.
-- [x] **Budget Nuptial Recommendations**: Package intelligence matching budgets to wedding sectors.
-- [x] **My Bookings & Reservations**: Vendor reservation cards, status badges, contract summaries.
-- [x] **Escrow Checkout & Payment**: 3D-Secure / CEFT / QR payment modal simulation.
-- [x] **Certified Tax Invoices & Ledger**: RAMIS / IRD compliant invoice voucher presentation.
-- [x] **Artisan Review Submission**: Nekath punctuality and artistry multi-criteria evaluation form.
-- [x] **Artisan Messaging Hub**: Real-time chat layout with contract dossiers and emergency dispatch.
-- [x] **Notifications & Telemetry Center**: Actionable feed for escrow releases, RSVPs, and alerts.
-- [x] **Explore Vendors Directory**: Client-side search, category filters, and detail preview modal.
-- [x] **Unified Login & Portal Selector**: Bride/Groom vs Vendor role selector.
+_Last updated: 22 Dec 2026_
 
-### Pending / Backend Implementation Needed
-- [ ] **Remaining Domain Schemas**: Relational schemas for the rest of the workspace (`events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages`). Couple auth is wired (`LoginController` + `auth` middleware on `/workspace/*`); the guest and invitation domains are complete.
-- [ ] **Invitation Design Modes**: `card` (uploaded finished card image) and `upload` (zipped static build rendered in a sandboxed iframe with a `postMessage` guest-data bridge) are planned. Custom uploads need an admin review queue before they can be published; drag-and-drop canvas editing is also deferred.
-- [ ] **Live Payment Gateway**: Connecting Stripe / Commercial Bank IPG / LankaPay APIs.
-- [ ] **Live Communications**: Connecting Postmark / AWS SES and WhatsApp Cloud API for dispatch (telemetry columns update, no provider calls yet).
-- [ ] **PDF Generation**: Implementing server-side PDF exports for invoices and reports.
+**Finished** = shipped and tested · **In Progress** = active work · **On Hold** = designed, paused · **Upcoming** = approved, not started.
+
+### Finished
+- [x] **Auth, portals & account settings**: login, couple/vendor registration, portal selector, profile and account settings pages.
+- [x] **Workspace overview, weddings, checklist, budget, bookings, messages (UI)**: routed couple dashboard pages; several still render sample data (see Upcoming).
+- [x] **Guest management (backend)**: `guest_parties` / `guests` / `guest_tables` schema, models, policies, form requests, filters, sorting, pagination, household CRUD, bulk RSVP/seating/re-send, CSV import/export, dispatch monitor, seeded demo data and feature tests.
+- [x] **Public guest RSVP (backend)**: token-authenticated invitation page, open counting, per-guest attendance/dietary/accessibility capture, declined-household handling, throttled submit route.
+- [x] **Digital invitation studio (backend)**: no-code block editor, 6 presets, 12 block types, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live preview, publish/unpublish snapshot workflow, image uploads, seeded published demo design.
+- [x] **Studio polish**: curated 36-swatch colour picker, accent-tint large surfaces, editorial itinerary rows, collapsible block cards, preview scroll retention.
+- [x] **Notifications (couple-side in-app)**: `notifications` table + database channel, `RsvpReceived` notification on guest RSVP submit/update (confirmed/declined/updated variants, resubmission dedupe), real notification center with category/unread filters, pagination, mark read/read-all/open, reusable `<x-ws.notification-bell>` popover with unread badge, `NotificationSeeder`, plain-language copy, feature tests.
+- [x] **Notifications (vendor-side in-app)**: vendor notification center at `/vendor/notifications` (category/unread filters, stats, read/read-all/open, safe same-host redirects) and vendor bell in `layouts/vendor-dashboard`; triggers for new inquiries (`InquiryReceived`), vendor inquiry responses to couples (`InquiryResponded`), application decisions/document reviews (`VendorApplicationUpdated`) and storefront activation (`VendorActivated`); scoping/no-sidebar-item coverage in `VendorNotificationTest`.
+- [x] **Notifications (admin-side in-app)**: admin notification center at `/admin/notifications` (category/unread filters, stats, read/read-all/open, safe same-host redirects, admin-only enforcement) and admin bell in `partials/admin-topbar`; triggers for new vendor application submissions (`VendorApplicationSubmitted`), verification document uploads (`VendorDocumentUploaded`), audit chain failures/verification errors and vendor activation (`SystemAlert`) to every `role === 'admin'` user; coverage in `AdminNotificationTest`.
+- [x] **Notifications (live bell polling)**: shared `BuildsNotificationBellResponse` trait + `.../notifications/live` endpoints for couple, vendor and admin bells, shared `notification-popover` partial, `Cache-Control: no-store`, unread/empty-state queries, escaped plain-text HTML and visibility-aware polling in `resources/js/app.js`.
+- [x] **Notification preferences (backend + UI)**: authenticated `/setting/notifications` page persisted per user (`notification_preferences` JSON) — channel matrix, quiet hours in Colombo time with validation, contact details, in-app test alert, `WorkspaceNotification::via()` channel/quiet-hours gating, `NotificationPreferencesTest`.
+- [x] **Notification seeding (all portals)**: `NotificationSeeder` now seeds couple RSVP alerts, a vendor inquiry alert from a real `VendorInquiry`, and an admin vendor-live `SystemAlert` from a real approved vendor; idempotent and independently skipped per portal; `NotificationSeederTest`.
+- [x] **Vendor directory, profiles & inquiries**: vendor exploration, search/filters, reviews, signed-in/guest inquiry submission, vendor dashboard inquiry accept/decline with availability lock.
+- [x] **Admin audit ledger**: real audit records, hash-chain verification, CSV export.
+- [x] **Admin preview screens**: overview, analytics, vendor applications, categories (view-only).
+- [x] **Marketing & help**: landing page, About, Help & FAQ, live vendor counts on landing.
+
+### In Progress
+- _Nothing active right now — chat is the next planned feature._
+
+### On Hold
+- [ ] **Invitation email delivery**: Postmark mailer, queued `SendInvitationEmail`, dispatch monitor wiring, Postmark webhook. Paused until deployment and a sending domain are sorted; dev fallback plan is Mailjet free (no domain) if needed.
+- [ ] **Multi-language invitations**: cover language switcher, `translations` JSONB + `source_hash`, Azure batch translation, `lang/{en,si,ta}`. Design agreed; deferred by product decision.
+
+### Upcoming
+- [ ] **Admin guard** — `users.role` exists but `/admin/*` is unauthenticated (audit CSV exposes live data); add admin middleware and tests.
+- [ ] **Invitation card upload mode** — uploaded finished card image, admin review queue before publish.
+- [ ] **Static build upload mode** — zipped HTML in a sandboxed iframe with a `postMessage` bridge.
+- [ ] **In-house design requests** — premium custom-quote flow, admin-created designs.
+- [ ] **Remaining workspace schemas** — `events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages` (currently sample data in views).
+- [ ] **Artisan chat** — polling-first couple↔vendor messaging with attachments and unread state.
+- [ ] **Notification channel delivery (email/SMS/WhatsApp)** — the preference matrix persists these channel choices, but only in-app delivery is wired; connect providers, wire delivery/queueing and channel-specific test alerts.
+- [ ] **Chat/booking/payout notification triggers** — only in-app notifications for existing persisted events (RSVP, inquiries, applications, vendor activation, audit health); genuine chat, booking approval/payout and message alerts depend on the remaining workspace schemas.
+- [ ] **Live integrations** — Stripe/LankaPay, Postmark/SES/WhatsApp, PDF exports.
+
+### Frontend-only pages (sample data)
+- [ ] **Wedding checklist**, **Budget & expenses**, **Bookings/checkout/invoices/review**, **Messages** are routed and styled but not persisted yet. The notifications center and notification preferences now render real data.
 
 ---
 
