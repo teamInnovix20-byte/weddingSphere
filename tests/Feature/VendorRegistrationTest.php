@@ -81,8 +81,10 @@ class VendorRegistrationTest extends TestCase
         $dashboard = $this->get(route('vendor.dashboard'));
         $dashboard->assertOk();
         $dashboard->assertSee('Your storefront is currently Pending Admin Verification.');
-        $dashboard->assertSee('Portfolio / Gallery');
-        $dashboard->assertSee('Packages & Pricing');
+        $dashboard->assertSee('Portfolio &amp; Gallery', false);
+        $dashboard->assertSee('Packages &amp; Pricing', false);
+        $dashboard->assertDontSee('Starter Work Samples');
+        $dashboard->assertDontSee('Your Storefront Modules');
     }
 
     public function test_service_and_rental_vendors_load_their_specific_dashboard_modules(): void
