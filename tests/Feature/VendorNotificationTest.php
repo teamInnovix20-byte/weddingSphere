@@ -10,6 +10,7 @@ use App\Models\VendorApplicationDocument;
 use App\Models\VendorInquiry;
 use App\Notifications\InquiryReceived;
 use App\Notifications\InquiryResponded;
+use App\Notifications\SystemAlert;
 use App\Notifications\VendorActivated;
 use App\Notifications\VendorApplicationUpdated;
 use App\Services\VendorActivationService;
@@ -394,6 +395,11 @@ class VendorNotificationTest extends TestCase
             'reviewed_at' => now(),
         ]);
 
+        $admin = User::factory()->create([
+            'name' => 'Lead Activation Reviewer',
+            'role' => 'admin',
+        ]);
+
         $service = app(VendorActivationService::class);
 
         foreach (array_keys(VendorActivationCheck::AREAS) as $area) {
@@ -410,5 +416,52 @@ class VendorNotificationTest extends TestCase
         $this->assertSame('Kandy Heritage Lens is now live', $notification->data['title']);
         $this->assertSame(route('vendors.show', ['vendor' => $vendor->slug]), $notification->data['action_url']);
         $this->assertSame($vendor->id, $notification->data['meta']['vendor_id']);
+
+        $adminNotification = $admin->notifications()->sole();
+        $this->assertSame(SystemAlert::class, $adminNotification->type);
+        $this->assertSame('system', $adminNotification->data['category']);
+        $this->assertSame('green', $adminNotification->data['tone']);
+        $this->assertSame('Vendor Live', $adminNotification->data['tag']);
+        $this->assertSame('Vendor storefront went live: Kandy Heritage Lens', $adminNotification->data['title']);
+        $this->assertStringContainsString('passed activation checks', $adminNotification->data['body']);
+        $this->assertSame('Application #'.$application->id, $adminNotification->data['reference']);
+        $this->assertSame(
+            route('admin.vendor-applications.show', $application->id),
+            $adminNotification->data['action_url']
+        );
+        $this->assertSame('vendor_activated', $adminNotification->data['meta']['alert']);
+    }
+
+    public function test_vendor_bell_live_endpoint_is_scoped_and_forbidden_to_non_vendors(): void
+    {
+        [$owner] = $this->makeVendor();
+        $otherOwner = User::factory()->create(['role' => 'vendor']);
+        $otherVendor = Vendor::factory()->create([
+            'user_id' => $otherOwner->id,
+            'slug' => 'other-lotus-frame-'.Str::lower(Str::random(5)),
+        ]);
+        $couple = User::factory()->create(['role' => 'couple']);
+
+        $this->makeNotification($owner, ['title' => 'Vendor live inquiry']);
+        $this->makeNotification($otherOwner, ['title' => 'Other vendor private inquiry']);
+
+        $response = $this->actingAs($owner)->getJson(route('vendor.notifications.live'));
+
+        $response->assertOk()->assertJson([
+            'unread' => 1,
+            'count_label' => '1',
+        ]);
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+        $html = (string) $response->json('popover_html');
+        $this->assertStringContainsString('Vendor live inquiry', $html);
+        $this->assertStringNotContainsString('Other vendor private inquiry', $html);
+        $this->assertStringContainsString(route('vendor.notifications'), $html);
+
+        $this->actingAs($couple)->getJson(route('vendor.notifications.live'))->assertForbidden();
+        $this->actingAs($otherOwner)->getJson(route('vendor.notifications.live'))->assertOk();
+
+        auth()->logout();
+        $this->get(route('vendor.notifications.live'))->assertRedirect(route('login'));
     }
 }

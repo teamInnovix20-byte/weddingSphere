@@ -7,6 +7,7 @@ use App\Models\Vendor;
 use App\Models\VendorActivationCheck;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
+use App\Notifications\SystemAlert;
 use App\Notifications\VendorActivated;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -288,7 +289,27 @@ class VendorActivationService
 
         $activated->user?->notify(VendorActivated::fromVendor($activated));
 
+        $this->notifyAdminsOfActivation($activated, $actor);
+
         return $activated;
+    }
+
+    /**
+     * Send an informational system alert to every administrator after a
+     * vendor storefront becomes live.
+     */
+    private function notifyAdminsOfActivation(Vendor $vendor, ?User $actor): void
+    {
+        $notification = SystemAlert::vendorActivated(
+            $vendor,
+            $vendor->application?->getKey(),
+            $actor?->name,
+        );
+
+        User::query()
+            ->where('role', 'admin')
+            ->get()
+            ->each(fn (User $admin) => $admin->notify($notification));
     }
 
     /**
