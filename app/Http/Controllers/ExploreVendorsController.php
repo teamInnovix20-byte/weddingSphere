@@ -178,7 +178,7 @@ class ExploreVendorsController extends Controller
      */
     public function show(Request $request, Vendor $vendor): View|JsonResponse
     {
-        abort_unless($vendor->verification_status === 'approved', 404);
+        abort_unless($vendor->isPubliclyVisible(), 404);
 
         $date = $this->parseDate($request->query('date'));
         $isAvailable = $date
@@ -350,14 +350,14 @@ class ExploreVendorsController extends Controller
      */
     public function toggleSave(Request $request, Vendor $vendor): JsonResponse
     {
-        abort_unless($vendor->verification_status === 'approved', 404);
+        abort_unless($vendor->isPubliclyVisible(), 404);
 
         $user = $request->user();
 
         if ($user) {
             $result = $user->savedVendors()->toggle($vendor->id);
             $saved = count($result['attached']) > 0;
-            $count = $user->savedVendors()->where('verification_status', 'approved')->count();
+            $count = $user->savedVendors()->approved()->count();
         } else {
             $ids = collect($request->session()->get('saved_vendor_ids', []))
                 ->map(fn ($id) => (int) $id)
@@ -390,7 +390,7 @@ class ExploreVendorsController extends Controller
      */
     public function inquire(Request $request, Vendor $vendor): JsonResponse|RedirectResponse
     {
-        abort_unless($vendor->verification_status === 'approved', 404);
+        abort_unless($vendor->isPubliclyVisible(), 404);
 
         $validated = $request->validate([
             'couple_name' => ['required', 'string', 'max:140'],
@@ -542,7 +542,7 @@ class ExploreVendorsController extends Controller
 
         if ($user) {
             return $user->savedVendors()
-                ->where('verification_status', 'approved')
+                ->approved()
                 ->pluck('vendors.id')
                 ->map(fn ($id) => (int) $id)
                 ->all();

@@ -141,12 +141,12 @@
         <button type="button" id="periodBtn" aria-haspopup="listbox" aria-expanded="false"
                 class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f4efe8] px-3 text-[10.5px] font-semibold text-ink transition hover:bg-[#eee7dd]">
             <x-admin.icon name="calendar" :size="13" class="text-muted" />
-            <span id="periodLabel">Nuptial High Season (Q4 2025)</span>
+            <span id="periodLabel">Peak Wedding Season (Q4 2025)</span>
             <x-admin.icon name="chevron-down" :size="12" class="text-muted" />
         </button>
         <ul id="periodMenu" role="listbox" hidden
             class="absolute left-0 z-30 mt-1.5 w-[236px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60 sm:left-auto sm:right-0">
-            <li><button type="button" role="option" data-period="q4" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Nuptial High Season (Q4 2025) <x-admin.icon name="check" :size="12" class="text-wine" data-tick /></button></li>
+            <li><button type="button" role="option" data-period="q4" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Peak Wedding Season (Q4 2025) <x-admin.icon name="check" :size="12" class="text-wine" data-tick /></button></li>
             <li><button type="button" role="option" data-period="q1" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Off-Season (Q1 2026) <x-admin.icon name="check" :size="12" class="hidden text-wine" data-tick /></button></li>
             <li><button type="button" role="option" data-period="fy" class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink transition hover:bg-chip">Full Year 2025 <x-admin.icon name="check" :size="12" class="hidden text-wine" data-tick /></button></li>
         </ul>
@@ -429,7 +429,7 @@
 (function () {
     // =================== sample data (frontend only) ===================
     var PERIODS = {
-        q4: { label: 'Nuptial High Season (Q4 2025)', pill: 'Live 2025',
+        q4: { label: 'Peak Wedding Season (Q4 2025)', pill: 'Live 2025',
               users: '14,820', usersDelta: '12.4%', usersSub: 'Couples registered on WeddingSphere',
               vendors: '2,120', vendorsSub: '250 venues · 1,870 service vendors',
               bookings: '1,240', bookingsSub: '382 contracts · 3 in dispute',

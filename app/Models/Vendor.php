@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 
 class Vendor extends Model
@@ -223,6 +224,9 @@ class Vendor extends Model
         'rating',
         'reviews_count',
         'verification_status',
+        'activation_status',
+        'activated_at',
+        'activated_by',
         'is_featured',
         'terms_accepted_at',
     ];
@@ -243,6 +247,7 @@ class Vendor extends Model
             'starter_samples' => 'array',
             'rating' => 'decimal:2',
             'reviews_count' => 'integer',
+            'activated_at' => 'datetime',
             'is_featured' => 'boolean',
             'terms_accepted_at' => 'datetime',
         ];
@@ -354,10 +359,35 @@ class Vendor extends Model
 
     /**
      * Scope: only approved vendors visible in the public directory.
+     *
+     * Vendors created directly (legacy directory profiles and admin fixtures)
+     * remain visible once approved. Vendors linked to a vendor application only
+     * become public after an explicit activation step.
      */
     public function scopeApproved(Builder $query): Builder
     {
-        return $query->where('verification_status', 'approved');
+        return $query->where('verification_status', 'approved')
+            ->where(function (Builder $sub): void {
+                $sub->where('activation_status', 'active')
+                    ->orWhereDoesntHave('application');
+            });
+    }
+
+    /**
+     * Whether this vendor may be shown in the public directory or handled by
+     * public vendor endpoints.
+     */
+    public function isPubliclyVisible(): bool
+    {
+        if ($this->verification_status !== 'approved') {
+            return false;
+        }
+
+        if ($this->activation_status === 'active') {
+            return true;
+        }
+
+        return ! $this->application()->exists();
     }
 
     /**
@@ -489,6 +519,24 @@ class Vendor extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Vendor application submitted for this business profile, if any.
+     *
+     * The vendor_id column is unique, so a profile has at most one application.
+     */
+    public function application(): HasOne
+    {
+        return $this->hasOne(VendorApplication::class);
+    }
+
+    /**
+     * Activation readiness checks recorded for this vendor.
+     */
+    public function activationChecks(): HasMany
+    {
+        return $this->hasMany(VendorActivationCheck::class);
     }
 
     /**
