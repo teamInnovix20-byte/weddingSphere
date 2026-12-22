@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
+use App\Notifications\VendorApplicationUpdated;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -54,7 +55,7 @@ class VendorApplicationDecisionService
             ]);
         }
 
-        return DB::transaction(function () use ($application, $actor, $note): VendorApplication {
+        $processed = DB::transaction(function () use ($application, $actor, $note): VendorApplication {
             $locked = $this->lockLiveApplication($application);
             $this->ensureDecidable($locked);
 
@@ -102,6 +103,10 @@ class VendorApplicationDecisionService
 
             return $locked->fresh(['vendor', 'user', 'documents', 'events']);
         }, attempts: 3);
+
+        $this->notifyVendor($processed, VendorApplicationUpdated::DOCUMENTS_REQUESTED, $note);
+
+        return $processed;
     }
 
     /**
@@ -140,7 +145,7 @@ class VendorApplicationDecisionService
         ?User $actor,
         ?string $note,
     ): VendorApplication {
-        return DB::transaction(function () use ($application, $targetStatus, $actor, $note): VendorApplication {
+        $processed = DB::transaction(function () use ($application, $targetStatus, $actor, $note): VendorApplication {
             $locked = $this->lockLiveApplication($application);
             $this->ensureDecidable($locked);
 
@@ -199,6 +204,24 @@ class VendorApplicationDecisionService
 
             return $locked->fresh(['vendor', 'user', 'documents', 'events']);
         }, attempts: 3);
+
+        $this->notifyVendor($processed, $targetStatus, $note);
+
+        return $processed;
+    }
+
+    /**
+     * Send the vendor owner an in-app notification for a successful decision.
+     */
+    private function notifyVendor(VendorApplication $application, string $variant, ?string $note = null): void
+    {
+        $application->loadMissing('vendor.user');
+
+        $recipient = $application->vendor?->user ?? $application->user;
+
+        if ($recipient !== null) {
+            $recipient->notify(VendorApplicationUpdated::fromApplication($application, $variant, $note));
+        }
     }
 
     /**

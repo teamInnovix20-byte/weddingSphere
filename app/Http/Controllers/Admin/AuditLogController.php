@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\User;
+use App\Notifications\SystemAlert;
 use App\Services\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -120,6 +122,7 @@ class AuditLogController extends Controller
             $result = app(AuditLogger::class)->verifyChain();
         } catch (Throwable $exception) {
             report($exception);
+            $this->notifyFailure(SystemAlert::auditVerificationError());
 
             return response()
                 ->json([
@@ -133,6 +136,10 @@ class AuditLogController extends Controller
                 ->header('Cache-Control', 'no-store');
         }
 
+        if (! $result['valid']) {
+            $this->notifyFailure(SystemAlert::auditChainFailed($result));
+        }
+
         return response()
             ->json([
                 'valid' => $result['valid'],
@@ -143,6 +150,29 @@ class AuditLogController extends Controller
                 'verified_at' => now()->toIso8601String(),
             ])
             ->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Alert every administrator about a failed audit verification, skipping
+     * duplicates while an identical alert is still unread.
+     */
+    private function notifyFailure(SystemAlert $notification): void
+    {
+        $fingerprint = $notification->fingerprint();
+
+        User::query()
+            ->where('role', 'admin')
+            ->get()
+            ->each(function (User $admin) use ($notification, $fingerprint): void {
+                $alreadyUnread = $admin->unreadNotifications()
+                    ->where('type', SystemAlert::class)
+                    ->get()
+                    ->contains(fn ($record) => ($record->data['meta']['fingerprint'] ?? null) === $fingerprint);
+
+                if (! $alreadyUnread) {
+                    $admin->notify($notification);
+                }
+            });
     }
 
     /**

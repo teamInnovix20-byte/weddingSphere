@@ -1,7 +1,7 @@
 {{-- Responsive Collapsible Sidebar for WeddingSphere Vendor Dashboard (matches userdashboardnav.blade.php) --}}
 @php
     $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : '#';
-    $currentNav = trim(View::yieldContent('nav')) ?: 'Overview / Dashboard';
+    $currentNav = html_entity_decode(trim(View::yieldContent('nav')), ENT_QUOTES, 'UTF-8') ?: 'Overview / Dashboard';
 
     $authUser = auth()->user();
     $activeVendor = $vendor ?? $authUser?->vendor;
@@ -23,31 +23,30 @@
         : strtoupper(mb_substr($displayName, 0, 2));
 
     $isAuthorizedRentalVendor = \App\Http\Middleware\EnsureAuthorizedRentalVendor::isAuthorized($authUser);
-    $dashboardBase = request()->routeIs('vendor.dashboard') ? '' : $link('vendor.dashboard');
 
     $navItems = [
-        ['name' => 'Overview / Dashboard',        'icon' => 'layout-grid',   'url' => $link('vendor.dashboard'), 'route_pattern' => 'vendor.dashboard'],
-        ['name' => 'Booking Requests & Inquiries', 'icon' => 'calendar-check','url' => $dashboardBase.'#incoming-inquiries-heading', 'badge' => $pendingCount > 0 ? $pendingCount : null],
-        ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $dashboardBase.'#master-availability'],
+        ['name' => 'Overview / Dashboard',        'icon' => 'layout-grid',   'url' => $link('vendor.dashboard'), 'route' => 'vendor.dashboard'],
+        ['name' => 'Booking Requests & Inquiries', 'icon' => 'calendar-check','url' => $link('vendor.bookings'), 'badge' => $pendingCount > 0 ? $pendingCount : null, 'route' => 'vendor.bookings*'],
+        ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.dashboard').'#master-availability', 'route' => null],
     ];
 
     if ($vendorType === 'service') {
-        $navItems[] = ['name' => 'Services & Equipment', 'icon' => 'music', 'url' => $dashboardBase.'#vendor-modules'];
+        $navItems[] = ['name' => 'Services & Equipment', 'icon' => 'music', 'url' => $link('vendor.dashboard').'#vendor-modules', 'route' => null];
     } elseif ($vendorType === 'portfolio') {
-        $navItems[] = ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => $link('vendor.portfolio'), 'route_pattern' => 'vendor.portfolio*'];
+        $navItems[] = ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => $link('vendor.portfolio'), 'route' => 'vendor.portfolio*'];
     }
 
-    $navItems[] = ['name' => 'Client Inquiries & Chat', 'icon' => 'message', 'url' => $dashboardBase.'#incoming-inquiries-heading'];
+    $navItems[] = ['name' => 'Client Inquiries & Chat', 'icon' => 'message', 'url' => $link('vendor.inquiries'), 'route' => 'vendor.inquiries*'];
 
     if ($isAuthorizedRentalVendor) {
-        $navItems[] = ['name' => 'Equipment & Rental Inventory', 'icon' => 'package', 'url' => $link('vendor.rental'), 'route_pattern' => 'vendor.rental*'];
+        $navItems[] = ['name' => 'Equipment & Rental Inventory', 'icon' => 'package', 'url' => $link('vendor.rental'), 'route' => 'vendor.rental*'];
     }
 
     $navItems = array_merge($navItems, [
-        ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $vendorType === 'portfolio' ? $link('vendor.dashboard') : $dashboardBase.'#vendor-modules'],
-        ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $dashboardBase.'#live-activity'],
-        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $dashboardBase.'#live-activity'],
-        ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route_pattern' => 'settings.*'],
+        ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
+        ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
+        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.dashboard').'#live-activity', 'route' => null],
+        ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
     ]);
 @endphp
 
@@ -90,13 +89,13 @@
     <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 text-[12.5px] custom-scrollbar" aria-label="Vendor navigation">
         @foreach ($navItems as $item)
             @php
-                $isActive = ! empty($item['route_pattern'])
-                    ? request()->routeIs($item['route_pattern'])
+                $isActive = ! empty($item['route'])
+                    ? request()->routeIs($item['route'])
                     : ($item['name'] === $currentNav);
             @endphp
             <a href="{{ $item['url'] }}"
                @if ($isActive) aria-current="page" @endif
-               class="sidebar-nav-link group relative flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-all duration-150 {{ $isActive ? 'bg-wine text-white shadow-xs' : 'text-[#4e3c42] hover:bg-[#f3e5e2] hover:text-wine' }}">
+               class="sidebar-nav-link group relative flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-all duration-150 {{ $isActive ? 'bg-wine text-white shadow-sm ring-1 ring-wine-dark/15' : 'text-[#4e3c42] hover:bg-[#f3e5e2] hover:text-wine' }}">
                 <span class="shrink-0 flex items-center justify-center {{ $isActive ? 'text-white' : 'text-muted group-hover:text-wine' }}">
                     <x-ws.icon :name="$item['icon']" :size="16" />
                 </span>

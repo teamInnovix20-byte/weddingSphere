@@ -33,6 +33,12 @@
         @php
             $user = auth()->user();
             $photo = $user?->profile_photo_url;
+            $unreadNotifications = $user ? $user->unreadNotifications()->count() : 0;
+            $notificationRoute = match ($user?->role) {
+                'vendor' => 'vendor.notifications',
+                'admin' => 'admin.notifications',
+                default => 'workspace.notifications',
+            };
         @endphp
         <div class="pp-top">
             <label class="pp-search">
@@ -43,9 +49,16 @@
             <div class="pp-top-right">
                 <span class="pp-solvency"><x-pf-icon name="shield-check" :size="13" /> Escrow Funds Safe</span>
                 <span class="pp-tz"><x-pf-icon name="clock" :size="14" /> Colombo time</span>
-                <button type="button" class="pp-bell" aria-label="Notifications">
-                    <x-pf-icon name="bell" :size="17" /><i></i>
-                </button>
+                @if ($user && \Illuminate\Support\Facades\Route::has($notificationRoute))
+                    <a href="{{ route($notificationRoute) }}" class="pp-bell"
+                       aria-label="Notifications{{ $unreadNotifications > 0 ? ' ('.$unreadNotifications.' unread)' : '' }}">
+                        <x-pf-icon name="bell" :size="17" />@if ($unreadNotifications > 0)<i></i>@endif
+                    </a>
+                @else
+                    <button type="button" class="pp-bell" aria-label="Notifications">
+                        <x-pf-icon name="bell" :size="17" />
+                    </button>
+                @endif
                 <div class="pp-who">
                     <div class="pp-who-text">Claire &amp; Julian<br>Verified Account</div>
                     <span class="pp-who-avatar">

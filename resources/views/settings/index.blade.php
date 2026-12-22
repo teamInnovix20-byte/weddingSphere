@@ -11,6 +11,11 @@
 --}}
 
 @php
+    $preferences = $preferences ?? \App\Support\NotificationPreferences::defaults();
+    $quietOn = (bool) $preferences['quiet_hours']['enabled'];
+    $appOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['app'] ?? false));
+    $whatsappOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['whatsapp'] ?? false));
+
     $sections = [
         'security' => [
             'label' => 'Security & Credentials',
@@ -29,12 +34,13 @@
             'title' => 'Notification Preferences',
             'lead'  => 'Choose how you want to be notified about your wedding updates.',
             'chips' => [
-                ['label' => 'Quiet Hours On', 'tone' => 'gray',  'icon' => 'clock'],
-                ['label' => 'WhatsApp on',    'tone' => 'green', 'icon' => 'message'],
-                ['label' => 'Colombo time',   'tone' => 'gold',  'icon' => 'sparkles'],
+                ['label' => $quietOn ? 'Quiet Hours On' : 'Quiet Hours Off', 'tone' => $quietOn ? 'gray' : 'green', 'icon' => 'clock'],
+                ['label' => $appOn ? 'In-app alerts on' : 'In-app alerts off', 'tone' => $appOn ? 'green' : 'gray', 'icon' => 'bell'],
+                ['label' => $whatsappOn ? 'WhatsApp on' : 'WhatsApp off', 'tone' => $whatsappOn ? 'green' : 'gray', 'icon' => 'message'],
+                ['label' => 'Colombo time', 'tone' => 'gold', 'icon' => 'sparkles'],
             ],
             'actions' => [
-                ['label' => 'Send Test Message', 'icon' => 'bell', 'primary' => true, 'toast' => 'A test message was queued (demo only).'],
+                ['label' => 'Send Test In-App Alert', 'icon' => 'bell', 'primary' => true, 'action' => route('settings.notifications.test')],
             ],
         ],
         'connected' => [
@@ -107,7 +113,14 @@
 
     <div class="pp-actions">
         @foreach ($meta['actions'] as $action)
-            @if (! empty($action['dialog']))
+            @if (! empty($action['action']))
+                <form method="POST" action="{{ $action['action'] }}">
+                    @csrf
+                    <button type="submit" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
+                        <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
+                    </button>
+                </form>
+            @elseif (! empty($action['dialog']))
                 <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
                         data-open-dialog="{{ $action['dialog'] }}">
                     <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
@@ -126,6 +139,18 @@
         @endforeach
     </div>
 </div>
+
+@if (session('status'))
+    <div class="pp-chip pp-chip--green" role="status" style="margin-top: 12px;">
+        <x-pf-icon name="circle-check" :size="11" /> {{ session('status') }}
+    </div>
+@endif
+
+@if ($errors->any())
+    <div class="pp-chip pp-chip--red" role="alert" style="margin-top: 12px;">
+        <x-pf-icon name="circle-alert" :size="11" /> {{ $errors->first() }}
+    </div>
+@endif
 
 {{-- ============ Section body ============ --}}
 <div class="st-stack">

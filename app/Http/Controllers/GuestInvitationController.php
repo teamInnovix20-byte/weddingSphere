@@ -6,6 +6,7 @@ use App\Http\Requests\SubmitRsvpRequest;
 use App\Invitations\InvitationDesignService;
 use App\Models\Guest;
 use App\Models\GuestParty;
+use App\Notifications\RsvpReceived;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -70,6 +71,8 @@ class GuestInvitationController extends Controller
             abort(422, 'One or more guests do not belong to this invitation.');
         }
 
+        $alreadyResponded = $party->guests()->whereNotNull('responded_at')->exists();
+
         DB::transaction(function () use ($party, $attending, $guestAnswers, $validated) {
             foreach ($party->guests as $guest) {
                 $answer = $guestAnswers[$guest->id] ?? null;
@@ -105,9 +108,45 @@ class GuestInvitationController extends Controller
             }
         });
 
+        $this->notifyOwnerOfRsvp($party, $alreadyResponded);
+
         return redirect()
             ->route('guest.invitation', ['token' => $token])
             ->with('rsvp_submitted', true);
+    }
+
+    /**
+     * Let the couple know an RSVP was submitted or changed. Identical
+     * resubmissions do not create a duplicate notification.
+     */
+    private function notifyOwnerOfRsvp(GuestParty $party, bool $alreadyResponded): void
+    {
+        $party->loadMissing('wedding.user');
+        $owner = $party->wedding?->user;
+
+        if (! $owner) {
+            return;
+        }
+
+        $guests = $party->guests()->get();
+        $signature = RsvpReceived::signatureFor($guests);
+
+        $previous = $owner->notifications()
+            ->where('type', RsvpReceived::class)
+            ->where('data->meta->party_id', $party->id)
+            ->get();
+
+        if ($previous->contains(fn ($notification) => ($notification->data['meta']['signature'] ?? null) === $signature)) {
+            return;
+        }
+
+        $attending = $guests->where('rsvp_status', 'attending')->count();
+
+        $variant = ($alreadyResponded || $previous->isNotEmpty())
+            ? RsvpReceived::UPDATED
+            : ($attending > 0 ? RsvpReceived::CONFIRMED : RsvpReceived::DECLINED);
+
+        $owner->notify(RsvpReceived::fromParty($party, $guests, $variant));
     }
 
     /**

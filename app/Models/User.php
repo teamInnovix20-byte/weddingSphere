@@ -30,6 +30,7 @@ class User extends Authenticatable
         'role',
         'phone',
         'profile_photo_path',
+        'notification_preferences',
     ];
 
     /**
@@ -52,6 +53,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'notification_preferences' => 'array',
         ];
     }
 

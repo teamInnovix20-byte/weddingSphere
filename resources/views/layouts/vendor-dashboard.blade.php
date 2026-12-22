@@ -118,22 +118,17 @@
                     Help &amp; FAQ
                 </a>
 
-                @php
-                    $topbarDashboardBase = request()->routeIs('vendor.dashboard') ? '' : route('vendor.dashboard');
-                @endphp
-
-                <x-ws.btn variant="primary" size="sm" href="{{ $topbarDashboardBase }}#master-availability" icon="plus" class="hidden sm:inline-flex">
+                <x-ws.btn variant="primary" size="sm" href="{{ route('vendor.dashboard') }}#master-availability" icon="plus" class="hidden sm:inline-flex">
                     Block Date / Add Item
                 </x-ws.btn>
 
-                <a href="{{ $topbarDashboardBase }}#incoming-inquiries-heading"
-                   class="relative rounded-full p-2 text-muted hover:bg-chip hover:text-wine transition cursor-pointer"
-                   aria-label="Inquiries" title="Pending Inquiries">
-                    <x-ws.icon name="bell" :size="17" />
-                    @if (($inquiryStats['new'] ?? 0) > 0)
-                        <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#c43d4b] ring-2 ring-white animate-pulse"></span>
-                    @endif
-                </a>
+                <x-ws.notification-bell
+                    :index-url="route('vendor.notifications')"
+                    read-route="vendor.notifications.read"
+                    read-all-route="vendor.notifications.read-all"
+                    open-route="vendor.notifications.open"
+                    empty-title="No vendor updates yet."
+                    empty-message="New booking inquiries and application updates will show up here." />
 
                 <div class="hidden sm:flex items-center gap-2.5 border-l border-line pl-3">
                     <div class="text-right leading-tight">
@@ -192,6 +187,32 @@
                 }
                 if (e.key === 'Escape') {
                     setMobileOpen(false);
+                }
+            });
+
+            document.querySelectorAll('[data-auto-dismiss]').forEach(function (banner) {
+                var delay = parseInt(banner.getAttribute('data-auto-dismiss') || '5000', 10);
+                if (isNaN(delay) || delay <= 0) delay = 5000;
+
+                var dismissed = false;
+                function dismissBanner() {
+                    if (dismissed) return;
+                    dismissed = true;
+                    banner.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+                    banner.style.opacity = '0';
+                    banner.style.transform = 'translateY(-6px)';
+                    setTimeout(function () {
+                        banner.remove();
+                    }, 360);
+                }
+
+                var timer = setTimeout(dismissBanner, delay);
+                var closeBtn = banner.querySelector('[data-dismiss-banner]');
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', function () {
+                        clearTimeout(timer);
+                        dismissBanner();
+                    });
                 }
             });
         });

@@ -87,7 +87,7 @@ class VendorRentalInventoryTest extends TestCase
             $response->assertSee('aria-current="page"', false);
             $response->assertSee('Equipment &amp; Rental Inventory', false);
             $response->assertSee(route('vendor.dashboard').'#master-availability', false);
-            $response->assertSee(route('vendor.dashboard').'#incoming-inquiries-heading', false);
+            $response->assertSee(route('vendor.notifications'), false);
         }
     }
 
