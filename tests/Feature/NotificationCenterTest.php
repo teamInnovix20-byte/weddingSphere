@@ -407,6 +407,19 @@ class NotificationCenterTest extends TestCase
         $this->get(route('workspace.notifications.live'))->assertRedirect(route('login'));
     }
 
+    public function test_public_pages_do_not_render_a_notification_bell_for_guests(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertDontSee('data-notification-bell', false)
+            ->assertDontSee('aria-label="Notifications"', false);
+
+        $this->get(route('vendors.explore'))
+            ->assertOk()
+            ->assertDontSee('data-notification-bell', false)
+            ->assertDontSee('aria-label="Notifications"', false);
+    }
+
     public function test_the_bell_live_endpoint_returns_scoped_unread_state_and_escaped_popover_html(): void
     {
         $user = User::factory()->create(['role' => 'couple']);
