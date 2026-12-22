@@ -7,6 +7,7 @@ use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
 use App\Notifications\VendorApplicationUpdated;
+use App\Notifications\VendorDocumentUploaded;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -112,7 +113,7 @@ class VendorApplicationDocumentService
         $storedPath = null;
 
         try {
-            return DB::transaction(function () use (
+            $processed = DB::transaction(function () use (
                 $application,
                 $file,
                 $actor,
@@ -237,6 +238,10 @@ class VendorApplicationDocumentService
 
             throw $exception;
         }
+
+        $this->notifyAdmins($processed);
+
+        return $processed;
     }
 
     /**
@@ -419,6 +424,19 @@ class VendorApplicationDocumentService
         $this->notifyVendor($processed, VendorApplicationUpdated::DOCUMENT_REPLACEMENT_REQUESTED, $note);
 
         return $processed;
+    }
+
+    /**
+     * Notify every administrator that a vendor uploaded a verification document.
+     */
+    private function notifyAdmins(VendorApplicationDocument $document): void
+    {
+        $notification = VendorDocumentUploaded::fromDocument($document);
+
+        User::query()
+            ->where('role', 'admin')
+            ->get()
+            ->each(fn (User $admin) => $admin->notify($notification));
     }
 
     /**

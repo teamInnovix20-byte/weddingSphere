@@ -29,7 +29,17 @@
             </label>
 
             {{-- notifications --}}
-            <x-ws.notification-bell />
+            @if (auth()->user()?->role === 'admin')
+                <x-ws.notification-bell
+                    :index-url="route('admin.notifications')"
+                    read-route="admin.notifications.read"
+                    read-all-route="admin.notifications.read-all"
+                    open-route="admin.notifications.open"
+                    empty-title="No admin alerts yet."
+                    empty-message="New vendor applications and verification document uploads will show up here." />
+            @else
+                <x-ws.notification-bell />
+            @endif
 
             <span class="hidden h-6 w-px bg-line sm:block"></span>
 
