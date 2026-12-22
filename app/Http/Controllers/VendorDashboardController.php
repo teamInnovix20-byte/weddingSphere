@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -308,5 +309,143 @@ class VendorDashboardController extends Controller
             : "Booking request {$ref} marked as declined.";
 
         return back()->with('status', $flash);
+    }
+
+    /**
+     * Render the Portfolio & Gallery Showcase page for portfolio-based vendors.
+     */
+    public function portfolio(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        if ($vendor->vendor_type !== 'portfolio') {
+            return redirect()
+                ->route('vendor.dashboard')
+                ->with('status', 'Portfolio & Gallery is tailored for Portfolio-Based vendors.');
+        }
+
+        $ownedVendorIds = Vendor::query()
+            ->where('user_id', $user->id)
+            ->pluck('id');
+
+        $inquiryStats = [
+            'total' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->count(),
+            'new' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'new')->count(),
+            'confirmed' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'confirmed')->count(),
+            'declined' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'declined')->count(),
+        ];
+
+        $uploadedPaths = is_array($vendor->starter_samples) ? $vendor->starter_samples : [];
+
+        return view('vendor.portfolio', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'classification' => Vendor::CLASSIFICATIONS[$vendor->vendor_type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
+            'inquiryStats' => $inquiryStats,
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
+            'uploadedPaths' => $uploadedPaths,
+        ]);
+    }
+
+    /**
+     * Upload 1–5 portfolio showcase images onto the public disk for this vendor.
+     */
+    public function uploadPortfolioSample(Request $request): RedirectResponse
+    {
+        $vendor = $request->user()?->vendor;
+        abort_unless($vendor !== null && $vendor->vendor_type === 'portfolio', 403);
+
+        $validated = $request->validate([
+            'samples' => ['required', 'array', 'min:1', 'max:5'],
+            'samples.*' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+        ], [
+            'samples.required' => 'Please choose at least one JPG or PNG image to upload.',
+            'samples.max' => 'You can upload up to 5 showcase images at a time.',
+        ]);
+
+        $existing = is_array($vendor->starter_samples) ? $vendor->starter_samples : [];
+        $added = [];
+
+        foreach ($validated['samples'] as $file) {
+            $added[] = $file->store('vendor-samples', 'public');
+        }
+
+        $vendor->starter_samples = array_values(array_merge($added, $existing));
+        if (! $vendor->cover_image_path && isset($added[0])) {
+            $vendor->cover_image_path = $added[0];
+        }
+        $vendor->save();
+
+        $count = count($added);
+
+        return back()->with('status', "Uploaded {$count} high-resolution ".($count === 1 ? 'image' : 'images').' to your Portfolio & Gallery.');
+    }
+
+    /**
+     * Set one of the vendor's uploaded or curated images as their primary cover photo.
+     */
+    public function setPortfolioCover(Request $request): RedirectResponse
+    {
+        $vendor = $request->user()?->vendor;
+        abort_unless($vendor !== null && $vendor->vendor_type === 'portfolio', 403);
+
+        $validated = $request->validate([
+            'path' => ['required', 'string', 'max:2048'],
+        ]);
+
+        $path = $validated['path'];
+        $ownedSamples = is_array($vendor->starter_samples) ? $vendor->starter_samples : [];
+        $allowedEditorial = [
+            'images/vendors/photo-kandyan-poruwa.jpg',
+            'images/vendors/bridal-makeup-jewellery.jpg',
+            'images/vendors/floral-poruwa-decor.jpg',
+            'images/vendors/photo-tea-highlands.jpg',
+            'images/vendors/photo-beach-sunset.jpg',
+            'images/vendors/photo-church-gala.jpg',
+            'images/vendors/venue-grand-ballroom.jpg',
+        ];
+
+        abort_unless(in_array($path, $ownedSamples, true) || in_array($path, $allowedEditorial, true), 403);
+
+        $vendor->cover_image_path = $path;
+        $vendor->save();
+
+        return back()->with('status', 'Primary cover photo updated on your storefront.');
+    }
+
+    /**
+     * Remove an uploaded portfolio sample from the vendor's gallery and storage.
+     */
+    public function deletePortfolioSample(Request $request): RedirectResponse
+    {
+        $vendor = $request->user()?->vendor;
+        abort_unless($vendor !== null && $vendor->vendor_type === 'portfolio', 403);
+
+        $validated = $request->validate([
+            'path' => ['required', 'string', 'max:2048'],
+        ]);
+
+        $path = $validated['path'];
+        $samples = is_array($vendor->starter_samples) ? $vendor->starter_samples : [];
+
+        abort_unless(in_array($path, $samples, true), 404);
+
+        $remaining = array_values(array_filter($samples, fn (string $item) => $item !== $path));
+        $vendor->starter_samples = $remaining;
+
+        if ($vendor->cover_image_path === $path) {
+            $vendor->cover_image_path = $remaining[0] ?? null;
+        }
+
+        $vendor->save();
+        Storage::disk('public')->delete($path);
+
+        return back()->with('status', 'Portfolio image removed from your showcase.');
     }
 }

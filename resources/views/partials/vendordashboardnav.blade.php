@@ -25,7 +25,7 @@
     $thirdModule = match ($vendorType) {
         'service' => ['name' => 'Services & Equipment', 'icon' => 'music', 'url' => '#vendor-modules'],
         'rental' => ['name' => 'Equipment Inventory', 'icon' => 'package', 'url' => '#vendor-modules'],
-        default => ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => '#vendor-modules'],
+        default => ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => $link('vendor.portfolio')],
     };
 
     $navItems = [

@@ -18,6 +18,18 @@ Route::post('/vendor/register', [VendorRegistrationController::class, 'store'])-
 Route::get('/vendor/dashboard', [VendorDashboardController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.dashboard');
+Route::get('/vendor/portfolio', [VendorDashboardController::class, 'portfolio'])
+    ->middleware('auth')
+    ->name('vendor.portfolio');
+Route::post('/vendor/portfolio/upload', [VendorDashboardController::class, 'uploadPortfolioSample'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.upload');
+Route::patch('/vendor/portfolio/cover', [VendorDashboardController::class, 'setPortfolioCover'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.cover');
+Route::delete('/vendor/portfolio/sample', [VendorDashboardController::class, 'deletePortfolioSample'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.sample.destroy');
 Route::post('/vendor/applications/{application}/documents', [VendorDashboardController::class, 'uploadVerificationDocument'])
     ->middleware('auth')
     ->name('vendor.application.documents.store');
