@@ -2,6 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Models\User;
+use App\Support\NotificationPreferences;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -38,6 +40,15 @@ abstract class WorkspaceNotification extends Notification
      */
     public function via(object $notifiable): array
     {
+        if ($notifiable instanceof User) {
+            $category = $this->payload()['category'] ?? null;
+
+            if (is_string($category)
+                && ! NotificationPreferences::allowsInApp($notifiable, $category)) {
+                return [];
+            }
+        }
+
         return ['database'];
     }
 
