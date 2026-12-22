@@ -20,11 +20,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Unread notification badge for the dashboard topbar bell.
+        // Unread count and recent items for the dashboard topbar bell popover.
         View::composer('layouts.dashboard', function ($view): void {
             $user = auth()->user();
 
-            $view->with('unreadNotificationCount', $user ? $user->unreadNotifications()->count() : 0);
+            $view->with([
+                'unreadNotificationCount' => $user ? $user->unreadNotifications()->count() : 0,
+                'recentNotifications' => $user
+                    ? $user->notifications()->orderByDesc('created_at')->orderByDesc('id')->limit(6)->get()
+                    : collect(),
+            ]);
         });
     }
 }

@@ -218,14 +218,41 @@ class NotificationCenterTest extends TestCase
         $this->assertSame(['all', 'guests', 'bookings'], $all->viewData('visibleCategories'));
 
         $guests = $this->actingAs($user)->get(route('workspace.notifications', ['category' => 'guests']));
-        $guests->assertOk()->assertSee('Guest reply unread')->assertDontSee('Booking update unread');
+        $guests->assertOk()->assertSee('Guest reply unread');
+        $guests->viewData('notifications')->getCollection()->each(
+            fn ($notification) => $this->assertSame('guests', $notification->data['category'])
+        );
 
         $bookings = $this->actingAs($user)->get(route('workspace.notifications', ['category' => 'bookings']));
-        $bookings->assertOk()->assertSee('Booking update unread')->assertDontSee('Guest reply unread');
+        $bookings->assertOk()->assertSee('Booking update unread');
+        $bookings->viewData('notifications')->getCollection()->each(
+            fn ($notification) => $this->assertSame('bookings', $notification->data['category'])
+        );
 
         $unread = $this->actingAs($user)->get(route('workspace.notifications', ['unread' => 1]));
-        $unread->assertOk()->assertSee('Guest reply unread')->assertDontSee('Guest reply read');
+        $unread->assertOk()->assertSee('Guest reply unread');
+        $unread->viewData('notifications')->getCollection()->each(
+            fn ($notification) => $this->assertNull($notification->read_at)
+        );
         $this->assertSame(2, $unread->viewData('notifications')->total());
+    }
+
+    public function test_the_bell_opens_a_recent_notifications_popover_with_a_view_all_link(): void
+    {
+        $user = User::factory()->create(['role' => 'couple']);
+        Wedding::factory()->create(['user_id' => $user->id]);
+        $this->makeNotification($user, ['title' => 'Popover reply one']);
+        $this->makeNotification($user, ['title' => 'Popover reply two'], now()->toDateTimeString());
+
+        $this->actingAs($user)
+            ->get(route('workspace.overview'))
+            ->assertOk()
+            ->assertSee('data-notification-popover hidden', false)
+            ->assertSee('Popover reply one')
+            ->assertSee('Popover reply two')
+            ->assertSee('Mark all as read')
+            ->assertSee('View all notifications')
+            ->assertSee(route('workspace.notifications'), false);
     }
 
     public function test_notifications_are_paginated(): void
