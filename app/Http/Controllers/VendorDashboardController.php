@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorInquiry;
+use App\Models\VendorReview;
 use App\Models\VendorUnavailableDate;
 use App\Services\VendorApplicationDocumentService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +114,70 @@ class VendorDashboardController extends Controller
             $documentRequestAt = $latestDocument->reviewed_at;
         }
 
+        $calendarMonth = now()->startOfMonth();
+        $blockedDates = VendorUnavailableDate::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->whereBetween('date', [$calendarMonth->toDateString(), $calendarMonth->copy()->endOfMonth()->toDateString()])
+            ->pluck('date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->unique()
+            ->values()
+            ->all();
+
+        $pendingHoldDates = VendorInquiry::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('status', 'new')
+            ->whereNotNull('wedding_date')
+            ->whereBetween('wedding_date', [$calendarMonth->toDateString(), $calendarMonth->copy()->endOfMonth()->toDateString()])
+            ->pluck('wedding_date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->unique()
+            ->values()
+            ->all();
+
+        $confirmedInquiries = VendorInquiry::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('status', 'confirmed')
+            ->get(['package_price', 'deposit_amount', 'wedding_date']);
+
+        $escrowRevenue = (float) $confirmedInquiries->sum(function ($inq): float {
+            if ($inq->deposit_amount !== null) {
+                return (float) $inq->deposit_amount;
+            }
+
+            return $inq->package_price !== null ? round((float) $inq->package_price * 0.20, 2) : 0.0;
+        });
+
+        $upcomingThirtyDays = $confirmedInquiries->filter(function ($inq): bool {
+            return $inq->wedding_date !== null
+                && $inq->wedding_date->between(now()->startOfDay(), now()->addDays(30)->endOfDay());
+        })->count();
+
+        $totalBlockedCount = VendorUnavailableDate::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->count();
+
+        $hasPortfolioMedia = ! empty($vendor->starter_samples) || filled($vendor->cover_image_path);
+        $hasSpecialties = ! empty($vendor->specialties) || filled($vendor->service_specs) || ! empty($vendor->delivery_setup);
+        $hasVerification = filled($vendor->business_registration_no) || $vendor->verification_status === 'approved';
+        $hasAvailability = $totalBlockedCount > 0;
+
+        $strengthChecks = [
+            ['label' => 'Basic Info Done', 'done' => filled($vendor->business_name) && filled($vendor->description)],
+            ['label' => $type === 'portfolio' ? 'Portfolio Uploaded' : 'Storefront Media Ready', 'done' => $hasPortfolioMedia],
+            ['label' => 'Specialties & Rate Set', 'done' => $hasSpecialties && (float) $vendor->starting_price > 0],
+            ['label' => 'BR / NIC Submitted', 'done' => $hasVerification],
+            ['label' => 'Availability Synced', 'done' => $hasAvailability],
+        ];
+        $completedChecks = collect($strengthChecks)->where('done', true)->count();
+        $profileStrength = (int) round(($completedChecks / count($strengthChecks)) * 100);
+
+        $recentReviews = VendorReview::query()
+            ->where('vendor_id', $vendor->id)
+            ->latest()
+            ->limit(2)
+            ->get();
+
         return view('vendor.dashboard', [
             'user' => $user,
             'vendor' => $vendor,
@@ -126,6 +192,15 @@ class VendorDashboardController extends Controller
             'inquiries' => $inquiries,
             'inquiryStats' => $inquiryStats,
             'ownedVendorsCount' => $ownedVendorIds->count(),
+            'calendarMonth' => $calendarMonth,
+            'blockedDates' => $blockedDates,
+            'pendingHoldDates' => $pendingHoldDates,
+            'totalBlockedCount' => $totalBlockedCount,
+            'escrowRevenue' => $escrowRevenue,
+            'upcomingThirtyDays' => $upcomingThirtyDays,
+            'strengthChecks' => $strengthChecks,
+            'profileStrength' => $profileStrength,
+            'recentReviews' => $recentReviews,
         ]);
     }
 
