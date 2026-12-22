@@ -15,6 +15,8 @@
     'readRoute' => 'workspace.notifications.read',
     'readAllRoute' => 'workspace.notifications.read-all',
     'openRoute' => 'workspace.notifications.open',
+    'liveUrl' => null,
+    'pollInterval' => 30000,
     'limit' => 6,
     'emptyTitle' => "You're all caught up.",
     'emptyMessage' => 'New updates will show up here.',
@@ -42,10 +44,26 @@
     $canReadAll = $user && \Illuminate\Support\Facades\Route::has($readAllRoute);
     $canOpen = $user && \Illuminate\Support\Facades\Route::has($openRoute);
 
+    $derivedLiveRoute = is_string($readRoute)
+        ? \Illuminate\Support\Str::replaceLast('.read', '.live', $readRoute)
+        : null;
+    $liveRouteAvailable = $user
+        && is_string($derivedLiveRoute)
+        && \Illuminate\Support\Facades\Route::has($derivedLiveRoute);
+    $pollUrl = $liveUrl ?? ($indexUrl && $liveRouteAvailable ? route($derivedLiveRoute) : null);
+    $pollInterval = max(0, (int) $pollInterval);
+
     $popoverId = 'notification-popover-'.\Illuminate\Support\Str::random(6);
 @endphp
 
-<div {{ $attributes->merge(['class' => 'relative flex items-center']) }} data-notification-bell>
+<div {{ $attributes->merge(['class' => 'relative flex items-center']) }}
+     data-notification-bell
+     data-notification-empty-title="{{ $emptyTitle }}"
+     data-notification-empty-message="{{ $emptyMessage }}"
+     @if ($pollUrl && $pollInterval > 0)
+         data-notification-poll-url="{{ $pollUrl }}"
+         data-notification-poll-interval="{{ $pollInterval }}"
+     @endif>
     @if ($indexUrl)
         <a href="{{ $indexUrl }}"
            class="relative inline-flex items-center justify-center rounded-full p-2 text-muted transition hover:bg-chip hover:text-wine cursor-pointer"
@@ -73,75 +91,18 @@
 
     <div id="{{ $popoverId }}" data-notification-popover hidden
          class="absolute right-0 top-full z-50 mt-2 w-[360px] max-w-[calc(100vw_-_2rem)] overflow-hidden rounded-xl border border-line bg-white text-left shadow-xl">
-        <div class="flex items-center justify-between gap-2 border-b border-line/70 px-4 py-3">
-            <p class="text-[12.5px] font-semibold text-ink">Notifications</p>
-            @if ($unread > 0 && $canReadAll)
-                <form method="POST" action="{{ route($readAllRoute) }}">
-                    @csrf
-                    <button type="submit" class="cursor-pointer text-[10.5px] font-medium text-wine hover:underline">Mark all as read</button>
-                </form>
-            @elseif ($unread > 0)
-                <span class="text-[10.5px] text-muted">{{ $unread }} unread</span>
-            @else
-                <span class="text-[10.5px] text-muted">All read</span>
-            @endif
-        </div>
-
-        <div class="max-h-[380px] overflow-y-auto custom-scrollbar">
-            @forelse ($items as $notification)
-                @php
-                    $data = $notification->data;
-                    $isUnread = $notification->read_at === null;
-                @endphp
-                <div class="flex items-start gap-2 border-b border-line/50 px-4 py-3 last:border-b-0 {{ $isUnread ? 'bg-[#fffbfa]' : '' }}">
-                    <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg {{ $isUnread ? 'bg-[#f6e3e0] text-wine' : 'bg-[#f1e9e7] text-muted' }}">
-                        <x-ws.icon :name="$data['icon'] ?? 'bell'" :size="13" />
-                    </span>
-                    <div class="min-w-0 flex-1">
-                        @if ($canOpen)
-                            <form method="POST" action="{{ route($openRoute, $notification->id) }}">
-                                @csrf
-                                <button type="submit" class="block w-full cursor-pointer text-left">
-                        @endif
-                                    <span class="line-clamp-1 block text-[11.5px] font-semibold {{ $isUnread ? 'text-ink' : 'text-muted' }}">{{ $data['title'] ?? 'Notification' }}</span>
-                                    <span class="mt-0.5 line-clamp-1 block text-[10.5px] text-muted">{{ $data['body'] ?? '' }}</span>
-                                    <span class="mt-1 block text-[9.5px] text-muted-2">{{ $notification->created_at?->diffForHumans() }}</span>
-                        @if ($canOpen)
-                                </button>
-                            </form>
-                        @endif
-                    </div>
-                    @if ($isUnread)
-                        @if ($canRead)
-                            <form method="POST" action="{{ route($readRoute, $notification->id) }}" class="shrink-0">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="cursor-pointer rounded-md p-1 text-muted hover:bg-chip hover:text-wine" title="Mark as read" aria-label="Mark as read">
-                                    <x-ws.icon name="check" :size="11" />
-                                </button>
-                            </form>
-                        @endif
-                    @else
-                        <span class="shrink-0 rounded-md p-1 text-[#2f7544]" title="Read" aria-label="Read">
-                            <x-ws.icon name="check" :size="11" />
-                        </span>
-                    @endif
-                </div>
-            @empty
-                <div class="px-4 py-8 text-center">
-                    <p class="text-[12px] font-semibold text-ink">{{ $emptyTitle }}</p>
-                    <p class="mt-1 text-[10.5px] text-muted">{{ $emptyMessage }}</p>
-                </div>
-            @endforelse
-        </div>
-
-        @if ($indexUrl)
-            <div class="border-t border-line/70 px-4 py-2.5">
-                <a href="{{ $indexUrl }}" class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-wine hover:underline">
-                    View all notifications
-                    <x-ws.icon name="arrow-right" :size="10" />
-                </a>
-            </div>
-        @endif
+        @include('components.ws.notification-popover', [
+            'items' => $items,
+            'unread' => $unread,
+            'canRead' => $canRead,
+            'canReadAll' => $canReadAll,
+            'canOpen' => $canOpen,
+            'readRoute' => $readRoute,
+            'readAllRoute' => $readAllRoute,
+            'openRoute' => $openRoute,
+            'indexUrl' => $indexUrl,
+            'emptyTitle' => $emptyTitle,
+            'emptyMessage' => $emptyMessage,
+        ])
     </div>
 </div>

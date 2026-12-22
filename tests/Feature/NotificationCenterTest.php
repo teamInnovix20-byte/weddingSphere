@@ -404,5 +404,63 @@ class NotificationCenterTest extends TestCase
 
         $this->patch(route('workspace.notifications.read', $notification->id))->assertRedirect(route('login'));
         $this->post(route('workspace.notifications.open', $notification->id))->assertRedirect(route('login'));
+        $this->get(route('workspace.notifications.live'))->assertRedirect(route('login'));
+    }
+
+    public function test_the_bell_live_endpoint_returns_scoped_unread_state_and_escaped_popover_html(): void
+    {
+        $user = User::factory()->create(['role' => 'couple']);
+        $other = User::factory()->create(['role' => 'couple']);
+        Wedding::factory()->create(['user_id' => $user->id]);
+
+        $this->makeNotification($user, ['title' => 'Live unread reply']);
+        $this->makeNotification($user, ['title' => 'Live read reply'], now()->toDateTimeString());
+        $this->makeNotification($user, ['title' => '<script>alert(1)</script>']);
+        $this->makeNotification($other, ['title' => 'Other user private reply']);
+
+        $this->actingAs($user)
+            ->get(route('workspace.overview'))
+            ->assertOk()
+            ->assertSee('data-notification-poll-url="'.route('workspace.notifications.live').'"', false)
+            ->assertSee('data-notification-poll-interval="30000"', false);
+
+        $response = $this->actingAs($user)->getJson(route('workspace.notifications.live', [
+            'empty_title' => 'Nothing new right now',
+            'empty_message' => 'New guest replies will land here.',
+        ]));
+
+        $response->assertOk()
+            ->assertJson([
+                'unread' => 2,
+                'count_label' => '2',
+            ]);
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+        $html = (string) $response->json('popover_html');
+        $this->assertStringContainsString('Live unread reply', $html);
+        $this->assertStringContainsString('Live read reply', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringNotContainsString('Other user private reply', $html);
+        $this->assertStringContainsString(route('workspace.notifications'), $html);
+    }
+
+    public function test_the_bell_live_endpoint_uses_the_requested_empty_state_copy(): void
+    {
+        $user = User::factory()->create(['role' => 'couple']);
+
+        $response = $this->actingAs($user)->getJson(route('workspace.notifications.live', [
+            'empty_title' => 'All quiet for now',
+            'empty_message' => 'RSVP replies will show up here.',
+        ]));
+
+        $response->assertOk()->assertJson([
+            'unread' => 0,
+            'count_label' => '0',
+        ]);
+
+        $html = (string) $response->json('popover_html');
+        $this->assertStringContainsString('All quiet for now', $html);
+        $this->assertStringContainsString('RSVP replies will show up here.', $html);
     }
 }

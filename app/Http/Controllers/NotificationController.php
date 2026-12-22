@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuildsNotificationBellResponse;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -16,6 +18,8 @@ use Illuminate\Notifications\DatabaseNotification;
  */
 class NotificationController extends Controller
 {
+    use BuildsNotificationBellResponse;
+
     public const CATEGORY_LABELS = [
         'all' => 'All',
         'guests' => 'RSVP Replies',
@@ -81,6 +85,21 @@ class NotificationController extends Controller
             'coupleName' => $coupleName,
             'awaitingReply' => $awaitingReply,
         ]);
+    }
+
+    /**
+     * Lightweight polling payload for the topbar bell.
+     */
+    public function live(Request $request): JsonResponse
+    {
+        return $this->notificationBellResponse(
+            $request,
+            $request->user(),
+            'workspace.notifications',
+            'workspace.notifications',
+            "You're all caught up.",
+            'New guest RSVP replies will show up here.',
+        );
     }
 
     /**

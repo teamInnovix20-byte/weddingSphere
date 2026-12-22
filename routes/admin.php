@@ -17,6 +17,9 @@ Route::view('/admin/categories', 'admin.categories')->name('admin.categories');
 Route::get('/admin/notifications', [NotificationController::class, 'index'])
     ->middleware('auth')
     ->name('admin.notifications');
+Route::get('/admin/notifications/live', [NotificationController::class, 'live'])
+    ->middleware('auth')
+    ->name('admin.notifications.live');
 Route::post('/admin/notifications/read-all', [NotificationController::class, 'readAll'])
     ->middleware('auth')
     ->name('admin.notifications.read-all');

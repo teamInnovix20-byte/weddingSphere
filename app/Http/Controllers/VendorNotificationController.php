@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuildsNotificationBellResponse;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -16,6 +18,8 @@ use Illuminate\Notifications\DatabaseNotification;
  */
 class VendorNotificationController extends Controller
 {
+    use BuildsNotificationBellResponse;
+
     public const CATEGORY_LABELS = [
         'all' => 'All',
         'inquiries' => 'Inquiries',
@@ -72,6 +76,25 @@ class VendorNotificationController extends Controller
             'visibleCategories' => $visibleCategories,
             'counts' => $counts,
         ]);
+    }
+
+    /**
+     * Lightweight polling payload for the vendor topbar bell.
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user?->vendor !== null, 403);
+
+        return $this->notificationBellResponse(
+            $request,
+            $user,
+            'vendor.notifications',
+            'vendor.notifications',
+            "You're all caught up.",
+            'New inquiries and application updates will show up here.',
+        );
     }
 
     /**

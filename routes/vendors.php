@@ -22,6 +22,9 @@ Route::get('/vendor/dashboard', [VendorDashboardController::class, 'index'])
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');
+Route::get('/vendor/notifications/live', [VendorNotificationController::class, 'live'])
+    ->middleware('auth')
+    ->name('vendor.notifications.live');
 Route::post('/vendor/notifications/read-all', [VendorNotificationController::class, 'readAll'])
     ->middleware('auth')
     ->name('vendor.notifications.read-all');

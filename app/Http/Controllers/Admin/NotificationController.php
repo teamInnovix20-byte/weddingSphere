@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\BuildsNotificationBellResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -17,6 +19,8 @@ use Illuminate\Notifications\DatabaseNotification;
  */
 class NotificationController extends Controller
 {
+    use BuildsNotificationBellResponse;
+
     public const CATEGORY_LABELS = [
         'all' => 'All',
         'application' => 'Applications',
@@ -64,6 +68,23 @@ class NotificationController extends Controller
             'visibleCategories' => $visibleCategories,
             'counts' => $counts,
         ]);
+    }
+
+    /**
+     * Lightweight polling payload for the admin topbar bell.
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $user = $this->admin($request);
+
+        return $this->notificationBellResponse(
+            $request,
+            $user,
+            'admin.notifications',
+            'admin.notifications',
+            'No admin alerts yet.',
+            'New vendor applications and verification document uploads will show up here.',
+        );
     }
 
     /**
