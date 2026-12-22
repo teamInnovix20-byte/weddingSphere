@@ -328,6 +328,174 @@ class VendorDashboardController extends Controller
     }
 
     /**
+     * Render the dedicated Booking Requests & Inquiries page.
+     */
+    public function bookings(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
+        $inquiryStats = $this->ownedInquiryStats($ownedVendorIds);
+
+        $statusFilter = trim((string) $request->query('status', 'all'));
+        if (! in_array($statusFilter, ['all', 'new', 'confirmed', 'declined'], true)) {
+            $statusFilter = 'all';
+        }
+
+        $inquiriesQuery = VendorInquiry::query()
+            ->with('vendor:id,business_name,slug')
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest();
+
+        if ($statusFilter !== 'all') {
+            $inquiriesQuery->where('status', $statusFilter);
+        }
+
+        $inquiries = $inquiriesQuery->limit(50)->get();
+
+        $escrowRevenue = (float) VendorInquiry::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('status', 'confirmed')
+            ->get(['package_price', 'deposit_amount'])
+            ->sum(function ($inq): float {
+                if ($inq->deposit_amount !== null) {
+                    return (float) $inq->deposit_amount;
+                }
+
+                return $inq->package_price !== null ? round((float) $inq->package_price * 0.20, 2) : 0.0;
+            });
+
+        $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
+            ? $vendor->vendor_type
+            : 'portfolio';
+
+        return view('vendor.bookings', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
+            'inquiries' => $inquiries,
+            'inquiryStats' => $inquiryStats,
+            'ownedVendorsCount' => $ownedVendorIds->count(),
+            'statusFilter' => $statusFilter,
+            'escrowRevenue' => $escrowRevenue,
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
+        ]);
+    }
+
+    /**
+     * Render the dedicated Client Inquiries & Chat page.
+     */
+    public function clientInquiries(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
+        $inquiryStats = $this->ownedInquiryStats($ownedVendorIds);
+
+        $inquiries = VendorInquiry::query()
+            ->with('vendor:id,business_name,slug')
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest()
+            ->limit(50)
+            ->get();
+
+        $selectedId = $request->integer('inquiry');
+        $selectedInquiry = $selectedId > 0
+            ? ($inquiries->firstWhere('id', $selectedId) ?? $inquiries->first())
+            : $inquiries->first();
+
+        $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
+            ? $vendor->vendor_type
+            : 'portfolio';
+
+        return view('vendor.inquiries', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
+            'inquiries' => $inquiries,
+            'selectedInquiry' => $selectedInquiry,
+            'inquiryStats' => $inquiryStats,
+            'ownedVendorsCount' => $ownedVendorIds->count(),
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
+        ]);
+    }
+
+    /**
+     * Render the dedicated Reviews & Reputation page.
+     */
+    public function reviews(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
+        $inquiryStats = $this->ownedInquiryStats($ownedVendorIds);
+
+        $reviews = VendorReview::query()
+            ->with('vendor:id,business_name,slug')
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest()
+            ->get();
+
+        $totalReviewsCount = $reviews->count();
+        $ratingBreakdown = [];
+        foreach ([5, 4, 3, 2, 1] as $star) {
+            $count = $reviews->filter(fn (VendorReview $rev): bool => (int) round((float) $rev->rating) === $star)->count();
+            $ratingBreakdown[$star] = [
+                'count' => $count,
+                'percent' => $totalReviewsCount > 0 ? (int) round(($count / $totalReviewsCount) * 100) : 0,
+            ];
+        }
+
+        $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
+            ? $vendor->vendor_type
+            : 'portfolio';
+
+        return view('vendor.reviews', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
+            'reviews' => $reviews,
+            'ratingBreakdown' => $ratingBreakdown,
+            'inquiryStats' => $inquiryStats,
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
+        ]);
+    }
+
+    /**
+     * Compute aggregate inquiry counts for all storefronts owned by a vendor user.
+     *
+     * @param  \Illuminate\Support\Collection<int, int>  $ownedVendorIds
+     * @return array{total: int, new: int, confirmed: int, declined: int}
+     */
+    private function ownedInquiryStats($ownedVendorIds): array
+    {
+        return [
+            'total' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->count(),
+            'new' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'new')->count(),
+            'confirmed' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'confirmed')->count(),
+            'declined' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'declined')->count(),
+        ];
+    }
+
+    /**
      * Render the Portfolio & Gallery Showcase page for portfolio-based vendors.
      */
     public function portfolio(Request $request): View|RedirectResponse

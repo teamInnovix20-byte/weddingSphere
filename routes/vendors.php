@@ -20,6 +20,15 @@ Route::post('/vendor/register', [VendorRegistrationController::class, 'store'])-
 Route::get('/vendor/dashboard', [VendorDashboardController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.dashboard');
+Route::get('/vendor/bookings', [VendorDashboardController::class, 'bookings'])
+    ->middleware('auth')
+    ->name('vendor.bookings');
+Route::get('/vendor/inquiries', [VendorDashboardController::class, 'clientInquiries'])
+    ->middleware('auth')
+    ->name('vendor.inquiries');
+Route::get('/vendor/reviews', [VendorDashboardController::class, 'reviews'])
+    ->middleware('auth')
+    ->name('vendor.reviews');
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');
