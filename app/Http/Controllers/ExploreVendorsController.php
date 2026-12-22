@@ -392,13 +392,23 @@ class ExploreVendorsController extends Controller
     {
         abort_unless($vendor->isPubliclyVisible(), 404);
 
+        $packages = $this->buildVendorPackages($vendor);
+        $allowedPackageValues = [];
+        foreach ($packages as $pkg) {
+            $allowedPackageValues[] = $pkg['tier'];
+            $allowedPackageValues[] = strtolower((string) $pkg['tier']);
+            $allowedPackageValues[] = $pkg['key'];
+            $allowedPackageValues[] = strtolower((string) $pkg['key']);
+        }
+        $allowedPackageValues = array_values(array_unique($allowedPackageValues));
+
         $validated = $request->validate([
             'couple_name' => ['required', 'string', 'max:140'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:30'],
             'wedding_date' => ['nullable', 'date', 'after_or_equal:today'],
             'event_venue' => ['nullable', 'string', 'max:180'],
-            'package_tier' => ['nullable', 'string', Rule::in(['Signature', 'Complete', 'Essential', 'signature', 'complete', 'essential'])],
+            'package_tier' => ['nullable', 'string', Rule::in($allowedPackageValues)],
             'message' => ['required', 'string', 'min:10', 'max:2000'],
         ], [
             'couple_name.required' => 'Please enter your name.',
@@ -425,11 +435,10 @@ class ExploreVendorsController extends Controller
             return back()->withErrors(['wedding_date' => $errMsg])->withInput();
         }
 
-        // Resolve authoritative package name, price, and 20% reservation deposit on the server
-        $packages = $this->buildVendorPackages($vendor);
-        $requestedTier = strtolower(trim((string) ($validated['package_tier'] ?? 'signature')));
+        // Resolve authoritative package name, price, and advance reservation deposit on the server
+        $requestedTier = strtolower(trim((string) ($validated['package_tier'] ?? ($packages[0]['tier'] ?? 'signature'))));
         $selectedPackage = collect($packages)->first(
-            fn (array $pkg) => strtolower($pkg['tier']) === $requestedTier || strtolower($pkg['key']) === $requestedTier
+            fn (array $pkg) => strtolower((string) $pkg['tier']) === $requestedTier || strtolower((string) $pkg['key']) === $requestedTier
         ) ?? $packages[0];
 
         $venue = isset($validated['event_venue']) ? trim($validated['event_venue']) : '';
@@ -667,12 +676,38 @@ class ExploreVendorsController extends Controller
     }
 
     /**
-     * Build structured Coverage Packages & Tiers derived from the vendor's real pricing & category.
+     * Build structured Coverage Packages & Tiers using vendor-created packages when
+     * present, or derived category defaults when no custom packages exist yet.
      *
      * @return list<array<string, mixed>>
      */
     private function buildVendorPackages(Vendor $vendor): array
     {
+        $customPackages = $vendor->packages()
+            ->where('is_active', true)
+            ->get();
+
+        if ($customPackages->isNotEmpty()) {
+            return $customPackages->values()->map(function ($pkg, int $idx): array {
+                $unitLabel = $pkg->pricingUnitLabel();
+
+                return [
+                    'key' => 'pkg-'.$pkg->id,
+                    'tier' => $pkg->name,
+                    'badge' => $idx === 0 ? 'Featured Package' : $unitLabel,
+                    'badge_tone' => $idx === 0 ? 'gold' : 'wine',
+                    'duration' => $unitLabel,
+                    'name' => $pkg->name,
+                    'summary' => $pkg->short_summary,
+                    'price' => (float) $pkg->price,
+                    'deposit' => (float) $pkg->advance_amount,
+                    'turnaround' => $unitLabel,
+                    'featured' => $idx === 0,
+                    'features' => is_array($pkg->deliverables) ? $pkg->deliverables : [],
+                ];
+            })->all();
+        }
+
         $basePrice = (float) $vendor->starting_price;
         $signaturePrice = max($basePrice, (float) (round(($basePrice * 1.45) / 5000) * 5000));
         $completePrice = max($signaturePrice, (float) (round(($basePrice * 2.1) / 5000) * 5000));

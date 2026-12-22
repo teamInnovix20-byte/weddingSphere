@@ -116,7 +116,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <x-ws.btn variant="primary" size="md" href="{{ $vendor->vendor_type === 'portfolio' ? route('vendor.portfolio') : '#vendor-modules' }}" icon="plus">
+                <x-ws.btn variant="primary" size="md" href="{{ route('vendor.packages') }}" icon="plus">
                     Create Package
                 </x-ws.btn>
                 <x-ws.btn variant="gold" size="md" href="#master-availability" icon="calendar">
