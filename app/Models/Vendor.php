@@ -221,6 +221,7 @@ class Vendor extends Model
         'website_url',
         'cover_image_path',
         'starter_samples',
+        'portfolio_meta',
         'rating',
         'reviews_count',
         'verification_status',
@@ -245,6 +246,7 @@ class Vendor extends Model
             'specialties' => 'array',
             'delivery_setup' => 'array',
             'starter_samples' => 'array',
+            'portfolio_meta' => 'array',
             'rating' => 'decimal:2',
             'reviews_count' => 'integer',
             'activated_at' => 'datetime',
@@ -259,7 +261,7 @@ class Vendor extends Model
     protected function coverImageUrl(): Attribute
     {
         return Attribute::get(function (): ?string {
-            $path = $this->cover_image_path ?: ($this->starter_samples[0] ?? null);
+            $path = $this->cover_image_path;
 
             if ($path) {
                 if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
