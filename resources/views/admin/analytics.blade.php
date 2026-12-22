@@ -170,7 +170,7 @@
                     <span class="rounded bg-[#735a22] px-2 py-0.5 text-[8px] font-bold uppercase tracking-[.08em] text-[#fbe5b0]">Upcoming Wedding Season Highlights</span>
                     <x-admin.icon name="sparkles" :size="15" class="text-[#fbd78a]" />
                 </div>
-                <p class="relative mt-2.5 text-[9px] font-semibold uppercase tracking-[.06em] text-[#f1c3cb]">Auspicious Astro Timing (Nekath)</p>
+                <p class="relative mt-2.5 text-[9px] font-semibold uppercase tracking-[.06em] text-[#f1c3cb]">Peak Wedding Date</p>
                 <p class="relative mt-1.5 font-serif text-[22px] font-semibold leading-none">Dec 18, 2025</p>
                 <p class="relative mt-2 text-[10px] leading-relaxed text-white/80">Highest single-day wedding density in Sri Lanka. <strong class="font-bold text-white">412 ceremonies</strong> scheduled concurrently islandwide, with 94.8% of available Kandyan drummers &amp; Poruwa masters chartered.</p>
                 <div class="relative mt-3 space-y-1 text-[9px] font-semibold">
@@ -281,7 +281,7 @@
             </ol>
 
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-bg-soft px-2.5 py-1.5 text-[9px]">
-                <span class="text-muted">Main Drop-off Reason: Date unavailability during auspicious December Nekath hours.</span>
+                <span class="text-muted">Main Drop-off Reason: Chosen date unavailable during peak December wedding season.</span>
                 <a href="{{ $auditUrl }}" @if($auditUrl === '#') data-soon-link @endif class="font-bold text-wine-dark transition hover:underline">View Detailed Report</a>
             </div>
         </section>

@@ -89,6 +89,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Vendor applications submitted by this account.
+     */
+    public function vendorApplications(): HasMany
+    {
+        return $this->hasMany(VendorApplication::class);
+    }
+
+    /**
      * Vendors saved/shortlisted by this user.
      */
     public function savedVendors(): BelongsToMany

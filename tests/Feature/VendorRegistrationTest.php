@@ -33,6 +33,7 @@ class VendorRegistrationTest extends TestCase
     public function test_portfolio_vendor_registration_creates_pending_vendor_with_samples_and_redirects(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $response = $this->post(route('vendor.register.store'), [
             'vendor_type' => 'portfolio',

@@ -13,8 +13,78 @@
             </div>
         @endif
 
-        {{-- Pending Admin Verification Banner --}}
-        @if ($vendor->verification_status === 'pending')
+        {{-- Vendor Verification & Activation Status Banner --}}
+        @php
+            $dashboardApplicationStatus = $application?->status;
+            $isActiveAndPublic = $vendor->verification_status === 'approved'
+                && $vendor->activation_status === 'active'
+                && ($isPubliclyVisible ?? $vendor->isPubliclyVisible());
+        @endphp
+        @if ($dashboardApplicationStatus === 'rejected')
+            <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-[#f5c2c7] bg-[#fde3e3]/75 px-5 py-4 text-[#7a1f28] shadow-xs sm:flex-row sm:items-center">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-[#b3303f]">
+                        <x-icon name="x" :size="16" />
+                    </span>
+                    <div>
+                        <p class="text-[12.5px] font-bold">
+                            Your vendor application was not approved.
+                        </p>
+                        <p class="mt-0.5 text-[11px] opacity-90">
+                            Your storefront is not publicly listed. Please contact WeddingSphere support if you need more information.
+                        </p>
+                    </div>
+                </div>
+                <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-[#b3303f]">
+                    Not Approved
+                </span>
+            </div>
+        @elseif ($dashboardApplicationStatus === 'documents_requested')
+            <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-gold-ink/20 bg-gold-bg/75 px-5 py-4 text-gold-ink shadow-xs sm:flex-row sm:items-center">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-gold-ink">
+                        <x-icon name="file-text" :size="16" />
+                    </span>
+                    <div>
+                        <p class="text-[12.5px] font-bold">
+                            Additional verification documents have been requested for your application.
+                        </p>
+                        <p class="mt-0.5 text-[11px] opacity-90">
+                            Please review the note in the Verification Document section below and upload an updated file.
+                        </p>
+                    </div>
+                </div>
+                <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-gold-ink">
+                    Documents Requested
+                </span>
+            </div>
+        @elseif ($isActiveAndPublic)
+            <div role="status" class="flex items-center justify-between gap-3 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-success-ink">
+                <span class="inline-flex items-center gap-2 text-[12px] font-semibold">
+                    <x-icon name="shield-check" :size="16" /> Sphere Verified Artisan — Your storefront is live to couples across Sri Lanka.
+                </span>
+                <span class="rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em]">Active</span>
+            </div>
+        @elseif ($vendor->verification_status === 'approved')
+            <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-gold-ink/20 bg-gold-bg/75 px-5 py-4 text-gold-ink shadow-xs sm:flex-row sm:items-center">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-gold-ink">
+                        <x-icon name="clock" :size="16" />
+                    </span>
+                    <div>
+                        <p class="text-[12.5px] font-bold">
+                            Approved – Awaiting Activation
+                        </p>
+                        <p class="mt-0.5 text-[11px] opacity-90">
+                            An administrator still needs to complete the final readiness checks and activate your vendor account before your storefront becomes publicly visible.
+                        </p>
+                    </div>
+                </div>
+                <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-gold-ink">
+                    Awaiting Activation
+                </span>
+            </div>
+        @elseif ($vendor->verification_status === 'pending')
             <div role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-gold-ink/20 bg-gold-bg/75 px-5 py-4 text-gold-ink shadow-xs sm:flex-row sm:items-center">
                 <div class="flex items-start gap-3">
                     <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-gold-ink">
@@ -32,13 +102,6 @@
                 <span class="inline-flex w-fit shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em] text-gold-ink">
                     Pending Review
                 </span>
-            </div>
-        @elseif ($vendor->verification_status === 'approved')
-            <div role="status" class="flex items-center justify-between gap-3 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-success-ink">
-                <span class="inline-flex items-center gap-2 text-[12px] font-semibold">
-                    <x-icon name="shield-check" :size="16" /> Sphere Verified Artisan &mdash; Your storefront is live to couples across Sri Lanka.
-                </span>
-                <span class="rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[.06em]">Approved</span>
             </div>
         @endif
 
@@ -76,6 +139,133 @@
                 </form>
             </div>
         </div>
+
+        {{-- Verification Document (private upload & status summary) --}}
+        @if ($application)
+            @php
+                $canUploadDocument = in_array($application->status, ['pending', 'documents_requested'], true);
+                $docStatusMeta = match ($latestDocument?->review_status) {
+                    'accepted' => ['label' => 'Accepted', 'cls' => 'bg-success-bg text-success-ink'],
+                    'changes_requested' => ['label' => 'Replacement Requested', 'cls' => 'bg-[#fde3e3] text-[#b3303f]'],
+                    'submitted' => ['label' => 'Submitted', 'cls' => 'bg-gold-bg text-gold-ink'],
+                    'superseded' => ['label' => 'Superseded', 'cls' => 'bg-chip text-muted'],
+                    default => ['label' => 'Not Uploaded', 'cls' => 'bg-chip text-muted'],
+                };
+                $applicationStatusLabel = $application->statusLabel();
+                $documentErrors = $errors->get('verification_doc')
+                    ?: ($errors->get('status')
+                        ?: ($errors->get('note') ?: $errors->get('document_type')));
+            @endphp
+            <section aria-labelledby="verification-document-heading" class="rounded-2xl border border-line/70 bg-white p-6 shadow-[0_10px_28px_rgba(92,19,46,.06)]">
+                <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-chip text-wine">
+                            <x-icon name="file-text" :size="17" />
+                        </span>
+                        <div>
+                            <span class="text-[9.5px] font-bold uppercase tracking-[.08em] text-wine-dark/80">Private Verification Record</span>
+                            <h2 id="verification-document-heading" class="mt-0.5 font-serif text-[20px] font-bold text-ink">
+                                Verification Document
+                            </h2>
+                            <p class="mt-0.5 text-[11.5px] text-muted">
+                                Stored privately for administrator review only. Never published on your public storefront.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span class="rounded-full px-3 py-1 {{ $docStatusMeta['cls'] }}">
+                            {{ $docStatusMeta['label'] }}
+                        </span>
+                        @if ($latestDocument)
+                            <span class="rounded-full bg-bg-soft px-3 py-1 text-muted">
+                                Version {{ $latestDocument->version }}
+                            </span>
+                        @endif
+                    </div>
+                </div>
+
+                @if (filled($documentRequestNote ?? null))
+                    <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3]/60 px-4 py-3 text-[12px] text-[#7a1f28]">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-[10.5px] font-bold uppercase tracking-[.06em] text-[#b3303f]">
+                                Administrator Review Note
+                            </p>
+                            @if ($documentRequestAt ?? null)
+                                <span class="text-[10.5px] font-medium text-[#b3303f]/80">
+                                    Requested {{ $documentRequestAt->format('M j, Y') }}
+                                </span>
+                            @endif
+                        </div>
+                        <p class="mt-1 whitespace-pre-line break-words leading-relaxed">{{ $documentRequestNote }}</p>
+                    </div>
+                @elseif ($application->status === 'pending' && $latestDocument && $latestDocument->review_status === 'submitted')
+                    <div role="status" class="mt-4 rounded-xl border border-gold-ink/20 bg-gold-bg/50 px-4 py-3 text-[12px] text-gold-ink">
+                        <p class="text-[10.5px] font-bold uppercase tracking-[.06em]">
+                            Awaiting Administrator Review
+                        </p>
+                        <p class="mt-1 leading-relaxed">
+                            Your latest verification document (Version {{ $latestDocument->version }}) has been submitted and is awaiting administrator review.
+                        </p>
+                    </div>
+                @endif
+
+                @if ($documentErrors)
+                    <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[12px] font-medium text-[#b3303f]">
+                        {{ $documentErrors[0] }}
+                    </div>
+                @endif
+
+                @if ($canUploadDocument)
+                    <form method="POST"
+                          action="{{ route('vendor.application.documents.store', $application) }}"
+                          enctype="multipart/form-data"
+                          class="mt-4 rounded-xl border border-line/70 bg-[#fffdfb] p-4">
+                        @csrf
+                        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+                            <div>
+                                <label for="verification_doc" class="block text-[10.5px] font-bold uppercase tracking-[.06em] text-muted">
+                                    {{ $latestDocument ? 'Upload Replacement Document' : 'Upload Verification Document' }}
+                                </label>
+                                <input id="verification_doc"
+                                       name="verification_doc"
+                                       type="file"
+                                       required
+                                       accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                       class="mt-1.5 block w-full cursor-pointer rounded-lg border border-line bg-white px-3 py-2 text-[12px] text-ink file:mr-3 file:rounded-md file:border-0 file:bg-chip file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-wine-dark hover:file:bg-[#ebd9d7]">
+                                <p class="mt-1 text-[10.5px] text-muted">
+                                    Accepted formats: PDF, JPG, JPEG, or PNG. Maximum size: 5 MB.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label for="verification_doc_note" class="block text-[10.5px] font-bold uppercase tracking-[.06em] text-muted">
+                                    Note (optional)
+                                </label>
+                                <textarea id="verification_doc_note"
+                                          name="note"
+                                          rows="1"
+                                          maxlength="2000"
+                                          placeholder="Optional note about this upload."
+                                          class="mt-1.5 block w-full rounded-lg border border-line bg-white px-3 py-2 text-[12px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine/40 focus:ring-2 focus:ring-wine/10">{{ old('note') }}</textarea>
+                                @if ($errors->has('note'))
+                                    <p class="mt-1 text-[11px] text-[#b3303f]">{{ $errors->first('note') }}</p>
+                                @endif
+                            </div>
+
+                            <button type="submit"
+                                    class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-wine-dark px-4 text-[12px] font-semibold text-white transition hover:bg-wine">
+                                <x-icon name="upload" :size="14" />
+                                {{ $latestDocument ? 'Upload Replacement' : 'Upload Document' }}
+                            </button>
+                        </div>
+                    </form>
+                @else
+                    <div class="mt-4 rounded-xl border border-line/70 bg-[#fbf8f6] px-4 py-3 text-[12px] text-muted">
+                        Document uploads are closed because your application status is <strong class="font-semibold text-ink">{{ $applicationStatusLabel }}</strong>.
+                    </div>
+                @endif
+            </section>
+        @endif
 
         {{-- Incoming Couple Booking Inquiries (live from vendor_inquiries table) --}}
         <section aria-labelledby="incoming-inquiries-heading" class="rounded-2xl border border-line/70 bg-white p-6 shadow-[0_10px_28px_rgba(92,19,46,.06)]">
