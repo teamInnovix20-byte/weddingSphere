@@ -157,6 +157,7 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        $this->call(VendorTypesSeeder::class);
         $this->call(GuestSeeder::class);
         $this->call(InvitationDesignSeeder::class);
 
