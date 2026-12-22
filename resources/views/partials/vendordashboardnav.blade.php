@@ -34,7 +34,7 @@
         ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => '#master-availability'],
         $thirdModule,
         ['name' => 'Client Inquiries & Chat',      'icon' => 'message',       'url' => '#incoming-inquiries-heading'],
-        ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => '#vendor-modules'],
+        ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $vendorType === 'portfolio' ? $link('vendor.dashboard') : '#vendor-modules'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => '#live-activity'],
         ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => '#live-activity'],
         ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#'],
