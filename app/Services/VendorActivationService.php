@@ -7,6 +7,7 @@ use App\Models\Vendor;
 use App\Models\VendorActivationCheck;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
+use App\Notifications\VendorActivated;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -199,7 +200,7 @@ class VendorActivationService
     ): Vendor {
         $note = $this->normalizeNote($note, self::MAX_ACTIVATION_NOTE_LENGTH, 'The activation note may not be longer than 2000 characters.');
 
-        return DB::transaction(function () use ($application, $actor, $note): Vendor {
+        $activated = DB::transaction(function () use ($application, $actor, $note): Vendor {
             $lockedApplication = $this->lockLiveApplication($application);
             $lockedVendor = $this->lockLinkedVendor($lockedApplication);
 
@@ -284,6 +285,10 @@ class VendorActivationService
 
             return $lockedVendor->fresh(['user', 'application', 'activationChecks']);
         }, attempts: 3);
+
+        $activated->user?->notify(VendorActivated::fromVendor($activated));
+
+        return $activated;
     }
 
     /**

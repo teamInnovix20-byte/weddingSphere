@@ -5,11 +5,11 @@ namespace App\Notifications;
 use Illuminate\Notifications\Notification;
 
 /**
- * Base class for every in-app notification shown in the couple's
- * Notifications page and counted on the topbar bell / sidebar badge.
+ * Base class for every in-app notification shown in the couple workspace,
+ * vendor portal and admin notification center / topbar bell.
  *
  * The payload shape is deliberately plain:
- *   category    guests | bookings | messages | system
+ *   category    guests | bookings | messages | system | inquiries | application
  *   tone        green | red | wine | gold
  *   icon        name understood by <x-ws.icon>
  *   tag         short status label on the card
@@ -28,6 +28,10 @@ abstract class WorkspaceNotification extends Notification
     public const CATEGORY_MESSAGES = 'messages';
 
     public const CATEGORY_SYSTEM = 'system';
+
+    public const CATEGORY_INQUIRIES = 'inquiries';
+
+    public const CATEGORY_APPLICATION = 'application';
 
     /**
      * @return list<string>

@@ -121,14 +121,13 @@
                     Block Date / Add Item
                 </x-ws.btn>
 
-                <a href="#incoming-inquiries-heading"
-                   class="relative rounded-full p-2 text-muted hover:bg-chip hover:text-wine transition cursor-pointer"
-                   aria-label="Inquiries" title="Pending Inquiries">
-                    <x-ws.icon name="bell" :size="17" />
-                    @if (($inquiryStats['new'] ?? 0) > 0)
-                        <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#c43d4b] ring-2 ring-white animate-pulse"></span>
-                    @endif
-                </a>
+                <x-ws.notification-bell
+                    :index-url="route('vendor.notifications')"
+                    read-route="vendor.notifications.read"
+                    read-all-route="vendor.notifications.read-all"
+                    open-route="vendor.notifications.open"
+                    empty-title="No vendor updates yet."
+                    empty-message="New booking inquiries and application updates will show up here." />
 
                 <div class="hidden sm:flex items-center gap-2.5 border-l border-line pl-3">
                     <div class="text-right leading-tight">

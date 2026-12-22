@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Guest;
 use App\Models\GuestParty;
 use App\Models\User;
+use App\Models\Vendor;
 use App\Models\Wedding;
 use App\Notifications\RsvpReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -258,7 +259,7 @@ class NotificationCenterTest extends TestCase
     public function test_the_bell_component_is_reused_on_vendor_and_admin_layouts(): void
     {
         $vendorUser = User::factory()->create(['role' => 'vendor']);
-        $vendor = \App\Models\Vendor::factory()->create(['user_id' => $vendorUser->id]);
+        $vendor = Vendor::factory()->create(['user_id' => $vendorUser->id]);
         $this->makeNotification($vendorUser, ['title' => 'Vendor portal update']);
 
         $this->actingAs($vendorUser)
@@ -266,7 +267,8 @@ class NotificationCenterTest extends TestCase
             ->assertOk()
             ->assertSee('data-notification-bell', false)
             ->assertSee('Vendor portal update')
-            ->assertDontSee('View all notifications');
+            ->assertSee('View all notifications')
+            ->assertSee(route('vendor.notifications'), false);
 
         auth()->logout();
 
