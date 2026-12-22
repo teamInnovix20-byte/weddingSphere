@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
 use App\Http\Controllers\Admin\VendorApplicationController;
 use App\Http\Controllers\Admin\VendorApplicationDocumentController;
@@ -35,6 +36,17 @@ Route::post('/admin/vendor-applications/{application}/activation-checks/{area}',
     ->name('admin.vendor-applications.activation-checks.update');
 Route::post('/admin/vendor-applications/{application}/activate', [VendorActivationController::class, 'activate'])
     ->name('admin.vendor-applications.activate');
+
+// User management: live directory, monitoring profiles and account status actions.
+Route::get('/admin/users', [UserManagementController::class, 'index'])
+    ->name('admin.users');
+Route::get('/admin/users/{user}', [UserManagementController::class, 'show'])
+    ->whereNumber('user')
+    ->name('admin.users.show');
+Route::post('/admin/users/{user}/status', [UserManagementController::class, 'updateStatus'])
+    ->whereNumber('user')
+    ->middleware('auth')
+    ->name('admin.users.status.update');
 
 // Audit ledger: real records, hash-chain verification and CSV export.
 Route::get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit');

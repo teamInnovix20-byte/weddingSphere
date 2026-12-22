@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,11 +45,29 @@ class LoginController extends Controller
                 ->onlyInput('email');
         }
 
-        $request->session()->regenerate();
-
         $user = Auth::user();
 
-        $target = match ($user?->role) {
+        if (! $user instanceof User || ! $user->isActive()) {
+            $status = $user instanceof User ? $user->account_status : null;
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            $message = match ($status) {
+                User::ACCOUNT_STATUS_SUSPENDED => 'This account is suspended. Please contact support.',
+                User::ACCOUNT_STATUS_DEACTIVATED => 'This account is deactivated. Please contact support.',
+                default => 'This account is not active. Please contact support.',
+            };
+
+            return back()
+                ->withErrors(['email' => $message])
+                ->onlyInput('email');
+        }
+
+        $request->session()->regenerate();
+
+        $target = match ($user->role) {
             'admin' => route('admin.overview'),
             'vendor' => route('vendor.dashboard'),
             default => route('workspace.overview'),
