@@ -30,13 +30,13 @@
 
     $navItems = [
         ['name' => 'Overview / Dashboard',        'icon' => 'layout-grid',   'url' => $link('vendor.dashboard'), 'route' => 'vendor.dashboard'],
-        ['name' => 'Booking Requests & Inquiries', 'icon' => 'calendar-check','url' => '#incoming-inquiries-heading', 'badge' => $pendingCount > 0 ? $pendingCount : null, 'route' => null],
-        ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => '#master-availability', 'route' => null],
+        ['name' => 'Booking Requests & Inquiries', 'icon' => 'calendar-check','url' => $link('vendor.dashboard').'#incoming-inquiries-heading', 'badge' => $pendingCount > 0 ? $pendingCount : null, 'route' => null],
+        ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.dashboard').'#master-availability', 'route' => null],
         $thirdModule,
-        ['name' => 'Client Inquiries & Chat',      'icon' => 'message',       'url' => '#incoming-inquiries-heading', 'route' => null],
+        ['name' => 'Client Inquiries & Chat',      'icon' => 'message',       'url' => $link('vendor.dashboard').'#incoming-inquiries-heading', 'route' => null],
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
-        ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => '#live-activity', 'route' => null],
-        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => '#live-activity', 'route' => null],
+        ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.dashboard').'#live-activity', 'route' => null],
+        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.dashboard').'#live-activity', 'route' => null],
         ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
     ];
 @endphp

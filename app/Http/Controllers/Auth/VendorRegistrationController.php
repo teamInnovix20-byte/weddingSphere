@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorApplication;
+use App\Notifications\VendorApplicationSubmitted;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -101,9 +103,10 @@ class VendorRegistrationController extends Controller
             'public' => [],
             'local' => [],
         ];
+        $submittedApplication = null;
 
         try {
-            $user = DB::transaction(function () use ($validated, $request, $auditLogger, &$storedFiles): User {
+            $user = DB::transaction(function () use ($validated, $request, $auditLogger, &$storedFiles, &$submittedApplication): User {
                 $samplePaths = [];
                 if ($request->hasFile('starter_samples')) {
                     foreach ($request->file('starter_samples') as $sampleFile) {
@@ -259,12 +262,23 @@ class VendorRegistrationController extends Controller
                     ],
                 ], $user);
 
+                $submittedApplication = $application;
+
                 return $user;
             });
         } catch (Throwable $exception) {
             $this->deleteStoredFiles($storedFiles);
 
             throw $exception;
+        }
+
+        if ($submittedApplication instanceof VendorApplication) {
+            $notification = VendorApplicationSubmitted::fromApplication($submittedApplication);
+
+            User::query()
+                ->where('role', 'admin')
+                ->get()
+                ->each(fn (User $admin) => $admin->notify($notification));
         }
 
         Auth::login($user);

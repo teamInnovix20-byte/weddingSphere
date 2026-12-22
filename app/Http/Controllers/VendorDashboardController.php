@@ -7,6 +7,7 @@ use App\Models\VendorApplication;
 use App\Models\VendorInquiry;
 use App\Models\VendorReview;
 use App\Models\VendorUnavailableDate;
+use App\Notifications\InquiryResponded;
 use App\Services\VendorApplicationDocumentService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -279,6 +280,7 @@ class VendorDashboardController extends Controller
         ]);
 
         $newStatus = $validated['status'];
+        $previousStatus = (string) $inquiry->status;
         $ref = $inquiry->reference_code ?: '#'.$inquiry->id;
         $lockReason = "Confirmed booking ({$ref})";
 
@@ -291,15 +293,18 @@ class VendorDashboardController extends Controller
                 $dateString = $inquiry->wedding_date->toDateString();
 
                 if ($newStatus === 'confirmed') {
-                    VendorUnavailableDate::firstOrCreate(
-                        [
+                    $existingLock = VendorUnavailableDate::query()
+                        ->where('vendor_id', $inquiry->vendor_id)
+                        ->whereDate('date', $dateString)
+                        ->first();
+
+                    if ($existingLock === null) {
+                        VendorUnavailableDate::create([
                             'vendor_id' => $inquiry->vendor_id,
                             'date' => $dateString,
-                        ],
-                        [
                             'reason' => $lockReason,
-                        ]
-                    );
+                        ]);
+                    }
                 } elseif ($newStatus === 'declined') {
                     VendorUnavailableDate::query()
                         ->where('vendor_id', $inquiry->vendor_id)
@@ -309,6 +314,11 @@ class VendorDashboardController extends Controller
                 }
             }
         });
+
+        if ($previousStatus !== $newStatus && $inquiry->user !== null) {
+            $inquiry->loadMissing('vendor');
+            $inquiry->user->notify(InquiryResponded::fromInquiry($inquiry, $newStatus));
+        }
 
         $flash = $newStatus === 'confirmed'
             ? "Booking request {$ref} confirmed".($inquiry->wedding_date ? " and {$inquiry->wedding_date->format('M d, Y')} locked on your live calendar." : '.')

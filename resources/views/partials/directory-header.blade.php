@@ -47,13 +47,10 @@
                 </span>
             </button>
 
-            {{-- Notifications --}}
-            <a href="{{ route('workspace.notifications') }}"
-               class="relative inline-flex rounded-full p-1 text-[#4a3a3f] transition hover:bg-chip hover:text-wine"
-               aria-label="Notifications">
-                <x-icon name="bell" :size="17" />
-                <span class="absolute right-[3px] top-0.5 size-[7px] rounded-full border-[1.5px] border-bg bg-[#c43d4b]"></span>
-            </a>
+            {{-- Notifications (signed-in users only; guests see no bell on public pages) --}}
+            @auth
+                <x-ws.notification-bell :index-url="auth()->user()?->role === 'couple' && \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : null" />
+            @endauth
 
             @auth
                 <a href="{{ $dashboardUrl }}" class="btn-sm hidden lg:inline-flex">{{ $dashboardLabel }}</a>

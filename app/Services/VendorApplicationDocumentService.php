@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
+use App\Notifications\VendorApplicationUpdated;
+use App\Notifications\VendorDocumentUploaded;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -111,7 +113,7 @@ class VendorApplicationDocumentService
         $storedPath = null;
 
         try {
-            return DB::transaction(function () use (
+            $processed = DB::transaction(function () use (
                 $application,
                 $file,
                 $actor,
@@ -236,6 +238,10 @@ class VendorApplicationDocumentService
 
             throw $exception;
         }
+
+        $this->notifyAdmins($processed);
+
+        return $processed;
     }
 
     /**
@@ -253,7 +259,7 @@ class VendorApplicationDocumentService
     ): VendorApplicationDocument {
         $note = $this->normalizeOptionalNote($note);
 
-        return DB::transaction(function () use ($application, $document, $actor, $note): VendorApplicationDocument {
+        $processed = DB::transaction(function () use ($application, $document, $actor, $note): VendorApplicationDocument {
             $locked = $this->lockLiveApplication($application);
             $this->ensureEditableApplicationStatus(
                 $locked,
@@ -316,6 +322,10 @@ class VendorApplicationDocumentService
 
             return $lockedDocument->fresh(['application', 'uploader', 'reviewer', 'supersedes']);
         }, attempts: 3);
+
+        $this->notifyVendor($processed, VendorApplicationUpdated::DOCUMENT_ACCEPTED, $note);
+
+        return $processed;
     }
 
     /**
@@ -339,7 +349,7 @@ class VendorApplicationDocumentService
             ]);
         }
 
-        return DB::transaction(function () use ($application, $document, $actor, $note): VendorApplicationDocument {
+        $processed = DB::transaction(function () use ($application, $document, $actor, $note): VendorApplicationDocument {
             $locked = $this->lockLiveApplication($application);
             $this->ensureEditableApplicationStatus(
                 $locked,
@@ -410,6 +420,47 @@ class VendorApplicationDocumentService
 
             return $lockedDocument->fresh(['application', 'uploader', 'reviewer', 'supersedes']);
         }, attempts: 3);
+
+        $this->notifyVendor($processed, VendorApplicationUpdated::DOCUMENT_REPLACEMENT_REQUESTED, $note);
+
+        return $processed;
+    }
+
+    /**
+     * Notify every administrator that a vendor uploaded a verification document.
+     */
+    private function notifyAdmins(VendorApplicationDocument $document): void
+    {
+        $notification = VendorDocumentUploaded::fromDocument($document);
+
+        User::query()
+            ->where('role', 'admin')
+            ->get()
+            ->each(fn (User $admin) => $admin->notify($notification));
+    }
+
+    /**
+     * Notify the vendor owner that a verification document was reviewed.
+     */
+    private function notifyVendor(VendorApplicationDocument $document, string $variant, ?string $note): void
+    {
+        $document->loadMissing(['application.vendor.user', 'application.user']);
+        $application = $document->application;
+
+        if ($application === null) {
+            return;
+        }
+
+        $recipient = $application->vendor?->user ?? $application->user;
+
+        if ($recipient !== null) {
+            $recipient->notify(VendorApplicationUpdated::fromApplication(
+                $application,
+                $variant,
+                $note,
+                (int) $document->version,
+            ));
+        }
     }
 
     /**

@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class VendorDocumentUploadTest extends TestCase
@@ -382,7 +383,9 @@ class VendorDocumentUploadTest extends TestCase
             ->assertOk();
 
         $response->assertSee('Latest request: upload the certified business registration copy.');
-        $response->assertDontSee('First request: upload your NIC front and back.');
+        $section = $this->verificationDocumentSection($response);
+        $this->assertStringContainsString('Latest request: upload the certified business registration copy.', $section);
+        $this->assertStringNotContainsString('First request: upload your NIC front and back.', $section);
     }
 
     public function test_individual_document_replacement_note_displays_and_newer_application_request_takes_precedence(): void
@@ -430,7 +433,9 @@ class VendorDocumentUploadTest extends TestCase
             ->assertOk();
 
         $secondResponse->assertSee('Updated request: submit both the full stamp page and the schedule page.');
-        $secondResponse->assertDontSee('Document replacement note: the corner stamp is cropped.');
+        $section = $this->verificationDocumentSection($secondResponse);
+        $this->assertStringContainsString('Updated request: submit both the full stamp page and the schedule page.', $section);
+        $this->assertStringNotContainsString('Document replacement note: the corner stamp is cropped.', $section);
     }
 
     public function test_after_replacement_upload_dashboard_clears_request_alert_and_shows_awaiting_review(): void
@@ -478,8 +483,9 @@ class VendorDocumentUploadTest extends TestCase
         $response->assertSee('Version 2');
         $response->assertSee('Awaiting Administrator Review');
         $response->assertSee('Your latest verification document (Version 2) has been submitted and is awaiting administrator review.');
-        $response->assertDontSee('Please upload a readable high-resolution scan.');
-        $response->assertDontSee('Administrator Review Note');
+        $section = $this->verificationDocumentSection($response);
+        $this->assertStringNotContainsString('Please upload a readable high-resolution scan.', $section);
+        $this->assertStringNotContainsString('Administrator Review Note', $section);
     }
 
     public function test_vendor_cannot_see_another_vendors_document_request_instructions(): void
@@ -542,6 +548,20 @@ class VendorDocumentUploadTest extends TestCase
         $response->assertSee('Documents Requested');
         $response->assertSee('Administrator Review Note');
         $response->assertSee('Demo instruction: upload your updated trade licence.');
+    }
+
+    private function verificationDocumentSection(TestResponse $response): string
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent());
+
+        $node = (new \DOMXPath($dom))
+            ->query('//section[@aria-labelledby="verification-document-heading"]')
+            ->item(0);
+
+        $this->assertNotNull($node, 'The verification document section was not rendered.');
+
+        return (string) $dom->saveHTML($node);
     }
 
     /**
