@@ -331,6 +331,9 @@
 
         {{-- LEFT COLUMN --}}
         <div class="space-y-6">
+            {{-- Booking Requests (frontend demo: shares booking status with couple pages) --}}
+            @include('vendor.partials.booking-requests')
+
             {{-- Inquiries Awaiting Decision / Incoming Booking Inquiries --}}
             <x-ws.card class="p-6" aria-labelledby="incoming-inquiries-heading">
                 <div class="flex flex-wrap items-center justify-between gap-3">

@@ -154,3 +154,24 @@ document.querySelectorAll('[data-notification-bell]').forEach((bell) => {
         window.addEventListener('focus', poll);
     }
 });
+// Booking & payment demo (shared localStorage workflow)
+// ---------------------------------------------------------
+if (document.querySelector('[data-bookings-app]')) {
+    import('./my-bookings.js');
+}
+
+if (document.querySelector('[data-checkout-app]')) {
+    import('./booking-checkout.js');
+}
+
+if (document.querySelector('[data-confirmation-app]')) {
+    import('./booking-confirmation.js');
+}
+
+if (document.querySelector('[data-invoices-app]')) {
+    import('./booking-invoices.js');
+}
+
+if (document.querySelector('[data-vendor-booking-requests]')) {
+    import('./vendor-booking-requests.js');
+}
