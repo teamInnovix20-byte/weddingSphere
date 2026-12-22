@@ -41,3 +41,44 @@ if (document.querySelector('[data-vendor-profile]')) {
 if (document.getElementById('studio-form')) {
     import('./invitation-studio.js');
 }
+
+// ---------------------------------------------------------
+// Notification bell popover (<x-ws.notification-bell>)
+// Works on any layout: dashboard, vendor and admin.
+// ---------------------------------------------------------
+document.querySelectorAll('[data-notification-bell]').forEach((bell) => {
+    const toggle = bell.querySelector('[data-notification-toggle]');
+    const popover = bell.querySelector('[data-notification-popover]');
+    if (!toggle || !popover) return;
+
+    const setOpen = (open) => {
+        popover.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+    };
+
+    toggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        const willOpen = popover.hidden;
+
+        // Close any other bell popovers before opening this one.
+        document.querySelectorAll('[data-notification-bell]').forEach((other) => {
+            if (other === bell) return;
+            other.querySelector('[data-notification-popover]')?.setAttribute('hidden', '');
+            other.querySelector('[data-notification-toggle]')?.setAttribute('aria-expanded', 'false');
+        });
+
+        setOpen(willOpen);
+    });
+
+    document.addEventListener('click', (e) => {
+        if (popover.hidden || bell.contains(e.target)) return;
+        setOpen(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !popover.hidden) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+});

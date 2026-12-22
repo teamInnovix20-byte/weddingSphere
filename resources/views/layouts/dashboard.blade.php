@@ -169,88 +169,10 @@
                 </a>
 
                 {{-- Notification Bell with Recent Notifications Popover --}}
-                @php
-                    $unreadBell = $unreadNotificationCount ?? 0;
-                    $recent = $recentNotifications ?? collect();
-                @endphp
-                <div class="relative flex items-center" id="notification-bell">
-                    <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : '#' }}"
-                       class="relative inline-flex items-center justify-center rounded-full p-2 text-muted hover:bg-chip hover:text-wine transition cursor-pointer"
-                       aria-label="Notifications{{ $unreadBell > 0 ? ' ('.$unreadBell.' unread)' : '' }}"
-                       aria-haspopup="true" aria-expanded="false" aria-controls="notification-popover"
-                       data-notification-toggle title="Notifications">
-                        <svg class="size-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                        </svg>
-                        @if ($unreadBell > 0)
-                            <span data-bell-count class="absolute -right-0.5 -top-0.5 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#c43d4b] px-1 text-[9px] font-bold leading-4 text-white ring-2 ring-white">{{ $unreadBell > 99 ? '99+' : $unreadBell }}</span>
-                        @endif
-                    </a>
-
-                    <div id="notification-popover" data-notification-popover hidden
-                         class="absolute right-0 top-full z-50 mt-2 w-[360px] max-w-[calc(100vw_-_2rem)] overflow-hidden rounded-xl border border-line bg-white text-left shadow-xl">
-                        <div class="flex items-center justify-between gap-2 border-b border-line/70 px-4 py-3">
-                            <p class="text-[12.5px] font-semibold text-ink">Notifications</p>
-                            @if ($unreadBell > 0)
-                                <form method="POST" action="{{ route('workspace.notifications.read-all') }}">
-                                    @csrf
-                                    <button type="submit" class="cursor-pointer text-[10.5px] font-medium text-wine hover:underline">Mark all as read</button>
-                                </form>
-                            @else
-                                <span class="text-[10.5px] text-muted">All read</span>
-                            @endif
-                        </div>
-
-                        <div class="max-h-[380px] overflow-y-auto custom-scrollbar">
-                            @forelse ($recent as $notification)
-                                @php
-                                    $data = $notification->data;
-                                    $isUnread = $notification->read_at === null;
-                                @endphp
-                                <div class="flex items-start gap-2 border-b border-line/50 px-4 py-3 last:border-b-0 {{ $isUnread ? 'bg-[#fffbfa]' : '' }}">
-                                    <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg {{ $isUnread ? 'bg-[#f6e3e0] text-wine' : 'bg-[#f1e9e7] text-muted' }}">
-                                        <x-ws.icon :name="$data['icon'] ?? 'bell'" :size="13" />
-                                    </span>
-                                    <div class="min-w-0 flex-1">
-                                        <form method="POST" action="{{ route('workspace.notifications.open', $notification->id) }}">
-                                            @csrf
-                                            <button type="submit" class="block w-full cursor-pointer text-left">
-                                                <span class="line-clamp-1 block text-[11.5px] font-semibold {{ $isUnread ? 'text-ink' : 'text-muted' }}">{{ $data['title'] ?? 'Notification' }}</span>
-                                                <span class="mt-0.5 line-clamp-1 block text-[10.5px] text-muted">{{ $data['body'] ?? '' }}</span>
-                                                <span class="mt-1 block text-[9.5px] text-muted-2">{{ $notification->created_at?->diffForHumans() }}</span>
-                                            </button>
-                                        </form>
-                                    </div>
-                                    @if ($isUnread)
-                                        <form method="POST" action="{{ route('workspace.notifications.read', $notification->id) }}" class="shrink-0">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="cursor-pointer rounded-md p-1 text-muted hover:bg-chip hover:text-wine" title="Mark as read" aria-label="Mark as read">
-                                                <x-ws.icon name="check" :size="11" />
-                                            </button>
-                                        </form>
-                                    @else
-                                        <span class="shrink-0 rounded-md p-1 text-[#2f7544]" title="Read" aria-label="Read">
-                                            <x-ws.icon name="check" :size="11" />
-                                        </span>
-                                    @endif
-                                </div>
-                            @empty
-                                <div class="px-4 py-8 text-center">
-                                    <p class="text-[12px] font-semibold text-ink">You’re all caught up.</p>
-                                    <p class="mt-1 text-[10.5px] text-muted">New guest RSVP replies will show up here.</p>
-                                </div>
-                            @endforelse
-                        </div>
-
-                        <div class="border-t border-line/70 px-4 py-2.5">
-                            <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : '#' }}" class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-wine hover:underline">
-                                View all notifications
-                                <x-ws.icon name="arrow-right" :size="10" />
-                            </a>
-                        </div>
-                    </div>
-                </div>
+                <x-ws.notification-bell
+                    :index-url="\Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : null"
+                    empty-message="New guest RSVP replies will show up here."
+                />
 
                 {{-- Signed-in couple chip (matches the Figma top-right) --}}
                 <div class="hidden sm:flex items-center gap-2.5 border-l border-line pl-4">
@@ -320,35 +242,6 @@
             openBtns.forEach(b => b.addEventListener('click', openMobile));
             closeBtns.forEach(b => b.addEventListener('click', closeMobile));
             backdrop?.addEventListener('click', closeMobile);
-
-            // Notification bell popover
-            const notifToggle = document.querySelector('[data-notification-toggle]');
-            const notifPopover = document.querySelector('[data-notification-popover]');
-
-            const closeNotif = () => {
-                if (!notifPopover) return;
-                notifPopover.hidden = true;
-                notifToggle?.setAttribute('aria-expanded', 'false');
-            };
-
-            if (notifToggle && notifPopover) {
-                notifToggle.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const willOpen = notifPopover.hidden;
-                    notifPopover.hidden = !willOpen;
-                    notifToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-                });
-
-                document.addEventListener('click', (e) => {
-                    if (notifPopover.hidden) return;
-                    if (notifPopover.contains(e.target) || notifToggle.contains(e.target)) return;
-                    closeNotif();
-                });
-
-                document.addEventListener('keydown', (e) => {
-                    if (e.key === 'Escape') closeNotif();
-                });
-            }
         });
 
         // Global Toast Notification Helper

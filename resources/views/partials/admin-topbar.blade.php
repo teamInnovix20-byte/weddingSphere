@@ -29,10 +29,7 @@
             </label>
 
             {{-- notifications --}}
-            <button type="button" class="relative inline-flex rounded-full p-1.5 text-[#4a3a3f] transition hover:bg-chip hover:text-wine" aria-label="Notifications, 5 new">
-                <x-admin.icon name="bell" :size="17" />
-                <span class="absolute -right-0.5 -top-0.5 inline-flex size-[15px] items-center justify-center rounded-full bg-[#c43d4b] text-[8.5px] font-bold text-white ring-2 ring-white">5</span>
-            </button>
+            <x-ws.notification-bell />
 
             <span class="hidden h-6 w-px bg-line sm:block"></span>
 

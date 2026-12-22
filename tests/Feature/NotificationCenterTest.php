@@ -255,6 +255,28 @@ class NotificationCenterTest extends TestCase
             ->assertSee(route('workspace.notifications'), false);
     }
 
+    public function test_the_bell_component_is_reused_on_vendor_and_admin_layouts(): void
+    {
+        $vendorUser = User::factory()->create(['role' => 'vendor']);
+        $vendor = \App\Models\Vendor::factory()->create(['user_id' => $vendorUser->id]);
+        $this->makeNotification($vendorUser, ['title' => 'Vendor portal update']);
+
+        $this->actingAs($vendorUser)
+            ->get(route('vendor.dashboard'))
+            ->assertOk()
+            ->assertSee('data-notification-bell', false)
+            ->assertSee('Vendor portal update')
+            ->assertDontSee('View all notifications');
+
+        auth()->logout();
+
+        $this->get(route('admin.overview'))
+            ->assertOk()
+            ->assertSee('data-notification-bell', false)
+            ->assertSee('data-notification-popover hidden', false)
+            ->assertDontSee('data-bell-count', false);
+    }
+
     public function test_notifications_are_paginated(): void
     {
         $user = User::factory()->create(['role' => 'couple']);

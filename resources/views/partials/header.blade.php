@@ -18,10 +18,14 @@
 
         {{-- Right side --}}
         <div class="ml-auto flex items-center gap-3 sm:gap-4">
-            <button type="button" class="relative inline-flex rounded-full p-1 text-[#4a3a3f] transition hover:bg-chip hover:text-wine" aria-label="Notifications">
-                <x-icon name="bell" :size="17" />
-                <span class="absolute right-[3px] top-0.5 size-[7px] rounded-full border-[1.5px] border-bg bg-[#c43d4b]"></span>
-            </button>
+            @auth
+                <x-ws.notification-bell :index-url="auth()->user()?->role === 'couple' && \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : null" />
+            @else
+                <button type="button" class="relative inline-flex rounded-full p-1 text-[#4a3a3f] transition hover:bg-chip hover:text-wine" aria-label="Notifications">
+                    <x-icon name="bell" :size="17" />
+                    <span class="absolute right-[3px] top-0.5 size-[7px] rounded-full border-[1.5px] border-bg bg-[#c43d4b]"></span>
+                </button>
+            @endauth
 
             <a href="{{ route('login') }}" class="hidden text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine lg:inline">Log In</a>
             <a href="{{ route('portal.index') }}" class="btn-sm hidden lg:inline-flex">Start Planning</a>
