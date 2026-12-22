@@ -572,4 +572,60 @@ class Vendor extends Model
     {
         return $this->belongsToMany(User::class, 'saved_vendors')->withTimestamps();
     }
+
+    /**
+     * Rental equipment categories defined by this vendor.
+     */
+    public function rentalCategories(): HasMany
+    {
+        return $this->hasMany(RentalCategory::class);
+    }
+
+    /**
+     * Equipment items managed in this vendor's rental inventory.
+     */
+    public function rentalEquipment(): HasMany
+    {
+        return $this->hasMany(RentalEquipment::class);
+    }
+
+    /**
+     * Equipment reservations belonging to this vendor.
+     */
+    public function rentalReservations(): HasMany
+    {
+        return $this->hasMany(RentalReservation::class);
+    }
+
+    /**
+     * Maintenance schedules & logs for this vendor's equipment.
+     */
+    public function rentalMaintenanceLogs(): HasMany
+    {
+        return $this->hasMany(RentalMaintenanceLog::class);
+    }
+
+    /**
+     * Equipment rental packages defined by this vendor.
+     */
+    public function rentalPackages(): HasMany
+    {
+        return $this->hasMany(RentalPackage::class);
+    }
+
+    /**
+     * Delivery service zones & base rates configured by this vendor.
+     */
+    public function rentalDeliveryZones(): HasMany
+    {
+        return $this->hasMany(RentalDeliveryZone::class);
+    }
+
+    /**
+     * Delivery surcharges & crew configuration for this vendor.
+     */
+    public function rentalDeliverySetting(): HasOne
+    {
+        return $this->hasOne(RentalDeliverySetting::class);
+    }
 }
