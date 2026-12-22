@@ -173,9 +173,9 @@
                     $unreadBell = $unreadNotificationCount ?? 0;
                     $recent = $recentNotifications ?? collect();
                 @endphp
-                <div class="relative" id="notification-bell">
+                <div class="relative flex items-center" id="notification-bell">
                     <a href="{{ \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : '#' }}"
-                       class="relative rounded-full p-2 text-muted hover:bg-chip hover:text-wine transition cursor-pointer"
+                       class="relative inline-flex items-center justify-center rounded-full p-2 text-muted hover:bg-chip hover:text-wine transition cursor-pointer"
                        aria-label="Notifications{{ $unreadBell > 0 ? ' ('.$unreadBell.' unread)' : '' }}"
                        aria-haspopup="true" aria-expanded="false" aria-controls="notification-popover"
                        data-notification-toggle title="Notifications">
