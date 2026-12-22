@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\VendorRegistrationController;
 use App\Http\Controllers\ExploreVendorsController;
 use App\Http\Controllers\VendorDashboardController;
 use App\Http\Controllers\VendorNotificationController;
+use App\Http\Controllers\VendorPackageController;
 use Illuminate\Support\Facades\Route;
 
 // Public vendor directory & interactive endpoints
@@ -19,6 +20,15 @@ Route::post('/vendor/register', [VendorRegistrationController::class, 'store'])-
 Route::get('/vendor/dashboard', [VendorDashboardController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.dashboard');
+Route::get('/vendor/bookings', [VendorDashboardController::class, 'bookings'])
+    ->middleware('auth')
+    ->name('vendor.bookings');
+Route::get('/vendor/inquiries', [VendorDashboardController::class, 'clientInquiries'])
+    ->middleware('auth')
+    ->name('vendor.inquiries');
+Route::get('/vendor/reviews', [VendorDashboardController::class, 'reviews'])
+    ->middleware('auth')
+    ->name('vendor.reviews');
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');
@@ -64,6 +74,21 @@ Route::patch('/vendor/portfolio/batch', [VendorDashboardController::class, 'batc
 Route::delete('/vendor/portfolio/sample', [VendorDashboardController::class, 'deletePortfolioSample'])
     ->middleware('auth')
     ->name('vendor.portfolio.sample.destroy');
+Route::get('/vendor/packages', [VendorPackageController::class, 'index'])
+    ->middleware('auth')
+    ->name('vendor.packages');
+Route::post('/vendor/packages', [VendorPackageController::class, 'store'])
+    ->middleware('auth')
+    ->name('vendor.packages.store');
+Route::patch('/vendor/packages/{package}', [VendorPackageController::class, 'update'])
+    ->middleware('auth')
+    ->name('vendor.packages.update');
+Route::patch('/vendor/packages/{package}/toggle', [VendorPackageController::class, 'toggle'])
+    ->middleware('auth')
+    ->name('vendor.packages.toggle');
+Route::delete('/vendor/packages/{package}', [VendorPackageController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('vendor.packages.destroy');
 Route::post('/vendor/applications/{application}/documents', [VendorDashboardController::class, 'uploadVerificationDocument'])
     ->middleware('auth')
     ->name('vendor.application.documents.store');

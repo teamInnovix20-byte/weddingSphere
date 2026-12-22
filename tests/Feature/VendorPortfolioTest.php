@@ -31,6 +31,7 @@ class VendorPortfolioTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Portfolio &amp; Gallery Showcase', false);
+        $response->assertSee('aria-current="page"', false);
         $response->assertSee('Profile Hero &amp; Grand Stage Showcase', false);
         $response->assertSee('Media Inspector');
         $response->assertSee('0 B / 50 GB');

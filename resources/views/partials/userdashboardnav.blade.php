@@ -3,7 +3,7 @@
     // Safe link helper: falls back to "#" until the route exists in routes/web.php
     $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : '#';
     // A page can choose its highlighted item with  @section('nav', 'My Bookings')
-    $currentNav = trim(View::yieldContent('nav')) ?: 'Guest Management';
+    $currentNav = html_entity_decode(trim(View::yieldContent('nav')), ENT_QUOTES, 'UTF-8') ?: 'Guest Management';
 @endphp
 <aside id="dashboard-sidebar"
        class="fixed inset-y-0 left-0 z-50 flex flex-col border-r border-line bg-[#fbf5f3] transition-all duration-300 ease-in-out -translate-x-full lg:translate-x-0"
@@ -77,7 +77,8 @@
         @foreach ($navItems as $item)
             @php $isActive = $item['name'] === $currentNav; @endphp
             <a href="{{ $item['url'] }}"
-               class="sidebar-nav-link group relative flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-all duration-150 {{ $isActive ? 'bg-wine text-white shadow-xs' : 'text-[#4e3c42] hover:bg-[#f3e5e2] hover:text-wine' }}"
+               @if ($isActive) aria-current="page" @endif
+               class="sidebar-nav-link group relative flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-all duration-150 {{ $isActive ? 'bg-wine text-white shadow-sm ring-1 ring-wine-dark/15' : 'text-[#4e3c42] hover:bg-[#f3e5e2] hover:text-wine' }}"
                data-nav-name="{{ $item['name'] }}">
                 {{-- Dynamic SVG Icon matching Figma --}}
                 <span class="shrink-0 flex items-center justify-center {{ $isActive ? 'text-white' : 'text-muted group-hover:text-wine' }}">

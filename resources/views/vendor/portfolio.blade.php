@@ -12,8 +12,14 @@
 <div class="mx-auto max-w-[1400px] space-y-6" id="portfolio-showcase-app">
 
     @if (session('status'))
-        <div role="status" class="flex items-center gap-2 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-[12.5px] font-semibold text-success-ink">
-            <x-ws.icon name="check" :size="16" /> {{ session('status') }}
+        <div role="status" data-auto-dismiss="5000"
+             class="flex items-center justify-between gap-3 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-[12.5px] font-semibold text-success-ink">
+            <span class="flex items-center gap-2">
+                <x-ws.icon name="check" :size="16" /> {{ session('status') }}
+            </span>
+            <button type="button" data-dismiss-banner class="rounded-lg p-1 text-success-ink/70 hover:bg-white/60 hover:text-success-ink cursor-pointer" aria-label="Dismiss notification">
+                <x-ws.icon name="x" :size="14" />
+            </button>
         </div>
     @endif
 

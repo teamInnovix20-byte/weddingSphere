@@ -550,6 +550,14 @@ class Vendor extends Model
     }
 
     /**
+     * Custom pricing packages created by this vendor.
+     */
+    public function packages(): HasMany
+    {
+        return $this->hasMany(VendorPackage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
      * Couple quote & availability inquiries for this vendor.
      */
     public function inquiries(): HasMany
