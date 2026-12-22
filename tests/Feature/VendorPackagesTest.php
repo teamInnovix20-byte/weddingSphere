@@ -21,6 +21,7 @@ class VendorPackagesTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Packages &amp; Pricing', false);
+        $response->assertSee('aria-current="page"', false);
         $response->assertSee('Add New Package');
         $response->assertSee('Included Services / Deliverables');
         $response->assertSee('+ Add Item');

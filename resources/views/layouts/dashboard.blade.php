@@ -245,6 +245,25 @@
             openBtns.forEach(b => b.addEventListener('click', openMobile));
             closeBtns.forEach(b => b.addEventListener('click', closeMobile));
             backdrop?.addEventListener('click', closeMobile);
+
+            document.querySelectorAll('[data-auto-dismiss]').forEach((banner) => {
+                const parsed = parseInt(banner.getAttribute('data-auto-dismiss') || '5000', 10);
+                const delay = Number.isNaN(parsed) || parsed <= 0 ? 5000 : parsed;
+                let dismissed = false;
+                const dismiss = () => {
+                    if (dismissed) return;
+                    dismissed = true;
+                    banner.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+                    banner.style.opacity = '0';
+                    banner.style.transform = 'translateY(-6px)';
+                    setTimeout(() => banner.remove(), 360);
+                };
+                const timer = setTimeout(dismiss, delay);
+                banner.querySelector('[data-dismiss-banner]')?.addEventListener('click', () => {
+                    clearTimeout(timer);
+                    dismiss();
+                });
+            });
         });
 
         // Global Toast Notification Helper

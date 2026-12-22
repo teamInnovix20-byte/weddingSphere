@@ -189,6 +189,32 @@
                     setMobileOpen(false);
                 }
             });
+
+            document.querySelectorAll('[data-auto-dismiss]').forEach(function (banner) {
+                var delay = parseInt(banner.getAttribute('data-auto-dismiss') || '5000', 10);
+                if (isNaN(delay) || delay <= 0) delay = 5000;
+
+                var dismissed = false;
+                function dismissBanner() {
+                    if (dismissed) return;
+                    dismissed = true;
+                    banner.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+                    banner.style.opacity = '0';
+                    banner.style.transform = 'translateY(-6px)';
+                    setTimeout(function () {
+                        banner.remove();
+                    }, 360);
+                }
+
+                var timer = setTimeout(dismissBanner, delay);
+                var closeBtn = banner.querySelector('[data-dismiss-banner]');
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', function () {
+                        clearTimeout(timer);
+                        dismissBanner();
+                    });
+                }
+            });
         });
 
         window.showToast = function (message, type) {
