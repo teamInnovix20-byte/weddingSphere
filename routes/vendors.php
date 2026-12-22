@@ -37,9 +37,27 @@ Route::get('/vendor/portfolio', [VendorDashboardController::class, 'portfolio'])
 Route::post('/vendor/portfolio/upload', [VendorDashboardController::class, 'uploadPortfolioSample'])
     ->middleware('auth')
     ->name('vendor.portfolio.upload');
+Route::patch('/vendor/portfolio/item', [VendorDashboardController::class, 'updatePortfolioItem'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.item.update');
 Route::patch('/vendor/portfolio/cover', [VendorDashboardController::class, 'setPortfolioCover'])
     ->middleware('auth')
     ->name('vendor.portfolio.cover');
+Route::delete('/vendor/portfolio/cover', [VendorDashboardController::class, 'clearPortfolioCover'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.cover.clear');
+Route::patch('/vendor/portfolio/hero-slot', [VendorDashboardController::class, 'setPortfolioHeroSlot'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.hero-slot.update');
+Route::post('/vendor/portfolio/collections', [VendorDashboardController::class, 'storePortfolioCollection'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.collections.store');
+Route::delete('/vendor/portfolio/collections', [VendorDashboardController::class, 'destroyPortfolioCollection'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.collections.destroy');
+Route::patch('/vendor/portfolio/batch', [VendorDashboardController::class, 'batchPortfolioAction'])
+    ->middleware('auth')
+    ->name('vendor.portfolio.batch');
 Route::delete('/vendor/portfolio/sample', [VendorDashboardController::class, 'deletePortfolioSample'])
     ->middleware('auth')
     ->name('vendor.portfolio.sample.destroy');

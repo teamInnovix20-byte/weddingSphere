@@ -161,6 +161,7 @@ class DatabaseSeeder extends Seeder
         $this->call(GuestSeeder::class);
         $this->call(InvitationDesignSeeder::class);
         $this->call(NotificationSeeder::class);
+        $this->call(PortfolioGallerySeeder::class);
 
         // Demo audit history is development-only; the seeder re-checks this too.
         if (! app()->environment('production')) {

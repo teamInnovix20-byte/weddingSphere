@@ -771,19 +771,54 @@ class ExploreVendorsController extends Controller
             ];
         };
 
+        $meta = is_array($vendor->portfolio_meta) ? $vendor->portfolio_meta : [];
+        $itemsMeta = is_array($meta['items'] ?? null) ? $meta['items'] : [];
+        $heroSlots = is_array($meta['hero_slots'] ?? null) ? $meta['hero_slots'] : [];
+        $collectionsBySlug = collect(is_array($meta['collections'] ?? null) ? $meta['collections'] : [])
+            ->filter(fn ($c): bool => is_array($c) && ! empty($c['slug']) && ! empty($c['label']))
+            ->keyBy('slug');
+
+        $coverItemMeta = ($vendor->cover_image_path && isset($itemsMeta[$vendor->cover_image_path]) && is_array($itemsMeta[$vendor->cover_image_path]))
+            ? $itemsMeta[$vendor->cover_image_path]
+            : [];
+        $coverTitle = ! empty($coverItemMeta['title']) ? $coverItemMeta['title'] : 'Featured Showcase';
+        $coverSub = ! empty($coverItemMeta['caption'])
+            ? $coverItemMeta['caption']
+            : "{$vendor->business_name} • {$vendor->location_label}";
+
         $addItem(
             $vendor->cover_image_url,
-            'Featured Showcase',
-            "{$vendor->business_name} • {$vendor->location_label}"
+            $coverTitle,
+            $coverSub
         );
 
-        foreach ($vendor->starter_samples ?? [] as $idx => $samplePath) {
-            if (is_string($samplePath) && $samplePath !== '') {
-                $url = str_starts_with($samplePath, 'images/')
-                    ? asset($samplePath)
-                    : Storage::disk('public')->url($samplePath);
-                $addItem($url, 'Portfolio Sample '.($idx + 1), $vendor->category_label);
+        $orderedSamples = [];
+        foreach (['2', '3'] as $slotKey) {
+            $slotPath = $heroSlots[$slotKey] ?? null;
+            if (is_string($slotPath) && $slotPath !== '') {
+                $orderedSamples[] = $slotPath;
             }
+        }
+        foreach ($vendor->starter_samples ?? [] as $samplePath) {
+            if (is_string($samplePath) && $samplePath !== '' && ! in_array($samplePath, $orderedSamples, true)) {
+                $orderedSamples[] = $samplePath;
+            }
+        }
+
+        foreach ($orderedSamples as $idx => $samplePath) {
+            $url = str_starts_with($samplePath, 'images/')
+                ? asset($samplePath)
+                : Storage::disk('public')->url($samplePath);
+            $itemMeta = is_array($itemsMeta[$samplePath] ?? null) ? $itemsMeta[$samplePath] : [];
+            $title = ! empty($itemMeta['title']) ? $itemMeta['title'] : 'Portfolio Sample '.($idx + 1);
+            $colSlug = (string) ($itemMeta['collection'] ?? '');
+            $colLabel = $colSlug !== '' && $collectionsBySlug->has($colSlug)
+                ? $collectionsBySlug->get($colSlug)['label']
+                : '';
+            $subtitle = ! empty($itemMeta['caption'])
+                ? $itemMeta['caption']
+                : ($colLabel !== '' ? $colLabel : $vendor->category_label);
+            $addItem($url, $title, $subtitle);
         }
 
         $fallbackPool = [
