@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Vendor;
 use App\Models\VendorInquiry;
+use App\Notifications\InquiryReceived;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -456,6 +457,11 @@ class ExploreVendorsController extends Controller
 
             return $record;
         });
+
+        $vendor->loadMissing('user');
+        if ($vendor->user !== null) {
+            $vendor->user->notify(InquiryReceived::fromInquiry($inquiry->fresh()));
+        }
 
         // Track submitted inquiry ID in session so guests and signed-in couples see saved requests across reloads
         $recentIds = collect($request->session()->get('recent_inquiry_ids', []))

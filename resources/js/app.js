@@ -43,6 +43,117 @@ if (document.getElementById('studio-form')) {
 }
 
 // ---------------------------------------------------------
+// Notification bell popover (<x-ws.notification-bell>)
+// Works on any layout: dashboard, vendor and admin.
+// ---------------------------------------------------------
+document.querySelectorAll('[data-notification-bell]').forEach((bell) => {
+    const toggle = bell.querySelector('[data-notification-toggle]');
+    const popover = bell.querySelector('[data-notification-popover]');
+    if (!toggle || !popover) return;
+
+    const setOpen = (open) => {
+        popover.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+    };
+
+    toggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        const willOpen = popover.hidden;
+
+        // Close any other bell popovers before opening this one.
+        document.querySelectorAll('[data-notification-bell]').forEach((other) => {
+            if (other === bell) return;
+            other.querySelector('[data-notification-popover]')?.setAttribute('hidden', '');
+            other.querySelector('[data-notification-toggle]')?.setAttribute('aria-expanded', 'false');
+        });
+
+        setOpen(willOpen);
+    });
+
+    document.addEventListener('click', (e) => {
+        if (popover.hidden || bell.contains(e.target)) return;
+        setOpen(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !popover.hidden) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+
+    // Live polling: keep the badge and freshly opened popover up to date
+    // without a full page refresh. Errors are ignored so the bell simply
+    // tries again on the next tick.
+    const pollUrl = bell.dataset.notificationPollUrl;
+    const pollInterval = parseInt(bell.dataset.notificationPollInterval || '0', 10);
+    const emptyTitle = bell.dataset.notificationEmptyTitle || '';
+    const emptyMessage = bell.dataset.notificationEmptyMessage || '';
+    let polling = false;
+
+    const applyBellPayload = (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+
+        const unread = Math.max(0, parseInt(payload.unread, 10) || 0);
+        toggle.setAttribute(
+            'aria-label',
+            unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'
+        );
+
+        let badge = toggle.querySelector('[data-bell-count]');
+        if (unread > 0) {
+            if (!badge) {
+                badge = document.createElement('span');
+                badge.setAttribute('data-bell-count', '');
+                badge.className = 'absolute -right-0.5 -top-0.5 inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#c43d4b] px-1 text-[9px] font-bold leading-4 text-white ring-2 ring-white';
+                toggle.appendChild(badge);
+            }
+            badge.textContent = unread > 99 ? '99+' : String(unread);
+        } else if (badge) {
+            badge.remove();
+        }
+
+        if (typeof payload.popover_html === 'string') {
+            popover.innerHTML = payload.popover_html;
+        }
+    };
+
+    const poll = async () => {
+        if (!pollUrl || polling || document.hidden) return;
+
+        polling = true;
+        try {
+            const url = new URL(pollUrl, window.location.href);
+            if (emptyTitle) url.searchParams.set('empty_title', emptyTitle);
+            if (emptyMessage) url.searchParams.set('empty_message', emptyMessage);
+
+            const response = await fetch(url.toString(), {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+
+            if (!response.ok) return;
+            applyBellPayload(await response.json());
+        } catch (error) {
+            // Network/parse failures are non-fatal; the next poll retries.
+        } finally {
+            polling = false;
+        }
+    };
+
+    if (pollUrl && pollInterval > 0) {
+        poll();
+        setInterval(poll, pollInterval);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) poll();
+        });
+        window.addEventListener('focus', poll);
+    }
+});
 // Booking & payment demo (shared localStorage workflow)
 // ---------------------------------------------------------
 if (document.querySelector('[data-bookings-app]')) {
