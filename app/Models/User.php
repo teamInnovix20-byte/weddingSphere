@@ -113,4 +113,12 @@ class User extends Authenticatable
     {
         return $this->hasMany(VendorInquiry::class);
     }
+
+    /**
+     * Direct couple-to-vendor chat conversations started by this couple.
+     */
+    public function conversations(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'couple_id');
+    }
 }

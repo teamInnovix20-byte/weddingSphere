@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\VendorRegistrationController;
 use App\Http\Controllers\ExploreVendorsController;
+use App\Http\Controllers\VendorChatController;
 use App\Http\Controllers\VendorDashboardController;
 use App\Http\Controllers\VendorNotificationController;
 use App\Http\Controllers\VendorPackageController;
@@ -32,6 +33,37 @@ Route::get('/vendor/reviews', [VendorDashboardController::class, 'reviews'])
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');
+Route::get('/vendor/messages', [VendorChatController::class, 'index'])
+    ->middleware('auth')
+    ->name('vendor.messages');
+Route::get('/vendor/messages/live', [VendorChatController::class, 'live'])
+    ->middleware('auth')
+    ->name('vendor.messages.live');
+Route::get('/vendor/messages/list', [VendorChatController::class, 'list'])
+    ->middleware('auth')
+    ->name('vendor.messages.list');
+Route::get('/vendor/messages/thread/{conversation}', [VendorChatController::class, 'thread'])
+    ->middleware('auth')
+    ->whereNumber('conversation')
+    ->name('vendor.messages.thread');
+Route::get('/vendor/messages/draft', [VendorChatController::class, 'draft'])
+    ->middleware('auth')
+    ->name('vendor.messages.draft');
+Route::post('/vendor/messages/start', [VendorChatController::class, 'start'])
+    ->middleware('auth')
+    ->name('vendor.messages.start');
+Route::post('/vendor/messages/{conversation}/send', [VendorChatController::class, 'send'])
+    ->middleware('auth')
+    ->whereNumber('conversation')
+    ->name('vendor.messages.send');
+Route::post('/vendor/messages/{conversation}/read', [VendorChatController::class, 'read'])
+    ->middleware('auth')
+    ->whereNumber('conversation')
+    ->name('vendor.messages.read');
+Route::get('/vendor/messages/attachments/{attachment}', [VendorChatController::class, 'attachment'])
+    ->middleware('auth')
+    ->whereNumber('attachment')
+    ->name('vendor.messages.attachments');
 Route::get('/vendor/notifications/live', [VendorNotificationController::class, 'live'])
     ->middleware('auth')
     ->name('vendor.notifications.live');
