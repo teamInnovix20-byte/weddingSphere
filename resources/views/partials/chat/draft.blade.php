@@ -3,6 +3,8 @@
     Variables: $draft, $portal, $prefix, $inDock (optional).
 --}}
 @php
+    $isDock = $inDock ?? false;
+
     if ($portal === 'couple') {
         $vendor = $draft['vendor'];
         $title = trim((string) $vendor->business_name) ?: 'Artisan';
@@ -21,6 +23,13 @@
 <div class="flex h-full min-h-0 flex-1 flex-col" data-chat-draft>
     <div class="border-b border-line/70 px-4 py-3">
         <div class="flex items-center gap-3">
+            @if ($isDock)
+                <button type="button" data-chat-back
+                        class="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-chip hover:text-wine"
+                        aria-label="Back to conversations">
+                    <x-ws.icon name="chevron-left" :size="17" />
+                </button>
+            @endif
             <x-ws.avatar :name="$title" size="10" :tone="$portal === 'couple' ? 'rose' : 'gold'" />
             <div class="min-w-0 flex-1">
                 <p class="truncate text-[13px] font-bold text-ink">New message to {{ $title }}</p>
