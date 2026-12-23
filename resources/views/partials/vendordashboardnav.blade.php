@@ -9,6 +9,9 @@
     $businessName = $activeVendor?->business_name ?: 'Artisan Studio';
     $vendorType = $activeVendor?->vendor_type ?: 'portfolio';
     $pendingCount = (int) ($inquiryStats['new'] ?? 0);
+    $chatUnread = ($authUser !== null && $authUser->role === 'vendor')
+        ? app(\App\Services\ChatService::class)->unreadTotal($authUser)
+        : 0;
 
     $roleTitle = match ($vendorType) {
         'service' => 'Performance & Service',
@@ -34,6 +37,7 @@
         ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.dashboard').'#master-availability', 'route' => null],
         $thirdModule,
         ['name' => 'Client Inquiries & Chat',      'icon' => 'message',       'url' => $link('vendor.inquiries'), 'route' => 'vendor.inquiries*'],
+        ['name' => 'Messages',                     'icon' => 'message',       'url' => $link('vendor.messages'), 'route' => 'vendor.messages*', 'chat_badge' => true],
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
         ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.dashboard').'#live-activity', 'route' => null],
@@ -91,7 +95,10 @@
                 </span>
                 <span class="sidebar-expanded-text flex-1 truncate transition-opacity duration-200">{{ $item['name'] }}</span>
 
-                @if (! empty($item['badge']))
+                @if (! empty($item['chat_badge']))
+                    <span data-chat-nav-badge
+                          class="sidebar-expanded-text inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[9.5px] font-bold {{ $isActive ? 'bg-white/20 text-white' : 'bg-wine text-white' }} {{ $chatUnread > 0 ? '' : 'hidden' }}">{{ $chatUnread > 99 ? '99+' : $chatUnread }}</span>
+                @elseif (! empty($item['badge']))
                     <span class="sidebar-expanded-text inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[9.5px] font-bold {{ $isActive ? 'bg-white/20 text-white' : 'bg-wine text-white' }}">
                         {{ $item['badge'] }}
                     </span>

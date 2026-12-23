@@ -150,6 +150,11 @@
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
 
+    {{-- Floating Artisan Chat Dock (hidden on full Messages page) --}}
+    @if (auth()->user()?->role === 'vendor' && ! request()->routeIs('vendor.messages*'))
+        <x-ws.chat-dock portal="vendor" prefix="vendor.messages" />
+    @endif
+
     <script>
         if (localStorage.getItem('weddingsphere_sidebar_collapsed') === 'true') {
             document.body.classList.add('sidebar-collapsed');
