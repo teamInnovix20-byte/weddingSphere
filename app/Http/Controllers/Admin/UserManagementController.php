@@ -20,8 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Admin User Management directory, read-only profiles and account status actions.
  *
- * Directory and profile pages follow the local Admin preview conventions, while
- * status-changing POST endpoints require an authenticated Admin account.
+ * All endpoints are protected by the shared Admin route group.
  */
 class UserManagementController extends Controller
 {
@@ -229,7 +228,7 @@ class UserManagementController extends Controller
     ): RedirectResponse {
         $actor = $request->user();
 
-        abort_unless($actor instanceof User && $actor->role === 'admin', 403);
+        abort_unless($actor instanceof User, 403);
 
         $account = $this->findUser($user);
 

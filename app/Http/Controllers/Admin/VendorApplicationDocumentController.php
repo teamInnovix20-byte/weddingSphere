@@ -15,11 +15,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Admin endpoints for reviewing and securely downloading private verification
- * documents attached to live vendor applications.
+ * documents attached to vendor applications.
  *
- * Follows the temporary local development arrangement from Stage 4: no auth
- * middleware is attached here yet, while CSRF, scoping, private-disk and path
- * safeguards are enforced strictly.
+ * Protected by the shared Admin route group; CSRF, scoping, private-disk and
+ * path safeguards remain enforced at the endpoint and service levels.
  */
 class VendorApplicationDocumentController extends Controller
 {
@@ -224,13 +223,14 @@ class VendorApplicationDocumentController extends Controller
     }
 
     /**
-     * Resolve the acting user when a session is present, or null for local
-     * development actions taken without authentication.
+     * Resolve the authenticated administrator performing the action.
      */
-    private function actingUser(Request $request): ?User
+    private function actingUser(Request $request): User
     {
         $user = $request->user();
 
-        return $user instanceof User ? $user : null;
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

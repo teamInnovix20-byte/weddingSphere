@@ -18,11 +18,17 @@ class AuditLogControllerTest extends TestCase
 
     private AuditLogger $logger;
 
+    private User $admin;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->logger = app(AuditLogger::class);
+        $this->admin = User::factory()->create([
+            'name' => 'Audit Test Admin',
+            'role' => 'admin',
+        ]);
 
         Carbon::setTestNow(Carbon::parse('2026-12-14 09:00:00', 'UTC'));
     }
@@ -36,7 +42,7 @@ class AuditLogControllerTest extends TestCase
 
     public function test_audit_page_renders_successfully(): void
     {
-        $this->get(route('admin.audit'))
+        $this->actingAs($this->admin)->get(route('admin.audit'))
             ->assertOk()
             ->assertViewIs('admin.audit');
     }
@@ -46,7 +52,7 @@ class AuditLogControllerTest extends TestCase
         $first = $this->record(['title' => 'Escrow settlement approved']);
         $second = $this->record(['title' => 'Vendor payout scheduled']);
 
-        $logs = $this->get(route('admin.audit'))->assertOk()->viewData('logs');
+        $logs = $this->actingAs($this->admin)->get(route('admin.audit'))->assertOk()->viewData('logs');
 
         $this->assertSame(2, $logs->total());
         $this->assertEqualsCanonicalizing(
@@ -67,7 +73,7 @@ class AuditLogControllerTest extends TestCase
             'action' => 'vendor.catalogue.updated',
         ]);
 
-        $logs = $this->get(route('admin.audit', ['q' => '  escrow release  ']))
+        $logs = $this->actingAs($this->admin)->get(route('admin.audit', ['q' => '  escrow release  ']))
             ->assertOk()
             ->viewData('logs');
 
@@ -80,7 +86,7 @@ class AuditLogControllerTest extends TestCase
         $this->record(['domain' => 'esc', 'title' => 'Escrow event']);
         $this->record(['domain' => 'sec', 'title' => 'Security event']);
 
-        $logs = $this->get(route('admin.audit', ['domain' => 'esc']))
+        $logs = $this->actingAs($this->admin)->get(route('admin.audit', ['domain' => 'esc']))
             ->assertOk()
             ->viewData('logs');
 
@@ -93,7 +99,7 @@ class AuditLogControllerTest extends TestCase
         $this->record(['severity' => 'critical', 'title' => 'Critical event']);
         $this->record(['severity' => 'info', 'title' => 'Informational event']);
 
-        $logs = $this->get(route('admin.audit', ['severity' => 'critical']))
+        $logs = $this->actingAs($this->admin)->get(route('admin.audit', ['severity' => 'critical']))
             ->assertOk()
             ->viewData('logs');
 
@@ -111,7 +117,7 @@ class AuditLogControllerTest extends TestCase
         $human = $this->logger->record($this->attributes(['title' => 'Human action']), $admin);
         $this->record(['title' => 'Automated action']);
 
-        $logs = $this->get(route('admin.audit', ['actor_type' => 'human']))
+        $logs = $this->actingAs($this->admin)->get(route('admin.audit', ['actor_type' => 'human']))
             ->assertOk()
             ->viewData('logs');
 
@@ -143,7 +149,7 @@ class AuditLogControllerTest extends TestCase
     {
         $this->record(['domain' => 'sec', 'severity' => 'info']);
 
-        $response = $this->get(route('admin.audit', [
+        $response = $this->actingAs($this->admin)->get(route('admin.audit', [
             'domain' => 'not-a-domain',
             'severity' => 'not-a-severity',
             'actor_type' => 'robot',
@@ -160,7 +166,7 @@ class AuditLogControllerTest extends TestCase
 
         // Array query parameters must be ignored instead of raising an
         // array-to-string warning and an HTTP 500.
-        $response = $this->get(route('admin.audit', [
+        $response = $this->actingAs($this->admin)->get(route('admin.audit', [
             'q' => ['x'],
             'range' => ['24h'],
             'domain' => ['finance'],
@@ -180,7 +186,7 @@ class AuditLogControllerTest extends TestCase
 
     public function test_search_term_is_trimmed_and_length_limited(): void
     {
-        $response = $this->get(route('admin.audit', ['q' => '  '.str_repeat('a', 300).'  ']))
+        $response = $this->actingAs($this->admin)->get(route('admin.audit', ['q' => '  '.str_repeat('a', 300).'  ']))
             ->assertOk();
 
         $this->assertSame(
@@ -195,14 +201,14 @@ class AuditLogControllerTest extends TestCase
             $this->record(['severity' => 'info', 'title' => "Event {$i}"]);
         }
 
-        $firstPage = $this->get(route('admin.audit', ['severity' => 'info']))
+        $firstPage = $this->actingAs($this->admin)->get(route('admin.audit', ['severity' => 'info']))
             ->assertOk()
             ->viewData('logs');
 
         $this->assertSame(30, $firstPage->total());
         $this->assertCount(25, $firstPage->items());
 
-        $secondPage = $this->get(route('admin.audit', ['severity' => 'info', 'page' => 2]))
+        $secondPage = $this->actingAs($this->admin)->get(route('admin.audit', ['severity' => 'info', 'page' => 2]))
             ->assertOk()
             ->viewData('logs');
 
@@ -213,7 +219,7 @@ class AuditLogControllerTest extends TestCase
 
     public function test_audit_page_renders_with_an_empty_ledger(): void
     {
-        $logs = $this->get(route('admin.audit'))->assertOk()->viewData('logs');
+        $logs = $this->actingAs($this->admin)->get(route('admin.audit'))->assertOk()->viewData('logs');
 
         $this->assertSame(0, $logs->total());
         $this->assertCount(0, $logs->items());
@@ -225,7 +231,7 @@ class AuditLogControllerTest extends TestCase
         $this->record(['title' => 'Second audit event']);
         $this->record(['title' => 'Third audit event']);
 
-        $response = $this->get(route('admin.audit.verify'))
+        $response = $this->actingAs($this->admin)->get(route('admin.audit.verify'))
             ->assertOk()
             ->assertJson([
                 'valid' => true,
@@ -248,7 +254,7 @@ class AuditLogControllerTest extends TestCase
         // Model guards block updates, so tamper through the query builder.
         DB::table('audit_logs')->where('id', $second->id)->update(['title' => 'Tampered title']);
 
-        $this->get(route('admin.audit.verify'))
+        $this->actingAs($this->admin)->get(route('admin.audit.verify'))
             ->assertOk()
             ->assertJson([
                 'valid' => false,
@@ -260,7 +266,7 @@ class AuditLogControllerTest extends TestCase
 
     public function test_verification_handles_an_empty_ledger(): void
     {
-        $response = $this->get(route('admin.audit.verify'))
+        $response = $this->actingAs($this->admin)->get(route('admin.audit.verify'))
             ->assertOk()
             ->assertJson([
                 'valid' => true,
@@ -290,7 +296,7 @@ class AuditLogControllerTest extends TestCase
             }
         });
 
-        $response = $this->get(route('admin.audit.verify'))->assertStatus(500);
+        $response = $this->actingAs($this->admin)->get(route('admin.audit.verify'))->assertStatus(500);
 
         $response->assertJson([
             'valid' => false,
@@ -312,7 +318,7 @@ class AuditLogControllerTest extends TestCase
     {
         $this->record(['title' => 'Escrow settlement approved']);
 
-        $response = $this->get(route('admin.audit.export'))->assertOk();
+        $response = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk();
 
         $this->assertStringStartsWith('text/csv', (string) $response->headers->get('Content-Type'));
         $this->assertMatchesRegularExpression(
@@ -332,7 +338,7 @@ class AuditLogControllerTest extends TestCase
         $keep = $this->record(['domain' => 'esc', 'title' => 'Escrow retained']);
         $skip = $this->record(['domain' => 'sec', 'title' => 'Security excluded']);
 
-        $csv = $this->get(route('admin.audit.export', ['domain' => 'esc']))
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export', ['domain' => 'esc']))
             ->assertOk()
             ->streamedContent();
 
@@ -346,7 +352,7 @@ class AuditLogControllerTest extends TestCase
             $this->record(['title' => "Bulk event {$i}"]);
         }
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         // Header row plus at most 500 data rows.
         $this->assertCount(501, $this->csvRows($csv));
@@ -362,7 +368,7 @@ class AuditLogControllerTest extends TestCase
             'summary' => '   -2+3+cmd',
         ]);
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         $rows = $this->csvRows($csv);
         $columns = array_flip($rows[0]);
@@ -384,7 +390,7 @@ class AuditLogControllerTest extends TestCase
         $this->record(['summary' => "\u{00A0}=1+1"]);
         $this->record(['title' => 'Ordinary plain text']);
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         $rows = $this->csvRows($csv);
         $columns = array_flip($rows[0]);
@@ -403,7 +409,7 @@ class AuditLogControllerTest extends TestCase
             'title' => 'Automated security rule triggered',
         ]);
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         $rows = $this->csvRowsFromStream($csv);
         $columns = array_flip($rows[0]);
@@ -430,7 +436,7 @@ class AuditLogControllerTest extends TestCase
             'title' => 'Escrow payment released',
         ]);
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         $rows = $this->csvRowsFromStream($csv);
         $columns = array_flip($rows[0]);
@@ -456,7 +462,7 @@ class AuditLogControllerTest extends TestCase
 
         $this->record(['description' => $description]);
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         $rows = $this->csvRowsFromStream($csv);
         $columns = array_flip($rows[0]);
@@ -475,7 +481,7 @@ class AuditLogControllerTest extends TestCase
         $this->record(['description' => $lineFeed]);
         $this->record(['description' => $carriageReturnLineFeed]);
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         $rows = $this->csvRowsFromStream($csv);
         $columns = array_flip($rows[0]);
@@ -492,7 +498,7 @@ class AuditLogControllerTest extends TestCase
 
         $this->record(['summary' => $summary]);
 
-        $csv = $this->get(route('admin.audit.export'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->admin)->get(route('admin.audit.export'))->assertOk()->streamedContent();
 
         $rows = $this->csvRowsFromStream($csv);
         $columns = array_flip($rows[0]);
@@ -508,7 +514,7 @@ class AuditLogControllerTest extends TestCase
      */
     private function auditTotal(array $query): int
     {
-        return $this->get(route('admin.audit', $query))
+        return $this->actingAs($this->admin)->get(route('admin.audit', $query))
             ->assertOk()
             ->viewData('logs')
             ->total();

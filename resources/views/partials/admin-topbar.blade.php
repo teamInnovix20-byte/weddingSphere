@@ -1,4 +1,7 @@
-{{-- Admin top bar: logo, role pill, system status, search, notifications, profile --}}
+{{-- Admin top bar: logo, role pill, signed-in identity, search, notifications, profile --}}
+@php
+    $admin = auth()->user();
+@endphp
 <header class="sticky top-0 z-30 border-b border-line/60 bg-white/95 backdrop-blur-md">
     <div class="flex h-[60px] items-center gap-3 px-4 sm:px-6 xl:gap-2 2xl:gap-3">
 
@@ -12,11 +15,11 @@
             <img src="{{ asset('images/logo.png') }}" alt="WeddingSphere" class="h-7 w-auto sm:h-8">
         </a>
 
-        <span class="hidden rounded-[5px] bg-gold-bg px-2 py-[3px] text-[9.5px] font-bold uppercase tracking-[.05em] text-gold-ink sm:inline-block">SuperAdmin</span>
+        <span class="hidden rounded-[5px] bg-gold-bg px-2 py-[3px] text-[9.5px] font-bold uppercase tracking-[.05em] text-gold-ink sm:inline-block">{{ $admin?->accountTypeLabel() ?? 'Admin' }}</span>
 
         <span class="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#f6f1e8] px-3 py-1.5 text-[10px] font-semibold text-[#5b4a3a] xl:inline-flex">
-            <i class="inline-block size-1.5 rounded-full bg-[#2f8f5b]"></i>
-            Payment Service: Operational <span class="text-muted-2">&bull;</span> DB Sync: 100% <span class="text-muted-2">&bull;</span> Colombo UTC+05:30
+            <i class="inline-block size-1.5 rounded-full bg-[#2f8f5b]" aria-hidden="true"></i>
+            Admin Console <span class="text-muted-2">&bull;</span> Colombo UTC+05:30
         </span>
 
         <div class="ml-auto flex min-w-0 items-center gap-2 sm:gap-3 xl:gap-2 2xl:gap-3">
@@ -29,29 +32,24 @@
             </label>
 
             {{-- notifications --}}
-            @if (auth()->user()?->role === 'admin')
-                <x-ws.notification-bell
-                    :index-url="route('admin.notifications')"
-                    read-route="admin.notifications.read"
-                    read-all-route="admin.notifications.read-all"
-                    open-route="admin.notifications.open"
-                    empty-title="No admin alerts yet."
-                    empty-message="New vendor applications and verification document uploads will show up here." />
-            @else
-                <x-ws.notification-bell />
-            @endif
+            <x-ws.notification-bell
+                :index-url="route('admin.notifications')"
+                read-route="admin.notifications.read"
+                read-all-route="admin.notifications.read-all"
+                open-route="admin.notifications.open"
+                empty-title="No admin alerts yet."
+                empty-message="New vendor applications and verification document uploads will show up here." />
 
             <span class="hidden h-6 w-px bg-line sm:block"></span>
 
-            {{-- profile --}}
-            <button type="button" class="flex items-center gap-2 rounded-full bg-[#f6f1e8] py-1 pl-1 pr-2.5 text-left transition hover:bg-chip sm:pr-3">
+            {{-- signed-in administrator --}}
+            <div class="flex items-center gap-2 rounded-full bg-[#f6f1e8] py-1 pl-1 pr-2.5 text-left sm:pr-3">
                 <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-wine text-white"><x-admin.icon name="user" :size="14" /></span>
-                <span class="hidden leading-tight sm:block xl:hidden 2xl:block">
-                    <strong class="block text-[10.5px] font-bold text-ink">Dr. Lasantha Alwis</strong>
-                    <small class="block text-[9.5px] font-semibold text-gold-ink">Lead Platform Administrator</small>
+                <span class="hidden min-w-0 leading-tight sm:block">
+                    <strong class="block max-w-[150px] truncate text-[10.5px] font-bold text-ink">{{ $admin?->name ?? 'Administrator' }}</strong>
+                    <small class="block max-w-[150px] truncate text-[9.5px] font-semibold text-gold-ink">{{ $admin?->email ?? 'Admin account' }}</small>
                 </span>
-                <x-admin.icon name="chevron-down" :size="13" class="hidden text-muted sm:block" />
-            </button>
+            </div>
         </div>
     </div>
 
