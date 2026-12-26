@@ -176,6 +176,7 @@ body.pp-body {
 .pp-chip--gold { background: var(--pp-gold-bg); color: #6b4c0a; }
 .pp-chip--gray { background: #efe5e3; color: #4a3a3f; }
 .pp-chip--wine { background: var(--pp-wine-dark); color: #fff; }
+.pp-chip--red { background: #fbeae8; color: #9c2b2e; }
 .pp-crumbs .pp-chip { text-transform: none; letter-spacing: 0; }
 
 /* ---------- hero + stats ---------- */
@@ -188,8 +189,13 @@ body.pp-body {
 .pp-hero-bottom { position: absolute; z-index: 2; left: 18px; right: 18px; bottom: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .pp-hero-people { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .pp-faces { display: flex; flex-shrink: 0; }
-.pp-faces img { width: 55px; height: 55px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; background: #ddd; }
-.pp-faces img + img { margin-left: -4px; }
+.pp-faces img,
+.pp-face-badge { width: 55px; height: 55px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; background: linear-gradient(135deg, #d9a37f, #8a4a5e); color: #fff; }
+.pp-face-badge { display: inline-flex; align-items: center; justify-content: center; font-family: 'Playfair Display', Georgia, serif; font-size: 16px; font-weight: 600; letter-spacing: .04em; }
+.pp-faces img + img,
+.pp-faces img + .pp-face-badge,
+.pp-faces .pp-face-badge + .pp-face-badge,
+.pp-faces .pp-face-badge + img { margin-left: -6px; }
 .pp-hero-name { display: flex; align-items: center; gap: 8px; font-family: 'Playfair Display', Georgia, serif; font-size: 17px; font-weight: 600; line-height: 1.2; }
 .pp-hero-name svg { color: #f3cf7a; }
 .pp-hero-sub { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; color: rgba(255, 255, 255, .88); }
@@ -225,7 +231,9 @@ body.pp-body {
 .pp-person:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(92, 19, 46, .12); }
 .pp-person-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .pp-person-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.pp-person-id img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.pp-person-id img,
+.pp-person-avatar { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.pp-person-avatar { display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #d9a37f, #8a4a5e); color: #fff; font-family: 'Playfair Display', Georgia, serif; font-size: 16px; font-weight: 600; }
 .pp-person-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-family: 'Playfair Display', Georgia, serif; font-size: 15px; font-weight: 600; line-height: 1.2; }
 .pp-person-name .pp-chip { font-family: 'Inter', sans-serif; font-weight: 600; }
 .pp-person-pref { margin-top: 5px; font-size: 10px; color: var(--pp-muted); }
@@ -355,6 +363,7 @@ dialog.pp-dialog::backdrop { background: rgba(42, 26, 31, .5); backdrop-filter: 
 .pp-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--pp-ink); }
 .pp-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 .pp-dialog-actions .pp-btn { height: 40px; padding: 0 24px; justify-content: center; }
+.pp-field-error { margin-top: 5px; font-size: 11px; font-weight: 500; color: #9c2b2e; }
 
 /* =========================================================
    Smaller screens

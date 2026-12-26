@@ -19,6 +19,7 @@ Route::redirect('/guests', '/workspace/guests')->name('guests.index');
 // Profile & Settings - one namespace: /setting/profile | /setting/{section}
 Route::middleware('auth')->group(function () {
     Route::get('/setting/profile', [AccountController::class, 'profile'])->name('profile.show');
+    Route::put('/setting/profile', [AccountController::class, 'updateProfile'])->name('profile.update');
     Route::get('/setting/{section}', [AccountController::class, 'settings'])
         ->whereIn('section', ['security', 'notifications', 'connected', 'billing', 'sessions'])
         ->name('settings.show');

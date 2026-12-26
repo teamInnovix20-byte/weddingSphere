@@ -39,8 +39,14 @@
         <x-st-chip tone="green" icon="circle-check">VAT verified</x-st-chip>
     </x-slot:aside>
 
+@php
+    $billingHolder = $wedding?->bride_name ?: ($user?->name ?? 'Account Holder');
+    $billingEmail = $user?->email ?? '';
+    $accountCode = 'WS-'.str_pad((string) ($user?->id ?? 1), 4, '0', STR_PAD_LEFT);
+@endphp
+
     <form data-demo="Billing details saved (demo only - backend comes later)." class="pp-form-grid">
-        <x-st-field id="b_name" label="Billing name" icon="user" value="Claire Senanayake" autocomplete="name" />
+        <x-st-field id="b_name" label="Billing name" icon="user" :value="$billingHolder" autocomplete="name" />
 
         <x-st-field id="b_vat" label="VAT number" icon="id-card" placeholder="e.g. 134567890-7000"
                     value="134567890-7000" />
@@ -53,14 +59,14 @@
         <x-st-field id="b_city" label="City" icon="map-pin" value="Colombo 03" />
 
         <x-st-field id="b_email" label="Invoice email" icon="mail" type="email"
-                    value="claire.s@luxuryweddings.lk" autocomplete="email" />
+                    :value="$billingEmail" autocomplete="email" />
 
         <div class="pp-full">
             <label for="b_notes">Note on invoices</label>
             <div class="pp-field pp-field--textarea">
                 <x-pf-icon name="edit" :size="15" />
                 <textarea id="b_notes" name="b_notes" rows="2"
-                          placeholder="Note shown on every invoice">Joint account #EVT-4912. All amounts in LKR, including 18% VAT.</textarea>
+                          placeholder="Note shown on every invoice">Account #{{ $accountCode }}. All amounts in LKR, including 18% VAT.</textarea>
             </div>
         </div>
 
@@ -89,7 +95,7 @@
                 <span class="st-tile"><x-pf-icon name="credit-card" :size="16" /></span>
                 <div class="st-grow">
                     <b class="st-strong">Visa •••• 4242</b>
-                    <p class="pp-note">Expires 09/28 • Claire Senanayake</p>
+                    <p class="pp-note">Expires 09/28 • {{ $billingHolder }}</p>
                 </div>
                 <x-st-chip tone="green">Default</x-st-chip>
             </div>
