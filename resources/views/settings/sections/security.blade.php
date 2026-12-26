@@ -50,12 +50,28 @@
     </x-st-card>
 
     {{-- ---------- Security status ---------- --}}
+    @php
+        $security = $security ?? \App\Support\SecuritySettings::defaults($user ?? null);
+        $twoFactor = $security['two_factor'] ?? [];
+        $twoFactorActive = in_array(true, $twoFactor, true);
+        $codes = $security['recovery_codes'] ?? [];
+        $unusedCodesCount = collect($codes)->where('used', false)->count();
+        $passwordChangedLabel = ! empty($security['password_changed_at'])
+            ? 'Changed '.\App\Support\SecuritySettings::formatColomboDate($security['password_changed_at'])
+            : 'Initial account password';
+        $lastSignInTime = isset($lastSignIn) && $lastSignIn?->occurred_at
+            ? $lastSignIn->occurred_at->copy()->timezone(\App\Support\SecuritySettings::TIMEZONE)->format('d M Y, g:i A')
+            : 'Current active session';
+        $lastSignInDevice = isset($lastSignIn) && $lastSignIn?->device
+            ? $lastSignIn->device
+            : \App\Models\AccountActivityLog::describeDevice(request()->userAgent(), request()->ip());
+    @endphp
     <x-st-card title="Your Security Status" desc="How your account is protected right now" icon="shield-check" tone="green">
         <div class="st-list">
             <div class="pp-panel">
                 <p class="pp-label">Password</p>
                 <div class="st-row">
-                    <p class="pp-val st-grow">Changed 12 Aug 2026</p>
+                    <p class="pp-val st-grow">{{ $passwordChangedLabel }}</p>
                     <x-st-chip tone="green">Good</x-st-chip>
                 </div>
             </div>
@@ -63,23 +79,28 @@
             <div class="pp-panel">
                 <p class="pp-label">Two-step verification</p>
                 <div class="st-row">
-                    <p class="pp-val st-grow">Authenticator + SMS</p>
-                    <x-st-chip tone="green">On</x-st-chip>
+                    <p class="pp-val st-grow">{{ \App\Support\SecuritySettings::twoFactorSummary($twoFactor) }}</p>
+                    <x-st-chip :tone="$twoFactorActive ? 'green' : 'gray'">{{ $twoFactorActive ? 'On' : 'Off' }}</x-st-chip>
                 </div>
             </div>
 
             <div class="pp-panel">
                 <p class="pp-label">Recovery codes</p>
                 <div class="st-row">
-                    <p class="pp-val st-grow">4 of 10 unused</p>
-                    <x-st-chip tone="gold">Replace soon</x-st-chip>
+                    @if (count($codes) > 0)
+                        <p class="pp-val st-grow">{{ $unusedCodesCount }} of {{ count($codes) }} unused</p>
+                        <x-st-chip :tone="$unusedCodesCount <= 3 ? 'gold' : 'green'">{{ $unusedCodesCount <= 3 ? 'Replace soon' : 'Ready' }}</x-st-chip>
+                    @else
+                        <p class="pp-val st-grow">Not generated yet</p>
+                        <x-st-chip tone="gold">Generate</x-st-chip>
+                    @endif
                 </div>
             </div>
 
             <div class="pp-panel">
                 <p class="pp-label">Last sign-in</p>
-                <p class="pp-val">Today, 10:14 AM</p>
-                <p class="pp-note">Colombo, Sri Lanka • MacBook Pro</p>
+                <p class="pp-val">{{ $lastSignInTime }}</p>
+                <p class="pp-note">{{ $lastSignInDevice }}</p>
             </div>
         </div>
     </x-st-card>

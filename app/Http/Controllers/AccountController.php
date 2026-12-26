@@ -28,6 +28,12 @@ class AccountController extends Controller
     public function settings(Request $request, string $section): View
     {
         $user = $request->user();
+        $activityLogs = $user instanceof User
+            ? $user->accountActivityLogs()->limit(15)->get()
+            : collect();
+        $lastSignIn = $user instanceof User
+            ? $user->accountActivityLogs()->where('event', 'signed_in')->first()
+            : null;
 
         return view('settings.index', [
             'section' => $section,
@@ -38,6 +44,8 @@ class AccountController extends Controller
             'security' => $user instanceof User
                 ? SecuritySettings::forUser($user)
                 : SecuritySettings::defaults(),
+            'activityLogs' => $activityLogs,
+            'lastSignIn' => $lastSignIn,
         ]);
     }
 

@@ -68,4 +68,37 @@ class SecuritySettingsTest extends TestCase
 
         $this->assertTrue(Hash::check('CurrentPass1!', $user->fresh()->password));
     }
+
+    public function test_security_status_card_shows_real_login_history_and_no_hardcoded_demo_values(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'security.status@weddingsphere.lk',
+            'password' => Hash::make('SecretPass123!'),
+            'role' => 'couple',
+            'created_at' => now()->subDays(3),
+        ]);
+
+        // Trigger a failed login then a real login to populate activity history
+        $this->post(route('login.store'), [
+            'email' => 'security.status@weddingsphere.lk',
+            'password' => 'WrongPass99!',
+        ]);
+        $this->post(route('login.store'), [
+            'email' => 'security.status@weddingsphere.lk',
+            'password' => 'SecretPass123!',
+        ]);
+
+        $this->assertSame(1, AccountActivityLog::where('user_id', $user->id)->where('event', 'failed_sign_in')->count());
+        $this->assertSame(1, AccountActivityLog::where('user_id', $user->id)->where('event', 'signed_in')->count());
+
+        $this->actingAs($user)
+            ->get(route('settings.show', 'security'))
+            ->assertOk()
+            ->assertSee('Not generated yet')
+            ->assertDontSee('Changed 12 Aug 2026')
+            ->assertDontSee('Authenticator + SMS')
+            ->assertDontSee('4 of 10 unused')
+            ->assertDontSee('Today, 10:14 AM')
+            ->assertDontSee('Colombo, Sri Lanka • MacBook Pro');
+    }
 }
