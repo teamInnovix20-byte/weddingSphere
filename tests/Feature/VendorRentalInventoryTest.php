@@ -75,7 +75,7 @@ class VendorRentalInventoryTest extends TestCase
             ->assertSee(route('vendor.rental'), false);
 
         // Active sidebar highlight persists across all 3 internal tabs via Laravel route detection
-        // and topbar anchor links point back to /vendor/dashboard rather than broken hash-only anchors
+        // and sidebar/topbar links point cleanly to real vendor routes
         foreach (['inventory', 'reservations', 'delivery'] as $tab) {
             $response = $this->actingAs($user)->get(route('vendor.rental', ['tab' => $tab]));
 
@@ -86,7 +86,7 @@ class VendorRentalInventoryTest extends TestCase
             $response->assertSee('Delivery rates');
             $response->assertSee('aria-current="page"', false);
             $response->assertSee('Equipment &amp; Rental Inventory', false);
-            $response->assertSee(route('vendor.dashboard').'#master-availability', false);
+            $response->assertSee(route('vendor.calendar'), false);
             $response->assertSee(route('vendor.notifications'), false);
         }
     }
