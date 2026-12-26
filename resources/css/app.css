@@ -31,9 +31,9 @@
     --color-success-ink: #4f6f58;
 }
 
-/* page width: 1040px max with a 24px gutter on each side */
+/* page width: 1360px max with a 32px gutter on each side */
 @utility ws-container {
-    width: min(1040px, 100% - 48px);
+    width: min(1360px, 100% - 64px);
     margin-inline: auto;
 }
 
