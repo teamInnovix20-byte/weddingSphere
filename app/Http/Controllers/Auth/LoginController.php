@@ -3,12 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-<<<<<<< HEAD
 use App\Http\Middleware\EnforceIdleTimeout;
 use App\Models\AccountActivity;
-=======
-use App\Models\AccountActivityLog;
->>>>>>> main
 use App\Models\User;
 use App\Models\UserSecuritySetting;
 use App\Services\AccountActivityLogger;
@@ -52,7 +48,6 @@ class LoginController extends Controller
         ];
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-<<<<<<< HEAD
             $this->activity->log(
                 null,
                 AccountActivity::EVENT_LOGIN_FAILED,
@@ -61,21 +56,6 @@ class LoginController extends Controller
                 email: $credentials['email'],
                 request: $request,
             );
-=======
-            // Log failed attempts against matching accounts so they surface in Recent Account Activity
-            $matchedUser = User::where('email', $credentials['email'])->first();
-            if ($matchedUser instanceof User) {
-                AccountActivityLog::recordForRequest(
-                    $request,
-                    $matchedUser,
-                    'failed_sign_in',
-                    'Failed sign-in attempt',
-                    'Blocked',
-                    'red',
-                    $credentials['email'],
-                );
-            }
->>>>>>> main
 
             return back()
                 ->withErrors(['email' => 'These credentials do not match our records.'])
@@ -144,15 +124,6 @@ class LoginController extends Controller
             AccountActivity::EVENT_LOGIN_SUCCESS,
             ['method' => 'password'],
             request: $request,
-        );
-
-        AccountActivityLog::recordForRequest(
-            $request,
-            $user,
-            'signed_in',
-            'Signed in',
-            'Success',
-            'green',
         );
 
         $target = match ($user->role) {

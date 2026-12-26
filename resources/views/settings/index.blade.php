@@ -17,18 +17,7 @@
     $idleLabel = \App\Models\UserSecuritySetting::IDLE_TIMEOUT_OPTIONS[$idleMinutes] ?? ($idleMinutes.' min');
     $hasVat = isset($billingProfile) && $billingProfile->hasVatNumber();
     $otherSessionCount = isset($sessions) ? collect($sessions)->where('is_current', false)->count() : 0;
-
-    $securityState = $security ?? ($authUser instanceof \App\Models\User
-        ? \App\Support\SecuritySettings::forUser($authUser)
-        : \App\Support\SecuritySettings::defaults());
-    $twoFactorOn = in_array(true, $securityState['two_factor'] ?? [], true);
-    $activeSessionsCount = $authUser instanceof \App\Models\User
-        ? \App\Support\SecuritySettings::activeSessionCount($authUser)
-        : 1;
     $accountCode = 'WS-'.str_pad((string) ($authUser?->id ?? 1), 4, '0', STR_PAD_LEFT);
-    $lastSavedLabel = ! empty($securityState['updated_at'])
-        ? \Carbon\Carbon::parse($securityState['updated_at'])->timezone('Asia/Colombo')->format('d M Y, g:i A')
-        : ($authUser?->updated_at?->copy()->timezone('Asia/Colombo')->format('d M Y, g:i A') ?? 'Recently');
 
     $sections = [
         'security' => [
@@ -41,10 +30,6 @@
             ],
             'actions' => [
                 ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity.download')],
-                ['label' => $activeSessionsCount.' active '.\Illuminate\Support\Str::plural('session', $activeSessionsCount), 'tone' => 'gray', 'icon' => 'monitor'],
-            ],
-            'actions' => [
-                ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity-log.download')],
             ],
         ],
         'notifications' => [
@@ -177,17 +162,13 @@
 
 {{-- ============ Bottom info line ============ --}}
 <div class="pp-bottom">
-    <span><x-pf-icon name="circle-check" :size="13" /> Settings for account <strong>#{{ $user->id ?? auth()->id() }}</strong></span>
-    <span>
-        <span>Last activity: {{ $lastActivityLabel }}</span>
-        <a href="{{ route('settings.show', 'security') }}">View activity log</a>
     <span><x-pf-icon name="circle-check" :size="13" /> Settings for account <strong>#{{ $accountCode }}</strong></span>
     <span>
-        <span>Last saved: {{ $lastSavedLabel }}</span>
+        <span>Last activity: {{ $lastActivityLabel }}</span>
         @if ($section === 'security')
-            <a href="{{ route('settings.security.activity-log.download') }}">Export activity log</a>
+            <a href="{{ route('settings.security.activity.download') }}">Export activity log</a>
         @else
-            <a href="{{ route('settings.show', 'security') }}">Security log</a>
+            <a href="{{ route('settings.show', 'security') }}">View activity log</a>
         @endif
     </span>
 </div>
@@ -197,20 +178,7 @@
 @push('scripts')
 <script>
     (function () {
-        // 1. show / hide password fields
-        document.querySelectorAll('[data-reveal]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var input = document.getElementById(btn.dataset.reveal);
-                if (!input) return;
-                var hidden = input.type === 'password';
-                input.type = hidden ? 'text' : 'password';
-                btn.classList.toggle('is-on', hidden);
-                btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
-            });
-        });
-
-        // 2. password strength meter (security page)
-        // 0. Auto-hide status notifications after 5 seconds so they do not clutter the screen
+        // 0. auto-hide status notifications after 5 seconds
         var flash = document.getElementById('settingsFlashStatus');
         if (flash) {
             setTimeout(function () {
@@ -220,17 +188,7 @@
             }, 5000);
         }
 
-        // 1. demo forms: no backend yet, so show the message and close any dialog
-        document.querySelectorAll('form[data-demo]').forEach(function (form) {
-            form.addEventListener('submit', function (e) {
-                e.preventDefault();
-                window.wsToast(form.dataset.demo);
-                var dialog = form.closest('dialog');
-                if (dialog) dialog.close();
-            });
-        });
-
-        // 2. show / hide password fields via event delegation so nested SVG clicks always toggle
+        // 1. show / hide password fields (event delegation handles nested SVG clicks)
         document.addEventListener('click', function (e) {
             var btn = e.target.closest('[data-reveal]');
             if (!btn) return;
@@ -243,7 +201,7 @@
             btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
         });
 
-        // 3. password strength meter + strong password generator (security page)
+        // 2. password strength meter + strong password generator (security page)
         var strength = document.querySelector('[data-strength]');
         var pwNew = document.getElementById('pw_new');
         var pwConfirm = document.getElementById('pw_confirm');
@@ -269,7 +227,6 @@
                 text.textContent = 'Strength: ' + labels[score];
             });
 
-            // Fill both new-password fields with a cryptographically random password and reveal them
             document.querySelectorAll('[data-suggest-password]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     var charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
