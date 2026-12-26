@@ -14,6 +14,16 @@ class VendorApplicationHeaderActionsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create([
+            'name' => 'Header Actions Admin',
+            'role' => 'admin',
+        ]));
+    }
+
     public function test_application_guidelines_button_opens_real_guidelines_dialog_reflecting_implemented_workflow(): void
     {
         $response = $this->get(route('admin.vendor-applications'))

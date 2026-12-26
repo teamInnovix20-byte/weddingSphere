@@ -72,7 +72,7 @@ class UserProfileTest extends TestCase
             'subject_label' => 'Someone Else',
         ], $admin);
 
-        $response = $this->get(route('admin.users.show', $couple->getKey()));
+        $response = $this->actingAs($admin)->get(route('admin.users.show', $couple->getKey()));
 
         $response->assertOk()
             ->assertViewIs('admin.user-show')
@@ -108,6 +108,7 @@ class UserProfileTest extends TestCase
             'role' => 'vendor',
             'name' => 'Vendor Owner',
         ]);
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Profile Admin']);
 
         $first = Vendor::factory()->create([
             'user_id' => $vendorUser->getKey(),
@@ -132,7 +133,7 @@ class UserProfileTest extends TestCase
         $this->assertNotNull($vendorUser->vendor);
         $this->assertNotSame($first->getKey(), $second->getKey());
 
-        $response = $this->get(route('admin.users.show', $vendorUser->getKey()));
+        $response = $this->actingAs($admin)->get(route('admin.users.show', $vendorUser->getKey()));
 
         $response->assertOk()
             ->assertSee('Lotus Photography')
@@ -144,25 +145,24 @@ class UserProfileTest extends TestCase
         $response->assertViewHas('vendors', fn ($vendors): bool => $vendors->count() === 2);
     }
 
-    public function test_profile_title_escapes_ampersands_once_and_non_admin_viewers_are_read_only(): void
+    public function test_profile_title_escapes_ampersands_once_and_non_admin_viewers_are_forbidden(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $couple = User::factory()->create(['role' => 'couple', 'name' => 'Anne & John']);
         $otherCouple = User::factory()->create(['role' => 'couple', 'name' => 'Other Couple']);
+        $vendor = User::factory()->create(['role' => 'vendor', 'name' => 'Vendor Viewer']);
 
         $this->get(route('admin.users.show', $couple->getKey()))
-            ->assertOk()
-            ->assertSee('Anne &amp; John', false)
-            ->assertDontSee('Anne &amp;amp; John', false)
-            ->assertDontSee('data-status="', false)
-            ->assertSee('Admin sign-in required to change status');
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
 
         $this->actingAs($otherCouple)
             ->get(route('admin.users.show', $couple->getKey()))
-            ->assertOk()
-            ->assertSee('Anne &amp; John', false)
-            ->assertDontSee('data-status="', false)
-            ->assertSee('Admin sign-in required to change status');
+            ->assertForbidden();
+
+        $this->actingAs($vendor)
+            ->get(route('admin.users.show', $couple->getKey()))
+            ->assertForbidden();
 
         $this->actingAs($admin)
             ->get(route('admin.users.show', $couple->getKey()))
@@ -189,7 +189,7 @@ class UserProfileTest extends TestCase
             'email' => 'admin@example.lk',
         ]);
 
-        $response = $this->get(route('admin.users.show', $admin->getKey()));
+        $response = $this->actingAs($admin)->get(route('admin.users.show', $admin->getKey()));
 
         $response->assertOk()
             ->assertSee('Platform Administrator')
@@ -203,16 +203,19 @@ class UserProfileTest extends TestCase
 
     public function test_empty_profile_sections_show_helpful_empty_states(): void
     {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Profile Viewer']);
         $couple = User::factory()->create(['role' => 'couple']);
         $vendor = User::factory()->create(['role' => 'vendor']);
 
-        $this->get(route('admin.users.show', $couple->getKey()))
+        $this->actingAs($admin)
+            ->get(route('admin.users.show', $couple->getKey()))
             ->assertOk()
             ->assertSee('No wedding profile linked')
             ->assertSee('No status changes recorded')
             ->assertSee('No related activity recorded');
 
-        $this->get(route('admin.users.show', $vendor->getKey()))
+        $this->actingAs($admin)
+            ->get(route('admin.users.show', $vendor->getKey()))
             ->assertOk()
             ->assertSee('No vendor profiles linked');
     }
@@ -237,7 +240,7 @@ class UserProfileTest extends TestCase
             'created_at' => Carbon::parse('2026-12-01 08:00:00'),
         ]);
 
-        $history = $this->get(route('admin.users.show', $user->getKey()))
+        $history = $this->actingAs($admin)->get(route('admin.users.show', $user->getKey()))
             ->assertOk()
             ->viewData('statusHistory');
 
@@ -247,12 +250,15 @@ class UserProfileTest extends TestCase
 
     public function test_missing_or_invalid_profile_ids_return_not_found(): void
     {
-        $this->get('/admin/users/not-a-number')->assertNotFound();
-        $this->get(route('admin.users.show', 999999))->assertNotFound();
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Lookup Admin']);
+
+        $this->actingAs($admin)->get('/admin/users/not-a-number')->assertNotFound();
+        $this->actingAs($admin)->get(route('admin.users.show', 999999))->assertNotFound();
     }
 
     public function test_profile_activity_includes_records_where_the_user_is_the_actor(): void
     {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Activity Admin']);
         $user = User::factory()->create(['role' => 'couple', 'name' => 'Acting User']);
         app(AuditLogger::class)->record([
             'domain' => 'sec',
@@ -263,7 +269,7 @@ class UserProfileTest extends TestCase
             'subject_id' => 'session-1',
         ], $user);
 
-        $logs = $this->get(route('admin.users.show', $user->getKey()))
+        $logs = $this->actingAs($admin)->get(route('admin.users.show', $user->getKey()))
             ->assertOk()
             ->assertSee('User Signed In')
             ->viewData('activityLogs');

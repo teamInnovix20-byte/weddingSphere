@@ -372,7 +372,8 @@ class AdminNotificationTest extends TestCase
 
         DB::table('audit_logs')->where('id', $broken->id)->update(['title' => 'Tampered title']);
 
-        $this->get(route('admin.audit.verify'))
+        $this->actingAs($firstAdmin)
+            ->get(route('admin.audit.verify'))
             ->assertOk()
             ->assertJson(['valid' => false, 'first_broken_id' => $broken->id]);
 
@@ -396,13 +397,13 @@ class AdminNotificationTest extends TestCase
         $this->assertSame(0, $couple->notifications()->count());
 
         // A repeated failure does not create another alert while one is unread.
-        $this->get(route('admin.audit.verify'))->assertOk();
+        $this->actingAs($firstAdmin)->get(route('admin.audit.verify'))->assertOk();
         $this->assertSame(1, $firstAdmin->notifications()->count());
         $this->assertSame(1, $secondAdmin->notifications()->count());
 
         // Once read, a fresh failure raises a new alert.
         $firstAdmin->notifications()->update(['read_at' => now()]);
-        $this->get(route('admin.audit.verify'))->assertOk();
+        $this->actingAs($firstAdmin)->get(route('admin.audit.verify'))->assertOk();
         $this->assertSame(2, $firstAdmin->notifications()->count());
         $this->assertSame(1, $secondAdmin->notifications()->count());
     }
@@ -425,7 +426,7 @@ class AdminNotificationTest extends TestCase
             }
         });
 
-        $this->get(route('admin.audit.verify'))->assertStatus(500);
+        $this->actingAs($admin)->get(route('admin.audit.verify'))->assertStatus(500);
 
         $notification = $admin->notifications()->sole();
         $this->assertSame(SystemAlert::class, $notification->type);
@@ -439,7 +440,7 @@ class AdminNotificationTest extends TestCase
         $this->assertSame('audit_verification_error', $notification->data['meta']['alert']);
         $this->assertSame(0, $couple->notifications()->count());
 
-        $this->get(route('admin.audit.verify'))->assertStatus(500);
+        $this->actingAs($admin)->get(route('admin.audit.verify'))->assertStatus(500);
         $this->assertSame(1, $admin->notifications()->count());
 
         Exceptions::assertReported(RuntimeException::class);

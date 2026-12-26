@@ -35,8 +35,6 @@
         'icon' => 'shield',
     ];
     $isAdmin = $account->role === 'admin';
-    $viewer = auth()->user();
-    $canManageStatus = $viewer instanceof \App\Models\User && $viewer->isAdmin();
     $transitions = $account->availableStatusTransitions();
     $verified = $account->email_verified_at !== null;
     $roleLabel = $account->accountTypeLabel();
@@ -97,7 +95,7 @@
 
         @if ($isAdmin)
             <span class="inline-flex h-8 items-center rounded-lg bg-chip px-3.5 text-[11px] font-semibold text-muted">Monitoring only</span>
-        @elseif ($canManageStatus)
+        @else
             @foreach ($transitions as $targetStatus)
                 @php
                     $actionLabel = match ($targetStatus) {
@@ -121,8 +119,6 @@
                     {{ $actionLabel }} Account
                 </button>
             @endforeach
-        @else
-            <span class="inline-flex h-8 items-center rounded-lg bg-chip px-3.5 text-[11px] font-semibold text-muted">Admin sign-in required to change status</span>
         @endif
     </x-admin.page-header>
 
@@ -418,7 +414,7 @@
 
 </div>
 
-@if ($canManageStatus && ! $isAdmin && count($transitions) > 0)
+@if (! $isAdmin && count($transitions) > 0)
     {{-- ============ Account status confirmation dialog ============ --}}
     <x-admin.dialog
         id="accountStatusDialog"
@@ -464,7 +460,7 @@
 @endsection
 
 @push('scripts')
-@if ($canManageStatus && ! $isAdmin && count($transitions) > 0)
+@if (! $isAdmin && count($transitions) > 0)
 <script>
 (function () {
     var dialog = document.getElementById('accountStatusDialog');

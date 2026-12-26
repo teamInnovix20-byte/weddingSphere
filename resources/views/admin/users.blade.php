@@ -83,9 +83,6 @@
 
         return $letters !== '' ? $letters : 'WS';
     };
-
-    $viewer = auth()->user();
-    $canManageStatus = $viewer instanceof \App\Models\User && $viewer->isAdmin();
 @endphp
 
 <div>
@@ -124,20 +121,6 @@
             </ul>
         </div>
     @endif
-
-    @unless ($canManageStatus)
-        <div class="mt-3.5 flex items-start gap-2 rounded-xl bg-white px-4 py-3 text-[11px] font-medium text-muted ring-1 ring-line/70">
-            <x-admin.icon name="shield" :size="14" class="mt-px shrink-0 text-gold-ink" />
-            <span>
-                @auth
-                    You are signed in as a {{ auth()->user()->accountTypeLabel() }} account. Sign in with an Admin account to suspend, deactivate or reactivate accounts.
-                @else
-                    Read-only admin preview. Sign in with an Admin account to suspend, deactivate or reactivate accounts.
-                @endauth
-                <a href="{{ route('login') }}" class="font-semibold text-wine underline decoration-wine/30 underline-offset-2 transition hover:text-wine-dark">Sign in as Admin</a>
-            </span>
-        </div>
-    @endunless
 
     {{-- ============ Live summary cards ============ --}}
     <section class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7" aria-label="User summary">
@@ -330,7 +313,7 @@
 
                         @if ($isAdmin)
                             <span class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md bg-chip px-2 text-[9px] font-semibold text-muted">Monitoring only</span>
-                        @elseif ($canManageStatus)
+                        @else
                             @foreach ($transitions as $targetStatus)
                                 @php
                                     $actionLabel = match ($targetStatus) {

@@ -48,14 +48,12 @@
     <div class="flex items-start justify-between bg-bg-soft px-4 pb-3 pt-3.5">
         <div class="min-w-0">
             <span class="block text-[9.5px] font-bold uppercase tracking-[.08em] text-wine-dark/80">Operations Center</span>
-            <button type="button" class="mt-1 flex items-center gap-2 text-[14px] font-semibold text-wine-dark">
-                <x-admin.icon name="nodes" :size="16" class="text-wine" /> Core Engine
-            </button>
+            <span class="mt-1 flex items-center gap-2 text-[14px] font-semibold text-wine-dark">
+                <x-admin.icon name="nodes" :size="16" class="text-wine" /> WeddingSphere Admin
+            </span>
         </div>
         <div class="flex items-center gap-2 pt-0.5">
-            <span class="size-1.5 rounded-full bg-[#2f8f5b]" title="Online"></span>
             <button type="button" class="text-muted-2 lg:hidden" data-admin-menu-close aria-label="Close menu"><x-admin.icon name="x" :size="16" /></button>
-            <x-admin.icon name="chevrons-up-down" :size="13" class="hidden text-muted-2 lg:block" />
         </div>
     </div>
 
@@ -84,15 +82,18 @@
         @endforeach
     </nav>
 
-    {{-- Security / session footer --}}
+    {{-- Signed-in administrator / session footer --}}
+    @php
+        $admin = auth()->user();
+    @endphp
     <div class="bg-bg-soft px-3 pb-3 pt-3">
         <div class="flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-[9.5px] text-muted">
-            <x-admin.icon name="lock" :size="11" /> Tier-4 PCI-DSS / AES-256 Vault Active
+            <x-admin.icon name="shield-check" :size="11" class="shrink-0" /> Authenticated Admin session
         </div>
         <div class="mt-2.5 flex items-end justify-between gap-2 px-0.5">
             <div class="min-w-0 text-[9.5px] leading-snug text-muted">
-                <strong class="block text-[10.5px] font-semibold text-ink">Session #WSL-88204</strong>
-                IP 192.241.140.2 (Secured)
+                <strong class="block truncate text-[10.5px] font-semibold text-ink">{{ $admin?->name ?? 'Administrator' }}</strong>
+                <span class="block truncate">{{ $admin?->email ?? 'Admin account' }}</span>
             </div>
             <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                 @csrf

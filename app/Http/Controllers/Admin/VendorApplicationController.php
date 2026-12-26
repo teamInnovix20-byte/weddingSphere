@@ -325,14 +325,15 @@ class VendorApplicationController extends Controller
     }
 
     /**
-     * Resolve the acting user when a session is present, or null for local
-     * development actions taken without authentication.
+     * Resolve the authenticated administrator performing the action.
      */
-    private function actingUser(Request $request): ?User
+    private function actingUser(Request $request): User
     {
         $user = $request->user();
 
-        return $user instanceof User ? $user : null;
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 
     /**
