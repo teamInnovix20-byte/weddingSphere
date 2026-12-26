@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SecurityController extends Controller
@@ -21,13 +22,14 @@ class SecurityController extends Controller
     ) {}
 
     /**
-     * Change the signed-in user's password and log out other database sessions.
+     * Change the signed-in user's password, rotate remember token and log out other sessions.
      */
     public function updatePassword(UpdatePasswordRequest $request): RedirectResponse
     {
         $user = $this->user($request);
 
         $user->password = Hash::make((string) $request->validated('password'));
+        $user->setRememberToken(Str::random(60));
         $user->save();
 
         $revokedOthers = $this->revokeOtherDatabaseSessions($user, $request);
@@ -44,6 +46,44 @@ class SecurityController extends Controller
         return redirect()
             ->route('settings.show', 'security')
             ->with('status', 'Password updated.');
+    }
+
+    /**
+     * Stream the signed-in user's real account activity log as CSV.
+     */
+    public function exportActivityLog(Request $request): StreamedResponse
+    {
+        $user = $this->user($request);
+        $entries = $user->accountActivities()
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(500)
+            ->get();
+
+        $filename = 'weddingsphere-activity-log-'.$user->id.'.csv';
+
+        return response()->streamDownload(function () use ($entries): void {
+            $out = fopen('php://output', 'w');
+
+            if ($out === false) {
+                return;
+            }
+
+            fputcsv($out, ['Date (Asia/Colombo)', 'Event', 'Label', 'Status', 'Device', 'IP Address']);
+
+            foreach ($entries as $entry) {
+                fputcsv($out, [
+                    $entry->created_at?->timezone('Asia/Colombo')->format('Y-m-d H:i:s') ?? '',
+                    $entry->event,
+                    $entry->eventLabel(),
+                    $entry->status,
+                    $entry->device_label ?? '',
+                    $entry->ip_address ?? '',
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

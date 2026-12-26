@@ -1,41 +1,83 @@
 {{-- ================================================================
-     ESCROW BILLING & VAT (local billing details only — no gateway)
+     ESCROW BILLING & VAT (local billing ledger — no gateway)
      ================================================================ --}}
 
 @php
     $billingProfile = $billingProfile ?? app(\App\Services\AccountSettingsService::class)->billingProfile(auth()->user());
+    $billingPlans = $billingPlans ?? collect();
+    $subscription = $subscription ?? null;
+    $invoices = $invoices ?? collect();
     $hasVat = $billingProfile->hasVatNumber();
+    $vatVerified = $billingProfile->hasVerifiedVat();
+    $vatChipTone = $vatVerified ? 'green' : ($hasVat ? 'gold' : 'gray');
+    $vatChipLabel = $vatVerified ? 'VAT verified' : ($hasVat ? 'Pending verification' : 'No VAT number');
 @endphp
 
-{{-- ---------- Current plan (honest state) ---------- --}}
-<x-st-card>
-    <div class="st-plan">
-        <div class="st-plan-id">
-            <span class="st-plan-ico"><x-pf-icon name="landmark" :size="20" /></span>
-            <div>
-                <p class="pp-label">Subscription &amp; Escrow Gateway</p>
-                <h2 class="st-plan-name">Not connected yet</h2>
-                <p class="st-plan-meta">
-                    Billing plans and online payments are deferred until a payment gateway is integrated.
+{{-- ---------- Current plan & local plan selection ---------- --}}
+<x-st-card title="Platform Plan" icon="landmark" tone="wine"
+           desc="Select a plan to create a local due invoice. Online payment processing is not connected yet.">
+    @if ($subscription && $subscription->plan)
+        <div class="pp-panel st-row" style="margin-bottom: 14px;">
+            <span class="st-tile st-tile--green"><x-pf-icon name="landmark" :size="16" /></span>
+            <div class="st-grow">
+                <b class="st-strong">{{ $subscription->plan->name }}</b>
+                <p class="pp-note">
+                    {{ $subscription->plan->currency }} {{ number_format((float) $subscription->plan->amount, 2) }} / {{ $subscription->plan->interval }}
+                    @if ($subscription->current_period_end)
+                        • Period ends {{ $subscription->current_period_end->timezone('Asia/Colombo')->format('j M Y') }}
+                    @endif
                 </p>
             </div>
+            <x-st-chip :tone="$subscription->status === 'active' ? 'green' : 'gold'">{{ ucfirst($subscription->status) }}</x-st-chip>
         </div>
+    @endif
 
-        <div class="st-head-aside">
-            <x-st-chip tone="gray">Coming later</x-st-chip>
+    @if ($billingPlans->isNotEmpty())
+        <div class="st-list">
+            @foreach ($billingPlans as $plan)
+                <div class="pp-panel st-row">
+                    <span class="st-tile"><x-pf-icon name="sparkles" :size="16" /></span>
+                    <div class="st-grow">
+                        <b class="st-strong">{{ $plan->name }}</b>
+                        <p class="pp-note">
+                            {{ $plan->currency }} {{ number_format((float) $plan->amount, 2) }} per {{ $plan->interval }} (+18% VAT)
+                        </p>
+                        @if (is_array($plan->features) && $plan->features !== [])
+                            <div class="st-plan-tags" style="margin-top: 8px;">
+                                @foreach ($plan->features as $feature)
+                                    <span>{{ $feature }}</span>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                    <form method="POST" action="{{ route('settings.billing.change-plan') }}">
+                        @csrf
+                        <input type="hidden" name="plan_id" value="{{ $plan->id }}">
+                        <button type="submit" class="pp-btn pp-btn--primary">
+                            {{ $subscription && (int) $subscription->plan_id === (int) $plan->id ? 'Issue New Due Invoice' : 'Select Plan' }}
+                        </button>
+                    </form>
+                </div>
+            @endforeach
         </div>
-    </div>
+    @else
+        <div class="pp-panel">
+            <p class="pp-val">No billing plans configured yet</p>
+            <p class="pp-note">Online payments and plan billing will appear here once plans are published.</p>
+        </div>
+    @endif
 </x-st-card>
 
 {{-- ---------- Billing details (real local DB persistence) ---------- --}}
 <x-st-card title="Billing Details" icon="id-card" tone="wine"
-           desc="Save the name, address and VAT number to use on future invoices.">
+           desc="Save the name, address and VAT number rendered on your invoices.">
     <x-slot:aside>
-        <x-st-chip :tone="$hasVat ? 'gold' : 'gray'">{{ $hasVat ? 'VAT saved (unverified)' : 'No VAT number' }}</x-st-chip>
+        <x-st-chip :tone="$vatChipTone">{{ $vatChipLabel }}</x-st-chip>
     </x-slot:aside>
 
     <form method="POST" action="{{ route('settings.billing.update') }}" class="pp-form-grid">
         @csrf
+        @method('PATCH')
         <x-st-field id="billing_name" name="billing_name" label="Billing name" icon="user"
                     :value="old('billing_name', $billingProfile->billing_name)" autocomplete="name" />
 
@@ -65,7 +107,7 @@
 
         <div class="pp-full st-actions">
             <a href="{{ route('settings.billing.download') }}" class="pp-btn">
-                <x-pf-icon name="download" :size="14" /> Download Billing Summary
+                <x-pf-icon name="download" :size="14" /> Download Summary (JSON)
             </a>
             <button type="submit" class="pp-btn pp-btn--primary">Save Billing Details</button>
         </div>
@@ -74,12 +116,24 @@
 
 <div class="st-cols-2">
 
-    {{-- ---------- Payment methods (deferred) ---------- --}}
+    {{-- ---------- Payment methods (deferred until gateway exists) ---------- --}}
     <x-st-card title="Payment Methods" icon="credit-card" tone="wine"
-               desc="Saved cards and bank transfers require a live payment gateway.">
+               desc="Saved cards and online payments require a live payment gateway.">
+        <x-slot:aside>
+            <button type="button" class="pp-btn" disabled aria-disabled="true">
+                <x-pf-icon name="plus" :size="14" /> Add payment method
+            </button>
+        </x-slot:aside>
+
         <div class="pp-panel">
             <p class="pp-val">No payment methods stored</p>
-            <p class="pp-note">Card, bank transfer and LankaPay integrations will be added in a later phase.</p>
+            <p class="pp-note">No card numbers, CVV, or bank credentials are stored by WeddingSphere. Online payment options will unlock once a gateway is connected.</p>
+        </div>
+
+        <div class="st-actions" style="margin-top: 12px;">
+            <button type="button" class="pp-btn pp-btn--primary" disabled aria-disabled="true">
+                <x-pf-icon name="credit-card" :size="14" /> Make a Payment
+            </button>
         </div>
     </x-st-card>
 
@@ -91,40 +145,63 @@
                 <p class="pp-label">VAT number</p>
                 <div class="st-row">
                     <p class="pp-val st-grow">{{ $hasVat ? $billingProfile->vat_number : 'Not provided' }}</p>
-                    <x-st-chip :tone="$hasVat ? 'gold' : 'gray'">{{ $hasVat ? 'Unverified' : 'Missing' }}</x-st-chip>
+                    <x-st-chip :tone="$vatChipTone">{{ $vatVerified ? 'Verified' : ($hasVat ? 'Pending' : 'Missing') }}</x-st-chip>
                 </div>
             </div>
 
             <div class="pp-panel">
                 <p class="pp-label">Currency</p>
-                <p class="pp-val">LKR</p>
+                <p class="pp-val">{{ $billingProfile->currency ?: 'LKR' }}</p>
             </div>
         </div>
 
         <p class="st-note">
-            Automatic VAT registry verification is not connected yet.
+            VAT verification is completed manually by an administrator. Changing your VAT number resets verification back to Pending.
         </p>
     </x-st-card>
 </div>
 
-{{-- ---------- Invoice history (empty until real records exist) ---------- --}}
+{{-- ---------- Invoice history (real database records) ---------- --}}
 <x-st-card title="Invoice History" icon="download" tone="wine"
-           desc="Only real invoices recorded by the platform will appear here.">
+           desc="Real local invoices recorded for your account.">
+    <x-slot:aside>
+        <a href="{{ route('settings.billing.statement') }}" class="pp-btn">
+            <x-pf-icon name="download" :size="14" /> Statement (CSV)
+        </a>
+    </x-slot:aside>
+
     <div class="st-table-wrap">
         <table class="st-table">
             <thead>
                 <tr>
                     <th>Invoice</th>
-                    <th>Date</th>
+                    <th>Issued</th>
                     <th>Description</th>
-                    <th>Amount</th>
+                    <th>Total (with VAT)</th>
                     <th>Status</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td colspan="5" class="st-muted">No invoices have been issued yet.</td>
-                </tr>
+                @forelse ($invoices as $invoice)
+                    <tr>
+                        <td class="st-strong st-nowrap">{{ $invoice->number }}</td>
+                        <td class="st-muted st-nowrap">{{ $invoice->issued_at?->timezone('Asia/Colombo')->format('j M Y') ?? '—' }}</td>
+                        <td class="st-muted">{{ $invoice->description }}</td>
+                        <td class="st-strong st-nowrap">{{ $invoice->currency }} {{ number_format((float) $invoice->total, 2) }}</td>
+                        <td><x-st-chip :tone="$invoice->statusTone()">{{ $invoice->statusLabel() }}</x-st-chip></td>
+                        <td>
+                            <a href="{{ route('settings.billing.invoices.download', $invoice) }}" class="st-icon-btn"
+                               aria-label="Download invoice {{ $invoice->number }}">
+                                <x-pf-icon name="download" :size="15" />
+                            </a>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" class="st-muted">No invoices have been issued yet.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>

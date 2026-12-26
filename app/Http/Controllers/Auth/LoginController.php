@@ -7,6 +7,7 @@ use App\Http\Middleware\EnforceIdleTimeout;
 use App\Models\AccountActivity;
 use App\Models\User;
 use App\Models\UserSecuritySetting;
+use App\Notifications\LoginAlert;
 use App\Services\AccountActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,14 +49,35 @@ class LoginController extends Controller
         ];
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            $matchedUser = User::query()->where('email', $credentials['email'])->first();
+
             $this->activity->log(
-                null,
+                $matchedUser,
                 AccountActivity::EVENT_LOGIN_FAILED,
                 ['reason' => 'credentials'],
                 status: AccountActivity::STATUS_FAILED,
                 email: $credentials['email'],
                 request: $request,
             );
+
+            if ($matchedUser instanceof User) {
+                $recentFailures = AccountActivity::query()
+                    ->where('user_id', $matchedUser->getKey())
+                    ->where('event', AccountActivity::EVENT_LOGIN_FAILED)
+                    ->where('created_at', '>=', now()->subMinutes(15))
+                    ->count();
+
+                $setting = UserSecuritySetting::query()->find($matchedUser->getKey());
+                $alertsOn = $setting ? (bool) $setting->login_alerts_failed : true;
+
+                if ($alertsOn && $recentFailures >= 3 && $recentFailures % 3 === 0) {
+                    $matchedUser->notify(LoginAlert::failedAttempts(
+                        $recentFailures,
+                        AccountActivityLogger::deviceLabel($request->userAgent()) ?? 'Unknown device',
+                        (string) ($request->ip() ?? 'IP unavailable'),
+                    ));
+                }
+            }
 
             return back()
                 ->withErrors(['email' => 'These credentials do not match our records.'])
@@ -116,6 +138,17 @@ class LoginController extends Controller
             return redirect()->route('two-factor.challenge');
         }
 
+        $deviceLabel = AccountActivityLogger::deviceLabel($request->userAgent()) ?? 'Unknown device';
+        $hasPriorLogin = AccountActivity::query()
+            ->where('user_id', $user->getKey())
+            ->where('event', AccountActivity::EVENT_LOGIN_SUCCESS)
+            ->exists();
+        $knownDevice = $hasPriorLogin && AccountActivity::query()
+            ->where('user_id', $user->getKey())
+            ->where('event', AccountActivity::EVENT_LOGIN_SUCCESS)
+            ->where('device_label', $deviceLabel)
+            ->exists();
+
         $request->session()->regenerate();
         $request->session()->put(EnforceIdleTimeout::SESSION_KEY, now()->getTimestamp());
 
@@ -125,6 +158,13 @@ class LoginController extends Controller
             ['method' => 'password'],
             request: $request,
         );
+
+        if ($hasPriorLogin && ! $knownDevice) {
+            $user->notify(LoginAlert::newDevice(
+                $deviceLabel,
+                (string) ($request->ip() ?? 'IP unavailable'),
+            ));
+        }
 
         $target = match ($user->role) {
             'admin' => route('admin.overview'),

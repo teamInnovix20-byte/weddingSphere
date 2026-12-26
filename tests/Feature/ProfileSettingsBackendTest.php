@@ -411,7 +411,7 @@ class ProfileSettingsBackendTest extends TestCase
             ->get(route('settings.show', 'billing'))
             ->assertOk()
             ->assertSee('Senanayake Weddings')
-            ->assertSee('VAT saved (unverified)')
+            ->assertSee('Pending verification')
             ->assertSee('No invoices have been issued yet.')
             ->assertDontSee('Visa •••• 4242')
             ->assertDontSee('INV-2026-0412');
@@ -422,6 +422,87 @@ class ProfileSettingsBackendTest extends TestCase
         $this->assertFalse($payload['payment_gateway_connected']);
         $this->assertSame('unverified', $payload['vat_verification_status']);
         $this->assertSame([], $payload['invoices']);
+    }
+
+    public function test_csv_exports_and_remember_token_rotation_work(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('OldStrongPass1!'),
+            'remember_token' => 'initial-token-value',
+        ]);
+
+        // Password change rotates remember_token
+        $this->actingAs($user)
+            ->patch(route('settings.security.password'), [
+                'current_password' => 'OldStrongPass1!',
+                'password' => 'NewStrongPass99!',
+                'password_confirmation' => 'NewStrongPass99!',
+            ])
+            ->assertRedirect(route('settings.show', 'security'));
+
+        $afterPassword = $user->fresh()->remember_token;
+        $this->assertNotSame('initial-token-value', $afterPassword);
+
+        // Revoking other sessions rotates remember_token again
+        $this->actingAs($user)
+            ->delete(route('settings.sessions.others.destroy'))
+            ->assertRedirect(route('settings.show', 'sessions'));
+
+        $this->assertNotSame($afterPassword, $user->fresh()->remember_token);
+
+        // Activity CSV export works
+        $activityCsv = $this->actingAs($user)->get(route('settings.security.activity.export'));
+        $activityCsv->assertOk();
+        $this->assertStringStartsWith('text/csv', (string) $activityCsv->headers->get('content-type'));
+        $this->assertStringContainsString('password_changed', $activityCsv->streamedContent());
+
+        // Sign-in history CSV export works
+        $sessionCsv = $this->actingAs($user)->get(route('settings.sessions.export'));
+        $sessionCsv->assertOk();
+        $this->assertStringStartsWith('text/csv', (string) $sessionCsv->headers->get('content-type'));
+        $this->assertStringContainsString('sessions_revoked', $sessionCsv->streamedContent());
+    }
+
+    public function test_failed_login_warning_and_new_device_in_app_alerts_fire(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'alerts@example.lk',
+            'password' => Hash::make('ValidPass123!'),
+            'role' => 'couple',
+        ]);
+
+        // 3 failed attempts trigger a single in-app security alert
+        for ($i = 0; $i < 3; $i++) {
+            $this->withServerVariables(['HTTP_USER_AGENT' => 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0'])
+                ->post(route('login.store'), [
+                    'email' => 'alerts@example.lk',
+                    'password' => 'WrongPassword!',
+                ]);
+        }
+
+        $this->assertSame(1, $user->notifications()->where('data->meta->variant', 'failed_attempts')->count());
+
+        // First successful login from Windows • Chrome does not fire new-device alert
+        $this->withServerVariables(['HTTP_USER_AGENT' => 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0'])
+            ->post(route('login.store'), [
+                'email' => 'alerts@example.lk',
+                'password' => 'ValidPass123!',
+            ])
+            ->assertRedirect(route('workspace.overview'));
+
+        $this->assertSame(0, $user->notifications()->where('data->meta->variant', 'new_device')->count());
+
+        $this->post(route('logout'));
+
+        // Login from a different device triggers new-device alert
+        $this->withServerVariables(['HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1'])
+            ->post(route('login.store'), [
+                'email' => 'alerts@example.lk',
+                'password' => 'ValidPass123!',
+            ])
+            ->assertRedirect(route('workspace.overview'));
+
+        $this->assertSame(1, $user->notifications()->where('data->meta->variant', 'new_device')->count());
     }
 
     public function test_connected_accounts_page_shows_honest_deferred_states(): void

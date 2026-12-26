@@ -23,11 +23,24 @@ class UserBillingProfile extends Model
         'user_id',
         'billing_name',
         'vat_number',
+        'vat_verified_at',
+        'vat_certificate_path',
         'address',
         'city',
         'invoice_email',
         'invoice_notes',
+        'currency',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'vat_verified_at' => 'datetime',
+        ];
+    }
 
     public function user(): BelongsTo
     {
@@ -37,5 +50,10 @@ class UserBillingProfile extends Model
     public function hasVatNumber(): bool
     {
         return is_string($this->vat_number) && trim($this->vat_number) !== '';
+    }
+
+    public function hasVerifiedVat(): bool
+    {
+        return $this->hasVatNumber() && $this->vat_verified_at !== null;
     }
 }

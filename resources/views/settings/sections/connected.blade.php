@@ -3,7 +3,7 @@
      ================================================================ --}}
 
 <x-st-card title="External Integrations" icon="link" tone="wine"
-           desc="Third-party OAuth connections, messaging providers and calendar sync are deferred for a later phase.">
+           desc="No connected apps yet — available after external integrations are configured.">
     <x-slot:aside>
         <x-st-chip tone="gray">0 connected</x-st-chip>
     </x-slot:aside>

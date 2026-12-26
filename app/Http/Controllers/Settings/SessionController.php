@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SessionController extends Controller
@@ -95,7 +96,7 @@ class SessionController extends Controller
     }
 
     /**
-     * Revoke every other database-backed session for the signed-in user.
+     * Revoke every other database-backed session and rotate remember_token.
      */
     public function destroyOthers(Request $request): RedirectResponse
     {
@@ -113,6 +114,9 @@ class SessionController extends Controller
             ->where('id', '!=', $request->session()->getId())
             ->delete();
 
+        $user->setRememberToken(Str::random(60));
+        $user->save();
+
         $this->activity->log(
             $user,
             AccountActivity::EVENT_SESSIONS_REVOKED,
@@ -127,6 +131,45 @@ class SessionController extends Controller
         return redirect()
             ->route('settings.show', 'sessions')
             ->with('status', $message);
+    }
+
+    /**
+     * Stream the signed-in user's sign-in history as CSV.
+     */
+    public function exportHistory(Request $request): StreamedResponse
+    {
+        $user = $this->user($request);
+        $entries = $user->accountActivities()
+            ->whereIn('event', AccountSettingsService::SIGN_IN_EVENTS)
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(500)
+            ->get();
+
+        $filename = 'weddingsphere-signin-history-'.$user->id.'.csv';
+
+        return response()->streamDownload(function () use ($entries): void {
+            $out = fopen('php://output', 'w');
+
+            if ($out === false) {
+                return;
+            }
+
+            fputcsv($out, ['Date (Asia/Colombo)', 'Event', 'Label', 'Status', 'Device', 'IP Address']);
+
+            foreach ($entries as $entry) {
+                fputcsv($out, [
+                    $entry->created_at?->timezone('Asia/Colombo')->format('Y-m-d H:i:s') ?? '',
+                    $entry->event,
+                    $entry->eventLabel(),
+                    $entry->status,
+                    $entry->device_label ?? '',
+                    $entry->ip_address ?? '',
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

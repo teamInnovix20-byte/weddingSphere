@@ -16,6 +16,7 @@
     $idleMinutes = isset($security) ? (int) $security->idle_timeout_minutes : \App\Models\UserSecuritySetting::DEFAULT_IDLE_TIMEOUT_MINUTES;
     $idleLabel = \App\Models\UserSecuritySetting::IDLE_TIMEOUT_OPTIONS[$idleMinutes] ?? ($idleMinutes.' min');
     $hasVat = isset($billingProfile) && $billingProfile->hasVatNumber();
+    $vatVerified = isset($billingProfile) && $billingProfile->hasVerifiedVat();
     $otherSessionCount = isset($sessions) ? collect($sessions)->where('is_current', false)->count() : 0;
     $accountCode = 'WS-'.str_pad((string) ($authUser?->id ?? 1), 4, '0', STR_PAD_LEFT);
 
@@ -29,7 +30,7 @@
                 ['label' => $sessionCount.' '.($sessionCount === 1 ? 'active session' : 'active sessions'), 'tone' => 'gray', 'icon' => 'monitor'],
             ],
             'actions' => [
-                ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity.download')],
+                ['label' => 'Download Activity Log (CSV)', 'icon' => 'download', 'href' => route('settings.security.activity.export')],
             ],
         ],
         'notifications' => [
@@ -61,11 +62,11 @@
             'title' => 'Escrow Billing & VAT',
             'lead'  => 'Save your billing and VAT details for invoices. Online payments are not connected yet.',
             'chips' => [
-                ['label' => $hasVat ? 'VAT Saved (unverified)' : 'No VAT saved', 'tone' => $hasVat ? 'gold' : 'gray', 'icon' => 'landmark'],
+                ['label' => $vatVerified ? 'VAT Verified' : ($hasVat ? 'VAT Pending' : 'No VAT saved'), 'tone' => $vatVerified ? 'green' : ($hasVat ? 'gold' : 'gray'), 'icon' => 'landmark'],
                 ['label' => 'Gateway not connected', 'tone' => 'gray', 'icon' => 'credit-card'],
             ],
             'actions' => [
-                ['label' => 'Download Billing Summary', 'icon' => 'download', 'href' => route('settings.billing.download')],
+                ['label' => 'Download Statement (CSV)', 'icon' => 'download', 'href' => route('settings.billing.statement')],
             ],
         ],
         'sessions' => [
@@ -77,7 +78,7 @@
                 ['label' => 'Locks after '.$idleLabel, 'tone' => 'green', 'icon' => 'lock'],
             ],
             'actions' => array_values(array_filter([
-                ['label' => 'Download Sign-in History', 'icon' => 'download', 'href' => route('settings.sessions.history.download')],
+                ['label' => 'Download Sign-in History (CSV)', 'icon' => 'download', 'href' => route('settings.sessions.export')],
                 $otherSessionCount > 0
                     ? ['label' => 'Sign Out Other Devices', 'icon' => 'log-out', 'primary' => true, 'dialog' => 'signOutOthers']
                     : null,

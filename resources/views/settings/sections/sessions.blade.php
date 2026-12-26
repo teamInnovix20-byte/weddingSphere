@@ -55,6 +55,7 @@
 
 <form method="POST" action="{{ route('settings.sessions.preferences') }}">
     @csrf
+    @method('PATCH')
     <div class="st-cols-2">
 
         {{-- ---------- Session security ---------- --}}
@@ -181,6 +182,7 @@
 <dialog id="signOutOthers" class="pp-dialog">
     <form method="POST" action="{{ route('settings.sessions.others.destroy') }}">
         @csrf
+        @method('DELETE')
         <div class="pp-dialog-head">
             <div>
                 <h2>Sign out all other devices?</h2>

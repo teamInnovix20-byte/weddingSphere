@@ -165,6 +165,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Local platform plan subscriptions for this account.
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * Real invoices issued to this account.
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /**
      * Vendor profile owned by this user account.
      */
     public function vendor(): HasOne

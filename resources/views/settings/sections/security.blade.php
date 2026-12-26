@@ -18,6 +18,7 @@
                desc="Use at least 12 characters with letters, numbers and symbols. Changing your password signs out other active devices.">
         <form method="POST" action="{{ route('settings.security.password') }}" class="pp-form-grid">
             @csrf
+            @method('PATCH')
             <div class="pp-full">
                 <x-st-field id="pw_current" name="current_password" label="Current password" icon="lock" type="password"
                             placeholder="••••••••••••" autocomplete="current-password" reveal required />

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Models\AccountActivity;
+use App\Models\BillingPlan;
 use App\Models\User;
 use App\Notifications\TestNotification;
 use App\Services\AccountSettingsService;
@@ -66,6 +67,15 @@ class AccountController extends Controller
             'sessions' => $sessions,
             'signInHistory' => $this->settings->signInHistoryFor($user),
             'billingProfile' => $this->settings->billingProfile($user),
+            'billingPlans' => $section === 'billing'
+                ? BillingPlan::query()->where('is_active', true)->orderBy('amount')->get()
+                : collect(),
+            'subscription' => $section === 'billing'
+                ? $user->subscriptions()->with('plan')->latest('id')->first()
+                : null,
+            'invoices' => $section === 'billing'
+                ? $user->invoices()->latest('issued_at')->latest('id')->get()
+                : collect(),
         ]);
     }
 
