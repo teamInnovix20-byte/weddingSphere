@@ -207,4 +207,30 @@ class SecuritySettingsTest extends TestCase
 
         $this->assertStringContainsString('Password changed', $csv->streamedContent());
     }
+
+    public function test_security_page_header_chips_topbar_and_footer_use_real_account_data(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Shenali & Dinuka',
+            'email' => 'header.check@weddingsphere.lk',
+            'role' => 'couple',
+            'security_settings' => [
+                'two_factor' => ['authenticator' => false, 'sms' => false, 'email' => false],
+                'recovery_codes' => [],
+            ],
+        ]);
+
+        $expectedCode = '#WS-'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT);
+
+        $this->actingAs($user)
+            ->get(route('settings.show', 'security'))
+            ->assertOk()
+            ->assertSee('Shenali &amp; Dinuka', false)
+            ->assertSee('Two-step off')
+            ->assertSee($expectedCode)
+            ->assertDontSee('Claire &amp; Julian', false)
+            ->assertDontSee('2 trusted devices')
+            ->assertDontSee('#EVT-4912')
+            ->assertDontSee('Today at 10:14 AM');
+    }
 }

@@ -11,10 +11,23 @@
 --}}
 
 @php
+    $authUser = $user ?? auth()->user();
     $preferences = $preferences ?? \App\Support\NotificationPreferences::defaults();
     $quietOn = (bool) $preferences['quiet_hours']['enabled'];
     $appOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['app'] ?? false));
     $whatsappOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['whatsapp'] ?? false));
+
+    $securityState = $security ?? ($authUser instanceof \App\Models\User
+        ? \App\Support\SecuritySettings::forUser($authUser)
+        : \App\Support\SecuritySettings::defaults());
+    $twoFactorOn = in_array(true, $securityState['two_factor'] ?? [], true);
+    $activeSessionsCount = $authUser instanceof \App\Models\User
+        ? \App\Support\SecuritySettings::activeSessionCount($authUser)
+        : 1;
+    $accountCode = 'WS-'.str_pad((string) ($authUser?->id ?? 1), 4, '0', STR_PAD_LEFT);
+    $lastSavedLabel = ! empty($securityState['updated_at'])
+        ? \Carbon\Carbon::parse($securityState['updated_at'])->timezone('Asia/Colombo')->format('d M Y, g:i A')
+        : ($authUser?->updated_at?->copy()->timezone('Asia/Colombo')->format('d M Y, g:i A') ?? 'Recently');
 
     $sections = [
         'security' => [
@@ -22,8 +35,8 @@
             'title' => 'Security & Credentials',
             'lead'  => 'Manage your password and security settings to keep your account safe.',
             'chips' => [
-                ['label' => 'Two-step on',          'tone' => 'green', 'icon' => 'shield-check'],
-                ['label' => '2 trusted devices',    'tone' => 'gray',  'icon' => 'monitor'],
+                ['label' => $twoFactorOn ? 'Two-step on' : 'Two-step off', 'tone' => $twoFactorOn ? 'green' : 'gray', 'icon' => 'shield-check'],
+                ['label' => $activeSessionsCount.' active '.\Illuminate\Support\Str::plural('session', $activeSessionsCount), 'tone' => 'gray', 'icon' => 'monitor'],
             ],
             'actions' => [
                 ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity-log.download')],
@@ -141,7 +154,7 @@
 </div>
 
 @if (session('status'))
-    <div class="pp-chip pp-chip--green" role="status" style="margin-top: 12px;">
+    <div id="settingsFlashStatus" class="pp-chip pp-chip--green" role="status" style="margin-top: 12px;">
         <x-pf-icon name="circle-check" :size="11" /> {{ session('status') }}
     </div>
 @endif
@@ -159,10 +172,14 @@
 
 {{-- ============ Bottom info line ============ --}}
 <div class="pp-bottom">
-    <span><x-pf-icon name="circle-check" :size="13" /> Settings for joint account <strong>#EVT-4912</strong></span>
+    <span><x-pf-icon name="circle-check" :size="13" /> Settings for account <strong>#{{ $accountCode }}</strong></span>
     <span>
-        <span>Last saved: Today at 10:14 AM</span>
-        <a href="#" data-toast="The settings change log is coming soon.">View change log</a>
+        <span>Last saved: {{ $lastSavedLabel }}</span>
+        @if ($section === 'security')
+            <a href="{{ route('settings.security.activity-log.download') }}">Export activity log</a>
+        @else
+            <a href="{{ route('settings.show', 'security') }}">Security log</a>
+        @endif
     </span>
 </div>
 
@@ -171,6 +188,16 @@
 @push('scripts')
 <script>
     (function () {
+        // 0. Auto-hide status notifications after 5 seconds so they do not clutter the screen
+        var flash = document.getElementById('settingsFlashStatus');
+        if (flash) {
+            setTimeout(function () {
+                flash.style.transition = 'opacity 0.35s ease';
+                flash.style.opacity = '0';
+                setTimeout(function () { flash.remove(); }, 400);
+            }, 5000);
+        }
+
         // 1. demo forms: no backend yet, so show the message and close any dialog
         document.querySelectorAll('form[data-demo]').forEach(function (form) {
             form.addEventListener('submit', function (e) {
