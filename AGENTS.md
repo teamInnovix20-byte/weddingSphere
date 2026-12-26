@@ -30,8 +30,9 @@ weddingSphere/
 ├── app/
 │   ├── Http/Controllers/
 │   │   ├── Admin/
+│   │   │   ├── CoupleManagementController.php # Couple-only directory, read-only profiles & status controls
 │   │   │   ├── NotificationController.php # Admin notification center (filters, read, open)
-│   │   │   └── ...                        # Audit, vendor application, activation controllers
+│   │   │   └── ...                        # Audit, user, vendor application, activation controllers
 │   │   ├── Auth/
 │   │   │   └── LoginController.php        # Unified sign-in (validation stubbed)
 │   │   ├── AccountController.php          # User profile & security settings
@@ -217,6 +218,10 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 | **Admin Mark Notification Read** | `PATCH /admin/notifications/{notification}/read` | `admin.notifications.read` | `Admin\NotificationController@read` |
 | **Admin Open Notification** | `POST /admin/notifications/{notification}/open` | `admin.notifications.open` | `Admin\NotificationController@open` |
 | **Admin Mark All Read** | `POST /admin/notifications/read-all` | `admin.notifications.read-all` | `Admin\NotificationController@readAll` |
+| **Couple Management Directory** | `/admin/couples` | `admin.couples` | `CoupleManagementController@index` |
+| **Couple Directory CSV Export** | `GET /admin/couples/export` | `admin.couples.export` | `CoupleManagementController@export` |
+| **Couple Profile** | `/admin/couples/{user}` | `admin.couples.show` | `CoupleManagementController@show` |
+| **Update Couple Account Status** | `POST /admin/couples/{user}/status` | `admin.couples.status.update` | `CoupleManagementController@updateStatus` |
 | **Notification Preferences** | `/setting/notifications` | `settings.show` (`notifications`) | `AccountController@settings` |
 | **Save Channel Matrix** | `POST /setting/notifications/channels` | `settings.notifications.channels` | `AccountController@updateNotificationChannels` |
 | **Save Quiet Hours** | `POST /setting/notifications/quiet-hours` | `settings.notifications.quiet-hours` | `AccountController@updateQuietHours` |
@@ -296,6 +301,7 @@ Always reuse existing components rather than rewriting raw HTML cards and button
 * `<x-ws.icon name="...">`: Dynamic SVG icon helper (supports check, calendar, map-pin, bell, etc.).
 * `<x-studio.color-input path="..." :value="..." label="...">`: Studio colour picker over a single `data-path` input — curated 8-column swatch grid, saturation/brightness square, hue rail and inline hex field, all in-app.
 * Studio editor nesting rule: repeater/container panels stay white with a hairline border; only the individual controls (inputs, selects, textareas, toggles) carry the `#fbf1ef` field tint. Never tint a container and its controls with the same colour — they become indistinguishable.
+* `<x-admin.account-status-dialog>`: Dialog and JS shared by the Couple Management views for status change confirmation (reason required; posts to the opener's status update action).
 
 ### 4.4. Sidebar Navigation Guardrail
 In `resources/views/partials/userdashboardnav.blade.php`:
@@ -315,7 +321,7 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 
 ## 5. Progress Tracker
 
-_Last updated: 22 Dec 2026_
+_Last updated: 27 Dec 2026_
 
 **Finished** = shipped and tested · **In Progress** = active work · **On Hold** = designed, paused · **Upcoming** = approved, not started.
 
@@ -332,6 +338,7 @@ _Last updated: 22 Dec 2026_
 - [x] **Notifications (live bell polling)**: shared `BuildsNotificationBellResponse` trait + `.../notifications/live` endpoints for couple, vendor and admin bells, shared `notification-popover` partial, `Cache-Control: no-store`, unread/empty-state queries, escaped plain-text HTML and visibility-aware polling in `resources/js/app.js`.
 - [x] **Notification preferences (backend + UI)**: authenticated `/setting/notifications` page persisted per user (`notification_preferences` JSON) — channel matrix, quiet hours in Colombo time with validation, contact details, in-app test alert, `WorkspaceNotification::via()` channel/quiet-hours gating, `NotificationPreferencesTest`.
 - [x] **Notification seeding (all portals)**: `NotificationSeeder` now seeds couple RSVP alerts, a vendor inquiry alert from a real `VendorInquiry`, and an admin vendor-live `SystemAlert` from a real approved vendor; idempotent and independently skipped per portal; `NotificationSeederTest`.
+- [x] **Admin Couple Management**: couple-only directory at `/admin/couples` (couple-scoped summary counts, search by name/email/phone, status/date/wedding-profile filters, 15-per-page pagination, filtered CSV export reusing safe formula neutralisation), read-only couple profile at `/admin/couples/{user}` (account overview, every linked wedding with read-only guest/RSVP, household, seating and invitation-status summaries, saved-vendor and vendor-inquiry status counts, status history and audit activity, no budgets or sensitive fields), and account status controls via `UserAccountStatusService`; admin/vendor IDs return 404; sidebar item replaces User Management while legacy `admin.users*` routes stay operational; coverage in `CoupleManagementDirectoryTest`, `CoupleManagementExportTest`, `CoupleManagementProfileTest` and the updated `AdminAuthorizationTest` route list.
 - [x] **Vendor directory, profiles & inquiries**: vendor exploration, search/filters, reviews, signed-in/guest inquiry submission, vendor dashboard inquiry accept/decline with availability lock.
 - [x] **Admin audit ledger**: real audit records, hash-chain verification, CSV export.
 - [x] **Admin preview screens**: overview, analytics, vendor applications, categories (view-only).

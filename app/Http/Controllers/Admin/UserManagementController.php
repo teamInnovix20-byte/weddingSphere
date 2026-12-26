@@ -24,9 +24,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class UserManagementController extends Controller
 {
-    private const PER_PAGE = 15;
+    protected const PER_PAGE = 15;
 
-    private const MAX_SEARCH_LENGTH = 120;
+    protected const MAX_SEARCH_LENGTH = 120;
 
     /**
      * @var list<string>
@@ -36,14 +36,14 @@ class UserManagementController extends Controller
     /**
      * @var list<string>
      */
-    private const STATUS_FILTERS = ['all', 'active', 'suspended', 'deactivated'];
+    protected const STATUS_FILTERS = ['all', 'active', 'suspended', 'deactivated'];
 
     /**
      * CSV export column order (labels are also the header row).
      *
      * @var list<string>
      */
-    private const CSV_HEADERS = [
+    protected const CSV_HEADERS = [
         'Name',
         'Email',
         'Phone',
@@ -192,22 +192,8 @@ class UserManagementController extends Controller
                 ])
             : collect();
 
-        $statusHistory = $account->accountStatusHistories()
-            ->with('changedBy:id,name,role')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->get();
-
-        $activityLogs = AuditLog::query()
-            ->where(function (Builder $query) use ($account): void {
-                $query->where(function (Builder $subject) use ($account): void {
-                    $subject->where('subject_type', 'user')
-                        ->where('subject_id', (string) $account->getKey());
-                })->orWhere('actor_id', $account->getKey());
-            })
-            ->newestFirst()
-            ->limit(25)
-            ->get();
+        $statusHistory = $this->statusHistoryFor($account);
+        $activityLogs = $this->auditActivityFor($account);
 
         return view('admin.user-show', [
             'account' => $account,
@@ -232,6 +218,25 @@ class UserManagementController extends Controller
 
         $account = $this->findUser($user);
 
+        return $this->transitionAccountStatus(
+            $request,
+            $statusService,
+            $account,
+            $actor,
+            'admin.users.show',
+        );
+    }
+
+    /**
+     * Validate and apply a status change, then return to the owning profile.
+     */
+    protected function transitionAccountStatus(
+        Request $request,
+        UserAccountStatusService $statusService,
+        User $account,
+        User $actor,
+        string $redirectRoute,
+    ): RedirectResponse {
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(array_keys(User::ACCOUNT_STATUSES))],
             'reason' => ['required', 'string', 'max:1000'],
@@ -250,7 +255,7 @@ class UserManagementController extends Controller
         );
 
         return redirect()
-            ->route('admin.users.show', $account->getKey())
+            ->route($redirectRoute, $account->getKey())
             ->with('status', sprintf(
                 '%s is now %s.',
                 $account->name,
@@ -259,9 +264,38 @@ class UserManagementController extends Controller
     }
 
     /**
+     * Recent account-status changes for one account, newest first.
+     */
+    protected function statusHistoryFor(User $account)
+    {
+        return $account->accountStatusHistories()
+            ->with('changedBy:id,name,role')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * Audit entries where the account is either the subject or the actor.
+     */
+    protected function auditActivityFor(User $account)
+    {
+        return AuditLog::query()
+            ->where(function (Builder $query) use ($account): void {
+                $query->where(function (Builder $subject) use ($account): void {
+                    $subject->where('subject_type', 'user')
+                        ->where('subject_id', (string) $account->getKey());
+                })->orWhere('actor_id', $account->getKey());
+            })
+            ->newestFirst()
+            ->limit(25)
+            ->get();
+    }
+
+    /**
      * Resolve a user by numeric primary key, returning 404 otherwise.
      */
-    private function findUser(mixed $user): User
+    protected function findUser(mixed $user): User
     {
         $id = filter_var($user, FILTER_VALIDATE_INT);
 
@@ -288,7 +322,7 @@ class UserManagementController extends Controller
      *
      * @return array{q: string, type: string, status: string, from: string|null, to: string|null}
      */
-    private function filtersFrom(Request $request): array
+    protected function filtersFrom(Request $request): array
     {
         $q = $request->query('q');
         $q = is_string($q) ? trim($q) : '';
@@ -323,7 +357,7 @@ class UserManagementController extends Controller
         ];
     }
 
-    private function normaliseDate(mixed $value): ?string
+    protected function normaliseDate(mixed $value): ?string
     {
         if (! is_string($value)) {
             return null;
@@ -349,7 +383,7 @@ class UserManagementController extends Controller
      *
      * @param  array{q: string, type: string, status: string, from: string|null, to: string|null}  $filters
      */
-    private function filteredQuery(Builder $query, array $filters): Builder
+    protected function filteredQuery(Builder $query, array $filters): Builder
     {
         if ($filters['type'] !== 'all') {
             $query->where('role', $filters['type']);
@@ -385,7 +419,7 @@ class UserManagementController extends Controller
      *
      * @return list<string>
      */
-    private function csvRow(User $user): array
+    protected function csvRow(User $user): array
     {
         $values = [
             $user->name,
@@ -408,7 +442,7 @@ class UserManagementController extends Controller
      * characters) is `=`, `+`, `-` or `@`, so Excel/LibreOffice treat it as
      * text. Ordinary cell contents are returned untouched.
      */
-    private function csvCell(mixed $value): string
+    protected function csvCell(mixed $value): string
     {
         if ($value === null) {
             return '';
@@ -427,7 +461,7 @@ class UserManagementController extends Controller
      * Whether the value begins with a formula prefix once leading whitespace
      * (including Unicode separators) and ASCII control characters are ignored.
      */
-    private function startsWithSpreadsheetFormula(string $value): bool
+    protected function startsWithSpreadsheetFormula(string $value): bool
     {
         $trimmed = preg_replace('/^[\s\p{Z}\x00-\x1F]+/u', '', $value);
 
