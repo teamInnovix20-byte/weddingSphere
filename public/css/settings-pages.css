@@ -79,9 +79,16 @@
 .pp-form-grid .pp-full { grid-column: 1 / -1; }
 
 /* password reveal + form footer */
-.st-eye { display: inline-flex; padding: 2px; background: transparent; color: #4a3a3f; transition: color .2s; }
-.st-eye:hover { color: var(--pp-wine); }
+/* Hide native Edge/IE password eye so only the WeddingSphere toggle shows */
+.pp-field input::-ms-reveal,
+.pp-field input::-ms-clear { display: none; }
+.st-eye { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 4px; border-radius: 6px; background: transparent; color: #4a3a3f; transition: color .2s, background .2s; }
+.st-eye:hover { color: var(--pp-wine); background: rgba(115, 47, 70, .08); }
 .st-eye.is-on { color: var(--pp-wine); }
+.st-eye .st-eye-show { display: inline-flex; }
+.st-eye .st-eye-hide { display: none; }
+.st-eye.is-on .st-eye-show { display: none; }
+.st-eye.is-on .st-eye-hide { display: inline-flex; }
 
 /* password strength meter */
 .st-strength { margin-top: 10px; }

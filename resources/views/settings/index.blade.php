@@ -6,6 +6,7 @@
 --}}
 
 @php
+    $authUser = $user ?? auth()->user();
     $preferences = $preferences ?? \App\Support\NotificationPreferences::defaults();
     $quietOn = (bool) $preferences['quiet_hours']['enabled'];
     $appOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['app'] ?? false));
@@ -16,6 +17,18 @@
     $idleLabel = \App\Models\UserSecuritySetting::IDLE_TIMEOUT_OPTIONS[$idleMinutes] ?? ($idleMinutes.' min');
     $hasVat = isset($billingProfile) && $billingProfile->hasVatNumber();
     $otherSessionCount = isset($sessions) ? collect($sessions)->where('is_current', false)->count() : 0;
+
+    $securityState = $security ?? ($authUser instanceof \App\Models\User
+        ? \App\Support\SecuritySettings::forUser($authUser)
+        : \App\Support\SecuritySettings::defaults());
+    $twoFactorOn = in_array(true, $securityState['two_factor'] ?? [], true);
+    $activeSessionsCount = $authUser instanceof \App\Models\User
+        ? \App\Support\SecuritySettings::activeSessionCount($authUser)
+        : 1;
+    $accountCode = 'WS-'.str_pad((string) ($authUser?->id ?? 1), 4, '0', STR_PAD_LEFT);
+    $lastSavedLabel = ! empty($securityState['updated_at'])
+        ? \Carbon\Carbon::parse($securityState['updated_at'])->timezone('Asia/Colombo')->format('d M Y, g:i A')
+        : ($authUser?->updated_at?->copy()->timezone('Asia/Colombo')->format('d M Y, g:i A') ?? 'Recently');
 
     $sections = [
         'security' => [
@@ -28,6 +41,10 @@
             ],
             'actions' => [
                 ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity.download')],
+                ['label' => $activeSessionsCount.' active '.\Illuminate\Support\Str::plural('session', $activeSessionsCount), 'tone' => 'gray', 'icon' => 'monitor'],
+            ],
+            'actions' => [
+                ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity-log.download')],
             ],
         ],
         'notifications' => [
@@ -142,7 +159,7 @@
 </div>
 
 @if (session('status'))
-    <div class="pp-chip pp-chip--green" role="status" style="margin-top: 12px;">
+    <div id="settingsFlashStatus" class="pp-chip pp-chip--green" role="status" style="margin-top: 12px;">
         <x-pf-icon name="circle-check" :size="11" /> {{ session('status') }}
     </div>
 @endif
@@ -164,6 +181,14 @@
     <span>
         <span>Last activity: {{ $lastActivityLabel }}</span>
         <a href="{{ route('settings.show', 'security') }}">View activity log</a>
+    <span><x-pf-icon name="circle-check" :size="13" /> Settings for account <strong>#{{ $accountCode }}</strong></span>
+    <span>
+        <span>Last saved: {{ $lastSavedLabel }}</span>
+        @if ($section === 'security')
+            <a href="{{ route('settings.security.activity-log.download') }}">Export activity log</a>
+        @else
+            <a href="{{ route('settings.show', 'security') }}">Security log</a>
+        @endif
     </span>
 </div>
 
@@ -185,8 +210,43 @@
         });
 
         // 2. password strength meter (security page)
+        // 0. Auto-hide status notifications after 5 seconds so they do not clutter the screen
+        var flash = document.getElementById('settingsFlashStatus');
+        if (flash) {
+            setTimeout(function () {
+                flash.style.transition = 'opacity 0.35s ease';
+                flash.style.opacity = '0';
+                setTimeout(function () { flash.remove(); }, 400);
+            }, 5000);
+        }
+
+        // 1. demo forms: no backend yet, so show the message and close any dialog
+        document.querySelectorAll('form[data-demo]').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                window.wsToast(form.dataset.demo);
+                var dialog = form.closest('dialog');
+                if (dialog) dialog.close();
+            });
+        });
+
+        // 2. show / hide password fields via event delegation so nested SVG clicks always toggle
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-reveal]');
+            if (!btn) return;
+            var input = document.getElementById(btn.dataset.reveal);
+            if (!input) return;
+            var hidden = input.type === 'password';
+            input.type = hidden ? 'text' : 'password';
+            btn.classList.toggle('is-on', hidden);
+            btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+            btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+        });
+
+        // 3. password strength meter + strong password generator (security page)
         var strength = document.querySelector('[data-strength]');
         var pwNew = document.getElementById('pw_new');
+        var pwConfirm = document.getElementById('pw_confirm');
         if (strength && pwNew) {
             var bars = strength.querySelector('[data-strength-bars]');
             var barsList = strength.querySelectorAll('i');
@@ -207,6 +267,41 @@
                 });
                 bars.dataset.score = String(score);
                 text.textContent = 'Strength: ' + labels[score];
+            });
+
+            // Fill both new-password fields with a cryptographically random password and reveal them
+            document.querySelectorAll('[data-suggest-password]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+                    var bytes = new Uint32Array(14);
+                    window.crypto.getRandomValues(bytes);
+                    var generated = 'Ws!';
+                    for (var i = 0; i < 11; i++) {
+                        generated += charset[bytes[i] % charset.length];
+                    }
+                    generated += String((bytes[11] % 9) + 1);
+
+                    pwNew.value = generated;
+                    if (pwConfirm) pwConfirm.value = generated;
+                    pwNew.dispatchEvent(new Event('input'));
+
+                    ['pw_new', 'pw_confirm'].forEach(function (fieldId) {
+                        var field = document.getElementById(fieldId);
+                        var toggle = document.querySelector('[data-reveal="' + fieldId + '"]');
+                        if (field && field.type === 'password') {
+                            field.type = 'text';
+                        }
+                        if (toggle) {
+                            toggle.classList.add('is-on');
+                            toggle.setAttribute('aria-pressed', 'true');
+                            toggle.setAttribute('aria-label', 'Hide password');
+                        }
+                    });
+
+                    if (window.wsToast) {
+                        window.wsToast('Strong password generated. Enter your current password to save it.');
+                    }
+                });
             });
         }
 

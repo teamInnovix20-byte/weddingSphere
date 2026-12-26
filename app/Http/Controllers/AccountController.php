@@ -9,6 +9,7 @@ use App\Notifications\TestNotification;
 use App\Services\AccountSettingsService;
 use App\Services\TotpService;
 use App\Support\NotificationPreferences;
+use App\Support\SecuritySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -51,6 +52,13 @@ class AccountController extends Controller
                 'uri' => $totp->provisioningUri($security->two_factor_secret, (string) $user->email),
             ];
         }
+        $user = $request->user();
+        $activityLogs = $user instanceof User
+            ? $user->accountActivityLogs()->limit(15)->get()
+            : collect();
+        $lastSignIn = $user instanceof User
+            ? $user->accountActivityLogs()->where('event', 'signed_in')->first()
+            : null;
 
         return view('settings.index', [
             'section' => $section,
@@ -66,6 +74,15 @@ class AccountController extends Controller
             'sessions' => $sessions,
             'signInHistory' => $this->settings->signInHistoryFor($user),
             'billingProfile' => $this->settings->billingProfile($user),
+            'wedding' => $user instanceof User ? $user->weddings()->latest('wedding_date')->first() : null,
+            'preferences' => $user instanceof User
+                ? NotificationPreferences::forUser($user)
+                : NotificationPreferences::defaults(),
+            'security' => $user instanceof User
+                ? SecuritySettings::forUser($user)
+                : SecuritySettings::defaults(),
+            'activityLogs' => $activityLogs,
+            'lastSignIn' => $lastSignIn,
         ]);
     }
 
