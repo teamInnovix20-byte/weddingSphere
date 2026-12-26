@@ -42,8 +42,11 @@
                {{ $attributes }}>
 
         @if ($reveal)
-            <button type="button" class="st-eye" data-reveal="{{ $id }}" aria-label="Show or hide password">
-                <x-pf-icon name="eye" :size="16" />
+            {{-- Toggle button switches input type between password and text while swapping eye / eye-off icons --}}
+            <button type="button" class="st-eye" data-reveal="{{ $id }}"
+                    aria-label="Show password" aria-pressed="false">
+                <span class="st-eye-show"><x-pf-icon name="eye" :size="16" /></span>
+                <span class="st-eye-hide"><x-pf-icon name="eye-off" :size="16" /></span>
             </button>
         @endif
     </div>
