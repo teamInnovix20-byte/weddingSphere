@@ -16,6 +16,23 @@ Route::redirect('/guests', '/workspace/guests')->name('guests.index');
 
 // Profile & Settings (route names and URLs unchanged)
 require __DIR__.'/settings.php';
+// Profile & Settings - one namespace: /setting/profile | /setting/{section}
+Route::middleware('auth')->group(function () {
+    Route::get('/setting/profile', [AccountController::class, 'profile'])->name('profile.show');
+    Route::put('/setting/profile', [AccountController::class, 'updateProfile'])->name('profile.update');
+    Route::get('/setting/{section}', [AccountController::class, 'settings'])
+        ->whereIn('section', ['security', 'notifications', 'connected', 'billing', 'sessions'])
+        ->name('settings.show');
+
+    Route::post('/setting/notifications/channels', [AccountController::class, 'updateNotificationChannels'])
+        ->name('settings.notifications.channels');
+    Route::post('/setting/notifications/quiet-hours', [AccountController::class, 'updateQuietHours'])
+        ->name('settings.notifications.quiet-hours');
+    Route::post('/setting/notifications/contact', [AccountController::class, 'updateNotificationContact'])
+        ->name('settings.notifications.contact');
+    Route::post('/setting/notifications/test', [AccountController::class, 'sendTestNotification'])
+        ->name('settings.notifications.test');
+});
 
 // Old URLs keep working (bookmarks and links written by other pages)
 Route::redirect('/profile', '/setting/profile');
