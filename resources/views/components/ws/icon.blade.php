@@ -8,7 +8,7 @@
 @props(['name', 'size' => 16])
 @php
     $s = (int) $size;
-    $base  = ['rings','swap','bell','user','mail','lock','eye','shield-check','star','badge','heart','sparkles','building','check','headset','arrow-right','arrow-left'];
+    $base  = ['rings','swap','bell','user','mail','lock','eye','shield-check','star','badge','heart','sparkles','building','check','headset','arrow-right','arrow-left','truck','zap','wrench','list','volume-2','tent','armchair','plug'];
     $pf    = ['id-card','sliders','share','landmark','monitor','download','external-link','edit','phone','message','map-pin','badge-check','circle-check','fingerprint','lock-keyhole','chevron-right','party','gavel','key','calendar','wallet','credit-card','qr-code','users','user-check','list-checks','clock','link','plus','x','camera','smartphone','laptop','log-out','search','store'];
     $admin = ['layout-grid','trending-up','shapes','calendar-check','receipt','message-alert','shield','history','settings','nodes','chevrons-up-down','chevron-down','chevron-left','menu','book-open','rotate','list-filter','mail-plus','file-text','images','plane','plane-landing','video','at-sign','trophy','utensils','flower','clipboard-clock','clipboard-check','timer','alarm-clock','triangle-alert','scale','award','pen','music','cake','car'];
 @endphp

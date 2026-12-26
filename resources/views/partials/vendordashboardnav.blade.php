@@ -22,23 +22,32 @@
         ? strtoupper(mb_substr($filteredWords[0], 0, 1).mb_substr($filteredWords[1], 0, 1))
         : strtoupper(mb_substr($displayName, 0, 2));
 
-    $thirdModule = match ($vendorType) {
-        'service' => ['name' => 'Services & Equipment', 'icon' => 'music', 'url' => '#vendor-modules', 'route' => null],
-        'rental' => ['name' => 'Equipment Inventory', 'icon' => 'package', 'url' => '#vendor-modules', 'route' => null],
-        default => ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => $link('vendor.portfolio'), 'route' => 'vendor.portfolio*'],
-    };
+    $isAuthorizedRentalVendor = \App\Http\Middleware\EnsureAuthorizedRentalVendor::isAuthorized($authUser);
 
     $navItems = [
         ['name' => 'Overview / Dashboard',        'icon' => 'layout-grid',   'url' => $link('vendor.dashboard'), 'route' => 'vendor.dashboard'],
         ['name' => 'Booking Requests & Inquiries', 'icon' => 'calendar-check','url' => $link('vendor.bookings'), 'badge' => $pendingCount > 0 ? $pendingCount : null, 'route' => 'vendor.bookings*'],
         ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.dashboard').'#master-availability', 'route' => null],
-        $thirdModule,
-        ['name' => 'Client Inquiries & Chat',      'icon' => 'message',       'url' => $link('vendor.inquiries'), 'route' => 'vendor.inquiries*'],
+    ];
+
+    if ($vendorType === 'service') {
+        $navItems[] = ['name' => 'Services & Equipment', 'icon' => 'music', 'url' => $link('vendor.dashboard').'#vendor-modules', 'route' => null];
+    } elseif ($vendorType === 'portfolio') {
+        $navItems[] = ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => $link('vendor.portfolio'), 'route' => 'vendor.portfolio*'];
+    }
+
+    $navItems[] = ['name' => 'Client Inquiries & Chat', 'icon' => 'message', 'url' => $link('vendor.inquiries'), 'route' => 'vendor.inquiries*'];
+
+    if ($isAuthorizedRentalVendor) {
+        $navItems[] = ['name' => 'Equipment & Rental Inventory', 'icon' => 'package', 'url' => $link('vendor.rental'), 'route' => 'vendor.rental*'];
+    }
+
+    $navItems = array_merge($navItems, [
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
         ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.dashboard').'#live-activity', 'route' => null],
         ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
-    ];
+    ]);
 @endphp
 
 <aside id="dashboard-sidebar"
@@ -80,8 +89,9 @@
     <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 text-[12.5px] custom-scrollbar" aria-label="Vendor navigation">
         @foreach ($navItems as $item)
             @php
-                $isActive = $item['name'] === $currentNav
-                    || (! empty($item['route']) && request()->routeIs($item['route']));
+                $isActive = ! empty($item['route'])
+                    ? request()->routeIs($item['route'])
+                    : ($item['name'] === $currentNav);
             @endphp
             <a href="{{ $item['url'] }}"
                @if ($isActive) aria-current="page" @endif
