@@ -21,6 +21,15 @@ Route::post('/vendor/register', [VendorRegistrationController::class, 'store'])-
 Route::get('/vendor/dashboard', [VendorDashboardController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.dashboard');
+Route::get('/vendor/calendar', [VendorDashboardController::class, 'calendar'])
+    ->middleware('auth')
+    ->name('vendor.calendar');
+Route::post('/vendor/calendar/block', [VendorDashboardController::class, 'blockDates'])
+    ->middleware('auth')
+    ->name('vendor.calendar.block');
+Route::delete('/vendor/calendar/{unavailableDate}', [VendorDashboardController::class, 'unblockDate'])
+    ->middleware('auth')
+    ->name('vendor.calendar.unblock');
 Route::get('/vendor/bookings', [VendorDashboardController::class, 'bookings'])
     ->middleware('auth')
     ->name('vendor.bookings');
