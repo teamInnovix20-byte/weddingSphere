@@ -118,7 +118,7 @@
                     Help &amp; FAQ
                 </a>
 
-                <x-ws.btn variant="primary" size="sm" href="{{ route('vendor.dashboard') }}#master-availability" icon="plus" class="hidden sm:inline-flex">
+                <x-ws.btn variant="primary" size="sm" href="{{ route('vendor.calendar') }}" icon="plus" class="hidden sm:inline-flex">
                     Block Date / Add Item
                 </x-ws.btn>
 

@@ -27,7 +27,7 @@
     $navItems = [
         ['name' => 'Overview / Dashboard',        'icon' => 'layout-grid',   'url' => $link('vendor.dashboard'), 'route' => 'vendor.dashboard'],
         ['name' => 'Booking Requests & Inquiries', 'icon' => 'calendar-check','url' => $link('vendor.bookings'), 'badge' => $pendingCount > 0 ? $pendingCount : null, 'route' => 'vendor.bookings*'],
-        ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.dashboard').'#master-availability', 'route' => null],
+        ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.calendar'), 'route' => 'vendor.calendar*'],
     ];
 
     if ($vendorType === 'service') {
