@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\Vendor;
@@ -11,6 +12,7 @@ use App\Models\VendorApplicationDocument;
 use App\Services\AuditLogger;
 use App\Services\VendorActivationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -20,20 +22,26 @@ class VendorActivationAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    private User $admin;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Storage::fake('local');
         Storage::fake('public');
+
+        $this->admin = User::factory()->create([
+            'name' => 'Activation Review Admin',
+            'role' => 'admin',
+        ]);
+        $this->actingAs($this->admin);
     }
 
-    public function test_unauthenticated_admin_can_update_a_valid_readiness_check_with_safe_audit_metadata(): void
+    public function test_admin_can_update_a_valid_readiness_check_with_safe_audit_metadata(): void
     {
         [$application, $vendor, , $document] = $this->makeReadyApprovedApplication();
         $showUrl = route('admin.vendor-applications.show', $application->getKey());
-
-        $this->assertGuest();
 
         $response = $this->from($showUrl)
             ->post(
@@ -58,7 +66,7 @@ class VendorActivationAdminTest extends TestCase
             ->sole();
 
         $this->assertTrue($check->is_checked);
-        $this->assertNull($check->checked_by);
+        $this->assertSame($this->admin->getKey(), $check->checked_by);
         $this->assertNotNull($check->checked_at);
         $this->assertSame('Account verified for activation.', $check->note);
 
@@ -68,10 +76,10 @@ class VendorActivationAdminTest extends TestCase
 
         $log = AuditLog::query()->sole();
         $this->assertSame('vendor.activation.check_updated', $log->action);
-        $this->assertSame('system', $log->actor_type);
-        $this->assertNull($log->actor_id);
-        $this->assertSame('Unauthenticated Admin', $log->actor_name);
-        $this->assertSame('unauthenticated', $log->actor_role);
+        $this->assertSame('human', $log->actor_type);
+        $this->assertSame($this->admin->getKey(), $log->actor_id);
+        $this->assertSame($this->admin->name, $log->actor_name);
+        $this->assertSame('admin', $log->actor_role);
         $this->assertArrayNotHasKey('note', $log->metadata);
         $this->assertStringNotContainsString('Account verified for activation.', json_encode($log->metadata));
         $this->assertStringNotContainsString($document->path, json_encode($log->metadata));
@@ -274,7 +282,7 @@ class VendorActivationAdminTest extends TestCase
         $this->assertTrue(app(AuditLogger::class)->verifyChain()['valid']);
     }
 
-    public function test_unauthenticated_activation_attributes_anonymous_actor_and_routes_use_web_middleware_only(): void
+    public function test_activation_routes_require_admin_middleware_and_authenticated_admin_attribution(): void
     {
         $checkRoute = Route::getRoutes()->getByName('admin.vendor-applications.activation-checks.update');
         $activateRoute = Route::getRoutes()->getByName('admin.vendor-applications.activate');
@@ -285,31 +293,53 @@ class VendorActivationAdminTest extends TestCase
         $this->assertSame(['POST'], $activateRoute->methods());
         $this->assertContains('web', $checkRoute->gatherMiddleware());
         $this->assertContains('web', $activateRoute->gatherMiddleware());
-        $this->assertNotContains('auth', $checkRoute->gatherMiddleware());
-        $this->assertNotContains('auth', $activateRoute->gatherMiddleware());
+        $this->assertContains('auth', $checkRoute->gatherMiddleware());
+        $this->assertContains('auth', $activateRoute->gatherMiddleware());
+        $this->assertContains(EnsureUserIsAdmin::class, $checkRoute->gatherMiddleware());
+        $this->assertContains(EnsureUserIsAdmin::class, $activateRoute->gatherMiddleware());
 
         [$application, $vendor] = $this->makeReadyApprovedApplication();
         $activationService = app(VendorActivationService::class);
 
         foreach (array_keys(VendorActivationCheck::AREAS) as $area) {
-            $activationService->updateCheck($application, $area, true, null);
+            $activationService->updateCheck($application, $area, true, $this->admin);
         }
 
         $showUrl = route('admin.vendor-applications.show', $application->getKey());
 
+        Auth::logout();
+        $this->assertGuest();
+
         $this->from($showUrl)
+            ->post(route('admin.vendor-applications.activate', $application->getKey()), [])
+            ->assertRedirect(route('login'));
+
+        $this->assertSame('not_ready', $vendor->fresh()->activation_status);
+        $this->assertSame(0, $application->events()->count());
+
+        $couple = User::factory()->create(['role' => 'couple']);
+        $this->actingAs($couple)
+            ->from($showUrl)
+            ->post(route('admin.vendor-applications.activate', $application->getKey()), [])
+            ->assertForbidden();
+
+        $this->assertSame('not_ready', $vendor->fresh()->activation_status);
+        $this->assertSame(0, $application->events()->count());
+
+        $this->actingAs($this->admin)
+            ->from($showUrl)
             ->post(route('admin.vendor-applications.activate', $application->getKey()), [])
             ->assertRedirect($showUrl)
             ->assertSessionHas('status');
 
         $vendor->refresh();
         $this->assertSame('active', $vendor->activation_status);
-        $this->assertNull($vendor->activated_by);
+        $this->assertSame($this->admin->getKey(), $vendor->activated_by);
 
         $event = $application->events()->sole();
-        $this->assertNull($event->actor_id);
-        $this->assertSame('Unauthenticated Admin', $event->actor_name);
-        $this->assertSame('unauthenticated', $event->actor_role);
+        $this->assertSame($this->admin->getKey(), $event->actor_id);
+        $this->assertSame($this->admin->name, $event->actor_name);
+        $this->assertSame('admin', $event->actor_role);
     }
 
     public function test_review_page_displays_four_readiness_areas_missing_issues_controls_and_disabled_activate_button(): void
@@ -532,8 +562,9 @@ class VendorActivationAdminTest extends TestCase
         $this->assertSame(1, $approvedTab->viewData('counts')['approved']);
         $this->assertSame(6, $approvedTab->viewData('counts')['all']);
         $approvedTab->assertSee('Awaiting Live Studio');
-        $approvedTab->assertDontSee('Activated Live Studio');
-        $approvedTab->assertDontSee('Activated Demo Studio');
+        $approvedTabHtml = $approvedTab->getContent();
+        $this->assertStringNotContainsString('data-id="'.$activeLive->id.'"', $approvedTabHtml);
+        $this->assertStringNotContainsString('data-id="'.$activeDemo->id.'"', $approvedTabHtml);
 
         // All Applications tab shows Activated label for both live and demo active apps, and keeps other labels intact.
         $allTabPage1 = $this->get(route('admin.vendor-applications', ['status' => 'all', 'sort' => 'newest', 'page' => 1]))->assertOk();

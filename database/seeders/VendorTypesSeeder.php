@@ -53,6 +53,7 @@ class VendorTypesSeeder extends Seeder
                     'rating' => $entry['rating'],
                     'reviews_count' => $entry['reviews_count'],
                     'verification_status' => 'approved',
+                    'activation_status' => 'active',
                     'is_featured' => false,
                     'terms_accepted_at' => now(),
                 ]

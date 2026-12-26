@@ -270,9 +270,10 @@ class NotificationCenterTest extends TestCase
             ->assertSee('View all notifications')
             ->assertSee(route('vendor.notifications'), false);
 
-        auth()->logout();
+        $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->get(route('admin.overview'))
+        $this->actingAs($admin)
+            ->get(route('admin.overview'))
             ->assertOk()
             ->assertSee('data-notification-bell', false)
             ->assertSee('data-notification-popover hidden', false)

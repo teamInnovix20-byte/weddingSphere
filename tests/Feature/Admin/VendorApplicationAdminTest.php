@@ -12,6 +12,7 @@ use App\Services\VendorApplicationDecisionService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -20,6 +21,13 @@ use Tests\TestCase;
 class VendorApplicationAdminTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs($this->makeAdmin());
+    }
 
     public function test_queue_includes_live_and_demo_applications_with_demo_badge_and_combined_counts(): void
     {
@@ -1106,146 +1114,102 @@ class VendorApplicationAdminTest extends TestCase
         $this->assertSame(0, AuditLog::query()->count());
     }
 
-    public function test_queue_and_review_page_are_accessible_without_authentication(): void
+    public function test_queue_and_review_page_reject_guests_and_non_admin_accounts(): void
     {
         [$application] = $this->makeLive([
-            'business_name' => 'Local Open Queue Studio',
+            'business_name' => 'Protected Queue Studio',
             'status' => 'pending',
         ]);
+        $couple = User::factory()->create(['role' => 'couple']);
+        $vendor = User::factory()->create(['role' => 'vendor']);
 
+        Auth::logout();
         $this->assertGuest();
 
         $this->get(route('admin.vendor-applications'))
-            ->assertOk()
-            ->assertViewIs('admin.vendor-applications')
-            ->assertSee('Local Open Queue Studio');
-
+            ->assertRedirect(route('login'));
         $this->get(route('admin.vendor-applications.show', $application->getKey()))
-            ->assertOk()
-            ->assertViewIs('admin.vendor-application-review')
-            ->assertSee('Local Open Queue Studio');
+            ->assertRedirect(route('login'));
+
+        foreach ([$couple, $vendor] as $nonAdmin) {
+            $this->actingAs($nonAdmin)
+                ->get(route('admin.vendor-applications'))
+                ->assertForbidden();
+            $this->actingAs($nonAdmin)
+                ->get(route('admin.vendor-applications.show', $application->getKey()))
+                ->assertForbidden();
+        }
     }
 
-    public function test_decisions_execute_without_authentication_and_attribute_the_anonymous_actor_safely(): void
+    public function test_guest_decisions_are_rejected_before_any_state_change(): void
     {
         [$documentsApplication, $documentsVendor] = $this->makeLive([
-            'business_name' => 'Anonymous Documents Studio',
+            'business_name' => 'Protected Documents Studio',
             'status' => 'pending',
         ]);
         [$approvedApplication, $approvedVendor, $approvedOwner] = $this->makeLive([
-            'business_name' => 'Anonymous Approve Studio',
+            'business_name' => 'Protected Approve Studio',
             'status' => 'pending',
         ]);
         $this->attachAcceptedDocument($approvedApplication, $approvedOwner);
         [$rejectedApplication, $rejectedVendor] = $this->makeLive([
-            'business_name' => 'Anonymous Reject Studio',
+            'business_name' => 'Protected Reject Studio',
             'status' => 'pending',
         ]);
 
+        Auth::logout();
         $this->assertGuest();
 
         $this->post(route('admin.vendor-applications.documents.request', $documentsApplication->getKey()), [
-            'note' => '  Please supply a clearer registration certificate.  ',
-        ])->assertRedirect(route('admin.vendor-applications.show', $documentsApplication->getKey()));
+            'note' => 'Guest attempt.',
+        ])->assertRedirect(route('login'));
 
         $this->post(route('admin.vendor-applications.approve', $approvedApplication->getKey()), [
-            'note' => '  Approved during local review.  ',
-        ])->assertRedirect(route('admin.vendor-applications.show', $approvedApplication->getKey()));
+            'note' => 'Guest attempt.',
+        ])->assertRedirect(route('login'));
 
         $this->post(route('admin.vendor-applications.reject', $rejectedApplication->getKey()), [
-            'note' => '  Missing required business registration details.  ',
-        ])->assertRedirect(route('admin.vendor-applications.show', $rejectedApplication->getKey()));
+            'note' => 'Guest attempt.',
+        ])->assertRedirect(route('login'));
 
-        $documentsApplication->refresh();
-        $this->assertSame('documents_requested', $documentsApplication->status);
-        $documentsEvent = $documentsApplication->events()->sole();
-        $this->assertNull($documentsEvent->actor_id);
-        $this->assertSame('Unauthenticated Admin', $documentsEvent->actor_name);
-        $this->assertSame('unauthenticated', $documentsEvent->actor_role);
-        $this->assertSame('Please supply a clearer registration certificate.', $documentsEvent->note);
-
-        $approvedApplication->refresh();
-        $this->assertSame('approved', $approvedApplication->status);
-        $approvedEvent = $approvedApplication->events()->sole();
-        $this->assertNull($approvedEvent->actor_id);
-        $this->assertSame('Unauthenticated Admin', $approvedEvent->actor_name);
-        $this->assertSame('unauthenticated', $approvedEvent->actor_role);
-        $this->assertSame('Approved during local review.', $approvedEvent->note);
-
-        $rejectedApplication->refresh();
-        $this->assertSame('rejected', $rejectedApplication->status);
-        $rejectedEvent = $rejectedApplication->events()->sole();
-        $this->assertNull($rejectedEvent->actor_id);
-        $this->assertSame('Unauthenticated Admin', $rejectedEvent->actor_name);
-        $this->assertSame('unauthenticated', $rejectedEvent->actor_role);
-        $this->assertSame('Missing required business registration details.', $rejectedEvent->note);
-
-        $logs = AuditLog::query()->orderBy('id')->get();
-        $this->assertCount(3, $logs);
-
-        foreach ([
-            [$logs[0], 'vendor.application.documents_requested', $documentsApplication, 'pending', 'documents_requested'],
-            [$logs[1], 'vendor.application.approved', $approvedApplication, 'pending', 'approved'],
-            [$logs[2], 'vendor.application.rejected', $rejectedApplication, 'pending', 'rejected'],
-        ] as [$log, $action, $application, $fromStatus, $toStatus]) {
-            $this->assertSame('ven', $log->domain);
-            $this->assertSame($action, $log->action);
-            $this->assertSame('system', $log->actor_type);
-            $this->assertNull($log->actor_id);
-            $this->assertSame('Unauthenticated Admin', $log->actor_name);
-            $this->assertSame('unauthenticated', $log->actor_role);
-            $this->assertSame($application->id, $log->metadata['application_id']);
-            $this->assertSame($fromStatus, $log->metadata['from_status']);
-            $this->assertSame($toStatus, $log->metadata['to_status']);
-            $this->assertSame($toStatus, $log->metadata['decision']);
-            $this->assertArrayNotHasKey('note', $log->metadata);
-        }
-
+        $this->assertSame('pending', $documentsApplication->fresh()->status);
+        $this->assertSame('pending', $approvedApplication->fresh()->status);
+        $this->assertSame('pending', $rejectedApplication->fresh()->status);
         $this->assertSame('pending', $documentsVendor->fresh()->verification_status);
-        $this->assertSame('approved', $approvedVendor->fresh()->verification_status);
+        $this->assertSame('pending', $approvedVendor->fresh()->verification_status);
         $this->assertSame('pending', $rejectedVendor->fresh()->verification_status);
-        $this->assertSame('not_ready', $approvedVendor->fresh()->activation_status);
-        $this->assertFalse($approvedVendor->fresh()->isPubliclyVisible());
-
-        $chain = app(AuditLogger::class)->verifyChain();
-        $this->assertTrue($chain['valid']);
-        $this->assertSame(3, $chain['checked']);
+        $this->assertSame(0, AuditLog::query()->count());
+        $this->assertSame(0, $documentsApplication->events()->count());
+        $this->assertSame(0, $approvedApplication->events()->count());
+        $this->assertSame(0, $rejectedApplication->events()->count());
     }
 
-    public function test_any_authenticated_user_can_use_the_local_module_with_actor_attribution(): void
+    public function test_non_admin_authenticated_users_cannot_use_decision_routes(): void
     {
         $couple = User::factory()->create([
-            'name' => 'Local Couple Reviewer',
+            'name' => 'Blocked Couple Reviewer',
             'role' => 'couple',
         ]);
+        $vendor = User::factory()->create([
+            'name' => 'Blocked Vendor Reviewer',
+            'role' => 'vendor',
+        ]);
         [$application, , $owner] = $this->makeLive([
-            'business_name' => 'Authenticated Couple Access Studio',
+            'business_name' => 'Blocked Decision Studio',
             'status' => 'pending',
         ]);
         $this->attachAcceptedDocument($application, $owner);
 
-        $this->actingAs($couple)
-            ->get(route('admin.vendor-applications'))
-            ->assertOk();
-        $this->actingAs($couple)
-            ->get(route('admin.vendor-applications.show', $application->getKey()))
-            ->assertOk();
-        $this->actingAs($couple)
-            ->post(route('admin.vendor-applications.approve', $application->getKey()), [])
-            ->assertRedirect(route('admin.vendor-applications.show', $application->getKey()));
+        foreach ([$couple, $vendor] as $nonAdmin) {
+            $this->actingAs($nonAdmin)
+                ->post(route('admin.vendor-applications.approve', $application->getKey()), [])
+                ->assertForbidden();
+        }
 
         $application->refresh();
-        $this->assertSame('approved', $application->status);
-        $event = $application->events()->sole();
-        $this->assertSame($couple->id, $event->actor_id);
-        $this->assertSame('Local Couple Reviewer', $event->actor_name);
-        $this->assertSame('couple', $event->actor_role);
-
-        $log = AuditLog::query()->sole();
-        $this->assertSame('human', $log->actor_type);
-        $this->assertSame($couple->id, $log->actor_id);
-        $this->assertSame('Local Couple Reviewer', $log->actor_name);
-        $this->assertSame('couple', $log->actor_role);
+        $this->assertSame('pending', $application->status);
+        $this->assertSame(0, $application->events()->count());
+        $this->assertSame(0, AuditLog::query()->count());
     }
 
     public function test_decision_routes_support_demo_applications_and_return_404_for_unknown_or_invalid_origin_applications(): void

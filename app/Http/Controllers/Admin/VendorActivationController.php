@@ -15,8 +15,7 @@ use Illuminate\Validation\Rule;
  * Admin endpoints for updating the four activation readiness checks and
  * explicitly activating approved live vendors.
  *
- * Follows the temporary local development arrangement from Stage 4 and Stage 5:
- * no auth middleware is attached here yet, while CSRF, live-record scoping and
+ * Protected by the shared Admin route group; CSRF, live-record scoping and
  * service-level transactional validation remain strictly enforced.
  */
 class VendorActivationController extends Controller
@@ -117,13 +116,14 @@ class VendorActivationController extends Controller
     }
 
     /**
-     * Resolve the acting user when a session is present, or null for local
-     * development actions taken without authentication.
+     * Resolve the authenticated administrator performing the action.
      */
-    private function actingUser(Request $request): ?User
+    private function actingUser(Request $request): User
     {
         $user = $request->user();
 
-        return $user instanceof User ? $user : null;
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

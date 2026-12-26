@@ -59,8 +59,15 @@
                         <x-pf-icon name="bell" :size="17" />
                     </button>
                 @endif
+                @php
+                    $whoSubtitle = match ($user?->role) {
+                        'vendor' => 'Vendor Account',
+                        'admin' => 'Administrator',
+                        default => ($user?->email_verified_at ? 'Verified Account' : 'Couple Account'),
+                    };
+                @endphp
                 <div class="pp-who">
-                    <div class="pp-who-text">Claire &amp; Julian<br>Verified Account</div>
+                    <div class="pp-who-text">{{ $user?->name ?? 'WeddingSphere Member' }}<br>{{ $whoSubtitle }}</div>
                     <span class="pp-who-avatar">
                         @if ($photo)
                             <img src="{{ $photo }}" alt="Profile photo">

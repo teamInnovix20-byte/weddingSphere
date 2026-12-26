@@ -18,6 +18,53 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const ACCOUNT_STATUS_ACTIVE = 'active';
+
+    public const ACCOUNT_STATUS_SUSPENDED = 'suspended';
+
+    public const ACCOUNT_STATUS_DEACTIVATED = 'deactivated';
+
+    /**
+     * Human-readable account statuses.
+     *
+     * @var array<string, string>
+     */
+    public const ACCOUNT_STATUSES = [
+        self::ACCOUNT_STATUS_ACTIVE => 'Active',
+        self::ACCOUNT_STATUS_SUSPENDED => 'Suspended',
+        self::ACCOUNT_STATUS_DEACTIVATED => 'Deactivated',
+    ];
+
+    /**
+     * Allowed account-status transitions.
+     *
+     * @var array<string, list<string>>
+     */
+    public const ACCOUNT_STATUS_TRANSITIONS = [
+        self::ACCOUNT_STATUS_ACTIVE => [
+            self::ACCOUNT_STATUS_SUSPENDED,
+            self::ACCOUNT_STATUS_DEACTIVATED,
+        ],
+        self::ACCOUNT_STATUS_SUSPENDED => [
+            self::ACCOUNT_STATUS_ACTIVE,
+            self::ACCOUNT_STATUS_DEACTIVATED,
+        ],
+        self::ACCOUNT_STATUS_DEACTIVATED => [
+            self::ACCOUNT_STATUS_ACTIVE,
+        ],
+    ];
+
+    /**
+     * Human-readable account types.
+     *
+     * @var array<string, string>
+     */
+    public const ROLE_LABELS = [
+        'couple' => 'Couple',
+        'vendor' => 'Vendor',
+        'admin' => 'Admin',
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -28,9 +75,11 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'account_status',
         'phone',
         'profile_photo_path',
         'notification_preferences',
+        'security_settings',
     ];
 
     /**
@@ -54,6 +103,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'notification_preferences' => 'array',
+            'security_settings' => 'array',
         ];
     }
 
@@ -112,6 +162,87 @@ class User extends Authenticatable
     public function vendorInquiries(): HasMany
     {
         return $this->hasMany(VendorInquiry::class);
+    }
+
+    /**
+     * Account status change history recorded by administrators.
+     */
+    public function accountStatusHistories(): HasMany
+    {
+        return $this->hasMany(UserAccountStatusHistory::class);
+    }
+
+    /**
+     * Security & sign-in activity logs recorded for this user.
+     */
+    public function accountActivityLogs(): HasMany
+    {
+        return $this->hasMany(AccountActivityLog::class)->latest('occurred_at');
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function isActive(): bool
+    {
+        return ($this->account_status ?: self::ACCOUNT_STATUS_ACTIVE) === self::ACCOUNT_STATUS_ACTIVE;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->account_status === self::ACCOUNT_STATUS_SUSPENDED;
+    }
+
+    public function isDeactivated(): bool
+    {
+        return $this->account_status === self::ACCOUNT_STATUS_DEACTIVATED;
+    }
+
+    public function accountStatusLabel(): string
+    {
+        $status = $this->account_status ?: self::ACCOUNT_STATUS_ACTIVE;
+
+        return self::ACCOUNT_STATUSES[$status] ?? ucfirst(str_replace(['_', '-'], ' ', (string) $status));
+    }
+
+    public static function accountStatusLabelFor(?string $status): string
+    {
+        $status = $status ?: self::ACCOUNT_STATUS_ACTIVE;
+
+        return self::ACCOUNT_STATUSES[$status] ?? ucfirst(str_replace(['_', '-'], ' ', $status));
+    }
+
+    public function accountTypeLabel(): string
+    {
+        $role = (string) ($this->role ?? '');
+
+        return self::ROLE_LABELS[$role] ?? (ucfirst(str_replace(['_', '-'], ' ', $role)) ?: 'Unknown');
+    }
+
+    public static function accountTypeLabelFor(?string $role): string
+    {
+        $role = (string) ($role ?? '');
+
+        return self::ROLE_LABELS[$role] ?? (ucfirst(str_replace(['_', '-'], ' ', $role)) ?: 'Unknown');
+    }
+
+    /**
+     * Statuses this account may be moved to through ordinary User Management.
+     * Admin accounts are always monitoring-only.
+     *
+     * @return list<string>
+     */
+    public function availableStatusTransitions(): array
+    {
+        if ($this->isAdmin()) {
+            return [];
+        }
+
+        $status = $this->account_status ?: self::ACCOUNT_STATUS_ACTIVE;
+
+        return self::ACCOUNT_STATUS_TRANSITIONS[$status] ?? [];
     }
 
     /**

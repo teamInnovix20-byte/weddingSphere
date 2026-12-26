@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Vendor Portal — WeddingSphere')</title>
 
     <link rel="icon" href="{{ asset('images/logo.png') }}" type="image/png">
@@ -117,7 +118,7 @@
                     Help &amp; FAQ
                 </a>
 
-                <x-ws.btn variant="primary" size="sm" href="{{ route('vendor.dashboard') }}#master-availability" icon="plus" class="hidden sm:inline-flex">
+                <x-ws.btn variant="primary" size="sm" href="{{ route('vendor.calendar') }}" icon="plus" class="hidden sm:inline-flex">
                     Block Date / Add Item
                 </x-ws.btn>
 

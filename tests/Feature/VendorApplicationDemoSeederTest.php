@@ -140,7 +140,14 @@ class VendorApplicationDemoSeederTest extends TestCase
         $this->assertSame(0, AuditLog::count());
 
         // Normal Admin queue displays all 15 demo applications alongside genuine applications with Demo badges.
-        $allQueueResponse = $this->get(route('admin.vendor-applications', ['status' => 'all']))->assertOk();
+        $admin = User::factory()->create([
+            'name' => 'Demo Seeder Admin',
+            'role' => 'admin',
+        ]);
+
+        $allQueueResponse = $this->actingAs($admin)
+            ->get(route('admin.vendor-applications', ['status' => 'all']))
+            ->assertOk();
         $this->assertSame(15, $allQueueResponse->viewData('applications')->total());
         $this->assertSame(7, $allQueueResponse->viewData('counts')['pending']);
         $this->assertSame(3, $allQueueResponse->viewData('counts')['documents_requested']);
@@ -152,14 +159,16 @@ class VendorApplicationDemoSeederTest extends TestCase
 
         // Demo applications can open in the normal review workflow and download their private documents.
         $sampleApproved = $demoApps->firstWhere('status', 'approved');
-        $this->get(route('admin.vendor-applications.show', $sampleApproved->id))
+        $this->actingAs($admin)
+            ->get(route('admin.vendor-applications.show', $sampleApproved->id))
             ->assertOk()
             ->assertSee('data-demo-badge', false)
             ->assertSee('Activation Readiness');
-        $this->get(route('admin.vendor-applications.documents.download', [
-            $sampleApproved->id,
-            $sampleApproved->documents->first()->id,
-        ]))->assertOk();
+        $this->actingAs($admin)
+            ->get(route('admin.vendor-applications.documents.download', [
+                $sampleApproved->id,
+                $sampleApproved->documents->first()->id,
+            ]))->assertOk();
 
         $this->assertSame(0, VendorApplicationEvent::where('type', 'activated')->count());
     }

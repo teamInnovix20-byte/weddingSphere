@@ -326,7 +326,7 @@
     <div class="p-5 sm:p-6">
         <h2 id="dlgTitle" class="font-serif text-[20px] font-semibold text-wine-dark">Details</h2>
         <div id="dlgBody" class="mt-2 text-[12px] leading-relaxed text-muted"></div>
-        <p class="mt-3 rounded-lg bg-chip px-3 py-2 text-[10.5px] text-[#5d4a50]">Demo preview &mdash; no data is saved or sent anywhere.</p>
+        <p class="mt-3 rounded-lg bg-chip px-3 py-2 text-[10.5px] text-[#5d4a50]">Static sample data &mdash; figures on this page are not connected to live records.</p>
         <div id="dlgBtns" class="mt-5 grid grid-cols-2 gap-2.5">
             <button type="button" id="dlgCancel" class="btn btn-soft">Close</button>
             <button type="button" id="dlgConfirm" class="btn btn-primary">Confirm</button>

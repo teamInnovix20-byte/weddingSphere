@@ -17,15 +17,23 @@ class VendorApplicationDocumentAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    private User $admin;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Storage::fake('local');
         Storage::fake('public');
+
+        $this->admin = User::factory()->create([
+            'name' => 'Document Review Admin',
+            'role' => 'admin',
+        ]);
+        $this->actingAs($this->admin);
     }
 
-    public function test_unauthenticated_admin_can_accept_latest_document_without_approving_application(): void
+    public function test_admin_can_accept_latest_document_without_approving_application(): void
     {
         [$application, $vendor, $owner] = $this->makeLive(['status' => 'pending']);
         $document = VendorApplicationDocument::factory()->create([
@@ -40,8 +48,6 @@ class VendorApplicationDocumentAdminTest extends TestCase
 
         $showUrl = route('admin.vendor-applications.show', $application->getKey());
 
-        $this->assertGuest();
-
         $this->from($showUrl)
             ->post(route('admin.vendor-applications.documents.accept', [$application->getKey(), $document->getKey()]), [
                 'note' => '  Registration certificate verified.  ',
@@ -51,7 +57,7 @@ class VendorApplicationDocumentAdminTest extends TestCase
 
         $document->refresh();
         $this->assertSame('accepted', $document->review_status);
-        $this->assertNull($document->reviewed_by);
+        $this->assertSame($this->admin->getKey(), $document->reviewed_by);
         $this->assertNotNull($document->reviewed_at);
         $this->assertSame('Registration certificate verified.', $document->review_note);
 
@@ -63,17 +69,17 @@ class VendorApplicationDocumentAdminTest extends TestCase
 
         $event = $application->events()->sole();
         $this->assertSame('document_accepted', $event->type);
-        $this->assertNull($event->actor_id);
-        $this->assertSame('Unauthenticated Admin', $event->actor_name);
-        $this->assertSame('unauthenticated', $event->actor_role);
+        $this->assertSame($this->admin->getKey(), $event->actor_id);
+        $this->assertSame($this->admin->name, $event->actor_name);
+        $this->assertSame('admin', $event->actor_role);
         $this->assertSame('Registration certificate verified.', $event->note);
 
         $log = AuditLog::query()->sole();
         $this->assertSame('vendor.application.document_accepted', $log->action);
-        $this->assertSame('system', $log->actor_type);
-        $this->assertNull($log->actor_id);
-        $this->assertSame('Unauthenticated Admin', $log->actor_name);
-        $this->assertSame('unauthenticated', $log->actor_role);
+        $this->assertSame('human', $log->actor_type);
+        $this->assertSame($this->admin->getKey(), $log->actor_id);
+        $this->assertSame($this->admin->name, $log->actor_name);
+        $this->assertSame('admin', $log->actor_role);
         $this->assertStringNotContainsString('Registration certificate verified.', json_encode($log->metadata));
         $this->assertStringNotContainsString('business-cert.pdf', json_encode($log->metadata));
         $this->assertStringNotContainsString($document->path, json_encode($log->metadata));
@@ -139,7 +145,7 @@ class VendorApplicationDocumentAdminTest extends TestCase
 
         $document->refresh();
         $this->assertSame('changes_requested', $document->review_status);
-        $this->assertNull($document->reviewed_by);
+        $this->assertSame($this->admin->getKey(), $document->reviewed_by);
         $this->assertNotNull($document->reviewed_at);
         $this->assertSame('Image is unreadable; upload a clearer PDF.', $document->review_note);
         $this->assertSame('documents_requested', $application->fresh()->status);
@@ -148,8 +154,9 @@ class VendorApplicationDocumentAdminTest extends TestCase
         $this->assertSame('documents_requested', $event->type);
         $this->assertSame('pending', $event->from_status);
         $this->assertSame('documents_requested', $event->to_status);
-        $this->assertSame('Unauthenticated Admin', $event->actor_name);
-        $this->assertSame('unauthenticated', $event->actor_role);
+        $this->assertSame($this->admin->getKey(), $event->actor_id);
+        $this->assertSame($this->admin->name, $event->actor_name);
+        $this->assertSame('admin', $event->actor_role);
         $this->assertSame('Image is unreadable; upload a clearer PDF.', $event->note);
 
         $log = AuditLog::query()->sole();

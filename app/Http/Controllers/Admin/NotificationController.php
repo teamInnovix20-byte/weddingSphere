@@ -128,7 +128,7 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user instanceof User && $user->role === 'admin', 403);
+        abort_unless($user instanceof User, 403);
 
         return $user;
     }
