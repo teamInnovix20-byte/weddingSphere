@@ -41,6 +41,8 @@ Route::middleware('auth')->group(function () {
         ->name('settings.security.recovery-codes.regenerate');
     Route::get('/setting/security/recovery-codes/download', [SecuritySettingsController::class, 'downloadRecoveryCodes'])
         ->name('settings.security.recovery-codes.download');
+    Route::get('/setting/security/activity-log/download', [SecuritySettingsController::class, 'downloadActivityLog'])
+        ->name('settings.security.activity-log.download');
 });
 
 // Old URLs keep working (bookmarks and links written by other pages)

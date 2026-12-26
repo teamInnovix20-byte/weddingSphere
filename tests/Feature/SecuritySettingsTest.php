@@ -175,4 +175,36 @@ class SecuritySettingsTest extends TestCase
             ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
             ->assertSee($firstCode);
     }
+
+    public function test_recent_account_activity_renders_and_exports_real_logs_without_demo_rows(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'activity.user@weddingsphere.lk',
+            'password' => Hash::make('ActivityPass1!'),
+            'role' => 'couple',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('settings.security.password'), [
+                'current_password' => 'ActivityPass1!',
+                'password' => 'UpdatedPass99!',
+                'password_confirmation' => 'UpdatedPass99!',
+            ]);
+
+        $this->actingAs($user)
+            ->get(route('settings.show', 'security'))
+            ->assertOk()
+            ->assertSee('Password changed')
+            ->assertDontSee('10 Dec, 10:14 AM')
+            ->assertDontSee('Payment approved (LKR 1.2M)')
+            ->assertDontSee('Windows PC • Chrome, Kandy');
+
+        $csv = $this->actingAs($user)
+            ->get(route('settings.security.activity-log.download'));
+
+        $csv->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=utf-8');
+
+        $this->assertStringContainsString('Password changed', $csv->streamedContent());
+    }
 }

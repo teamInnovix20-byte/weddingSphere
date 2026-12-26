@@ -214,31 +214,34 @@
 
 {{-- ---------- Recent account activity ---------- --}}
 <x-st-card title="Recent Account Activity" icon="clock" tone="wine"
-           desc="Recent sign-ins and account changes.">
+           desc="Recent sign-ins and security changes on your account.">
     <div class="st-table-wrap">
         <table class="st-table">
             <thead>
                 <tr>
                     <th>Date</th>
                     <th>Activity</th>
-                    <th>Device &amp; Location</th>
+                    <th>Device &amp; Session</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach ([
-                    ['10 Dec, 10:14 AM', 'Signed in',                'MacBook Pro • Safari, Colombo',   'Success', 'green'],
-                    ['09 Dec, 8:42 PM',  'Payment approved (LKR 1.2M)', 'iPhone 15 • App, Colombo',    'Success', 'green'],
-                    ['08 Dec, 2:11 AM',  'Failed sign-in',           'Windows PC • Chrome, Kandy',      'Blocked', 'red'],
-                    ['02 Dec, 9:05 AM',  'Password changed',         'MacBook Pro • Safari, Colombo',   'Success', 'green'],
-                ] as [$when, $what, $where, $status, $tone])
+                @forelse ($activityLogs ?? collect() as $log)
                     <tr>
-                        <td class="st-muted st-nowrap">{{ $when }}</td>
-                        <td class="st-strong">{{ $what }}</td>
-                        <td class="st-muted">{{ $where }}</td>
-                        <td><x-st-chip :tone="$tone">{{ $status }}</x-st-chip></td>
+                        <td class="st-muted st-nowrap">
+                            {{ $log->occurred_at?->copy()->timezone(\App\Support\SecuritySettings::TIMEZONE)->format('d M, g:i A') ?? 'Recently' }}
+                        </td>
+                        <td class="st-strong">{{ $log->title }}</td>
+                        <td class="st-muted">{{ $log->device }}</td>
+                        <td><x-st-chip :tone="$log->tone">{{ $log->status }}</x-st-chip></td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="4" class="st-muted">
+                            No recent security events recorded yet. Sign-ins, password updates, and 2FA changes will appear here.
+                        </td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>

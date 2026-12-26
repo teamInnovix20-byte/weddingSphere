@@ -26,7 +26,7 @@
                 ['label' => '2 trusted devices',    'tone' => 'gray',  'icon' => 'monitor'],
             ],
             'actions' => [
-                ['label' => 'Download Activity Log', 'icon' => 'download', 'toast' => 'Activity log download is coming soon.'],
+                ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity-log.download')],
             ],
         ],
         'notifications' => [

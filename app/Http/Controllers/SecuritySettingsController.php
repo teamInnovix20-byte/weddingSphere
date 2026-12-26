@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SecuritySettingsController extends Controller
 {
@@ -138,6 +139,40 @@ class SecuritySettingsController extends Controller
         return response(implode("\n", $lines)."\n", 200, [
             'Content-Type' => 'text/plain; charset=utf-8',
             'Content-Disposition' => 'attachment; filename="weddingsphere-recovery-codes.txt"',
+        ]);
+    }
+
+    /**
+     * Download the user's recent security & sign-in activity history as CSV.
+     */
+    public function downloadActivityLog(Request $request): StreamedResponse
+    {
+        $user = $this->authenticatedUser($request);
+        $logs = $user->accountActivityLogs()->limit(100)->get();
+
+        return response()->streamDownload(function () use ($logs): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            fputcsv($handle, ['Date (Colombo)', 'Activity', 'Device', 'IP Address', 'Status']);
+
+            foreach ($logs as $log) {
+                fputcsv($handle, [
+                    $log->occurred_at
+                        ? $log->occurred_at->copy()->timezone(SecuritySettings::TIMEZONE)->format('Y-m-d H:i:s')
+                        : '',
+                    $log->title,
+                    $log->device,
+                    $log->ip_address ?? '',
+                    $log->status,
+                ]);
+            }
+
+            fclose($handle);
+        }, 'weddingsphere-activity-log.csv', [
+            'Content-Type' => 'text/csv; charset=utf-8',
         ]);
     }
 
