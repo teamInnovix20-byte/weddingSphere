@@ -57,6 +57,14 @@ class Wedding extends Model
     }
 
     /**
+     * Couple members (bride, groom or partner) attached to this wedding.
+     */
+    public function members(): HasMany
+    {
+        return $this->hasMany(WeddingMember::class);
+    }
+
+    /**
      * Household invitations sent for this wedding.
      */
     public function guestParties(): HasMany

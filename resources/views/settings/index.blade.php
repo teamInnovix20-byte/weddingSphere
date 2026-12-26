@@ -2,12 +2,7 @@
 
 {{--
     Settings shell - one page frame shared by every Settings section.
-    The URL decides which section shows:
-        /setting/profile | security | notifications | connected | billing | sessions
-    ($section is sent from AccountController@settings)
-
-    Layout, colours, type and spacing come from profile-page.css, so these
-    pages are built from the exact same design system as Profile & Identity.
+    URL: /setting/{security|notifications|connected|billing|sessions}
 --}}
 
 @php
@@ -16,30 +11,26 @@
     $quietOn = (bool) $preferences['quiet_hours']['enabled'];
     $appOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['app'] ?? false));
     $whatsappOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['whatsapp'] ?? false));
-
-    $securityState = $security ?? ($authUser instanceof \App\Models\User
-        ? \App\Support\SecuritySettings::forUser($authUser)
-        : \App\Support\SecuritySettings::defaults());
-    $twoFactorOn = in_array(true, $securityState['two_factor'] ?? [], true);
-    $activeSessionsCount = $authUser instanceof \App\Models\User
-        ? \App\Support\SecuritySettings::activeSessionCount($authUser)
-        : 1;
+    $sessionCount = isset($sessions) ? count($sessions) : 0;
+    $twoFactorOn = isset($security) && $security->hasTwoFactorEnabled();
+    $idleMinutes = isset($security) ? (int) $security->idle_timeout_minutes : \App\Models\UserSecuritySetting::DEFAULT_IDLE_TIMEOUT_MINUTES;
+    $idleLabel = \App\Models\UserSecuritySetting::IDLE_TIMEOUT_OPTIONS[$idleMinutes] ?? ($idleMinutes.' min');
+    $hasVat = isset($billingProfile) && $billingProfile->hasVatNumber();
+    $vatVerified = isset($billingProfile) && $billingProfile->hasVerifiedVat();
+    $otherSessionCount = isset($sessions) ? collect($sessions)->where('is_current', false)->count() : 0;
     $accountCode = 'WS-'.str_pad((string) ($authUser?->id ?? 1), 4, '0', STR_PAD_LEFT);
-    $lastSavedLabel = ! empty($securityState['updated_at'])
-        ? \Carbon\Carbon::parse($securityState['updated_at'])->timezone('Asia/Colombo')->format('d M Y, g:i A')
-        : ($authUser?->updated_at?->copy()->timezone('Asia/Colombo')->format('d M Y, g:i A') ?? 'Recently');
 
     $sections = [
         'security' => [
             'label' => 'Security & Credentials',
             'title' => 'Security & Credentials',
-            'lead'  => 'Manage your password and security settings to keep your account safe.',
+            'lead'  => 'Manage your password and review recent account activity.',
             'chips' => [
                 ['label' => $twoFactorOn ? 'Two-step on' : 'Two-step off', 'tone' => $twoFactorOn ? 'green' : 'gray', 'icon' => 'shield-check'],
-                ['label' => $activeSessionsCount.' active '.\Illuminate\Support\Str::plural('session', $activeSessionsCount), 'tone' => 'gray', 'icon' => 'monitor'],
+                ['label' => $sessionCount.' '.($sessionCount === 1 ? 'active session' : 'active sessions'), 'tone' => 'gray', 'icon' => 'monitor'],
             ],
             'actions' => [
-                ['label' => 'Download Activity Log', 'icon' => 'download', 'href' => route('settings.security.activity-log.download')],
+                ['label' => 'Download Activity Log (CSV)', 'icon' => 'download', 'href' => route('settings.security.activity.export')],
             ],
         ],
         'notifications' => [
@@ -49,7 +40,7 @@
             'chips' => [
                 ['label' => $quietOn ? 'Quiet Hours On' : 'Quiet Hours Off', 'tone' => $quietOn ? 'gray' : 'green', 'icon' => 'clock'],
                 ['label' => $appOn ? 'In-app alerts on' : 'In-app alerts off', 'tone' => $appOn ? 'green' : 'gray', 'icon' => 'bell'],
-                ['label' => $whatsappOn ? 'WhatsApp on' : 'WhatsApp off', 'tone' => $whatsappOn ? 'green' : 'gray', 'icon' => 'message'],
+                ['label' => $whatsappOn ? 'WhatsApp saved' : 'WhatsApp off', 'tone' => 'gray', 'icon' => 'message'],
                 ['label' => 'Colombo time', 'tone' => 'gold', 'icon' => 'sparkles'],
             ],
             'actions' => [
@@ -59,45 +50,46 @@
         'connected' => [
             'label' => 'Connected Accounts',
             'title' => 'Connected Accounts',
-            'lead'  => 'Apps and services linked to your account.',
+            'lead'  => 'External app integrations and calendar sync will be available in a future update.',
             'chips' => [
-                ['label' => '4 apps connected',   'tone' => 'green', 'icon' => 'link'],
-                ['label' => 'Last synced 10:14 AM', 'tone' => 'gray', 'icon' => 'clock'],
+                ['label' => '0 apps connected', 'tone' => 'gray', 'icon' => 'link'],
+                ['label' => 'Integrations deferred', 'tone' => 'gold', 'icon' => 'clock'],
             ],
-            'actions' => [
-                ['label' => 'Sync All',  'icon' => 'swap', 'toast' => 'All connected apps would sync now (demo only).'],
-                ['label' => 'Add App',   'icon' => 'plus', 'primary' => true, 'toast' => 'More apps are coming soon.'],
-            ],
+            'actions' => [],
         ],
         'billing' => [
             'label' => 'Escrow Billing & VAT',
             'title' => 'Escrow Billing & VAT',
-            'lead'  => 'Your plan, tax details and invoices.',
+            'lead'  => 'Save your billing and VAT details for invoices. Online payments are not connected yet.',
             'chips' => [
-                ['label' => 'VAT Registered',      'tone' => 'gold',  'icon' => 'landmark'],
-                ['label' => 'No unpaid invoices',  'tone' => 'green', 'icon' => 'circle-check'],
+                ['label' => $vatVerified ? 'VAT Verified' : ($hasVat ? 'VAT Pending' : 'No VAT saved'), 'tone' => $vatVerified ? 'green' : ($hasVat ? 'gold' : 'gray'), 'icon' => 'landmark'],
+                ['label' => 'Gateway not connected', 'tone' => 'gray', 'icon' => 'credit-card'],
             ],
             'actions' => [
-                ['label' => 'Download Statement', 'icon' => 'download',    'toast' => 'Statement download is coming soon.'],
-                ['label' => 'Make a Payment',     'icon' => 'credit-card', 'primary' => true, 'toast' => 'The payment window is coming soon.'],
+                ['label' => 'Download Statement (CSV)', 'icon' => 'download', 'href' => route('settings.billing.statement')],
             ],
         ],
         'sessions' => [
             'label' => 'Session Management',
             'title' => 'Session Management',
-            'lead'  => 'See where you are signed in and manage your devices.',
+            'lead'  => 'See where you are signed in and manage your active sessions.',
             'chips' => [
-                ['label' => '3 signed-in devices', 'tone' => 'gray',  'icon' => 'monitor'],
-                ['label' => 'Locks after 30 min',  'tone' => 'green', 'icon' => 'lock'],
+                ['label' => $sessionCount.' '.($sessionCount === 1 ? 'signed-in device' : 'signed-in devices'), 'tone' => 'gray', 'icon' => 'monitor'],
+                ['label' => 'Locks after '.$idleLabel, 'tone' => 'green', 'icon' => 'lock'],
             ],
-            'actions' => [
-                ['label' => 'Download Sign-in History', 'icon' => 'download', 'toast' => 'Sign-in history download is coming soon.'],
-                ['label' => 'Sign Out Other Devices',   'icon' => 'log-out',  'primary' => true, 'dialog' => 'signOutOthers'],
-            ],
+            'actions' => array_values(array_filter([
+                ['label' => 'Download Sign-in History (CSV)', 'icon' => 'download', 'href' => route('settings.sessions.export')],
+                $otherSessionCount > 0
+                    ? ['label' => 'Sign Out Other Devices', 'icon' => 'log-out', 'primary' => true, 'dialog' => 'signOutOthers']
+                    : null,
+            ])),
         ],
     ];
 
     $meta = $sections[$section];
+    $lastActivityLabel = isset($lastActivity) && $lastActivity?->created_at
+        ? $lastActivity->created_at->timezone('Asia/Colombo')->format('M j, g:i A')
+        : 'No activity recorded yet';
 @endphp
 
 @section('title', $meta['title'].' - WeddingSphere')
@@ -139,8 +131,7 @@
                     <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
                 </button>
             @elseif (! empty($action['href']))
-                <a href="{{ $action['href'] }}" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
-                   @isset($action['toast']) data-toast="{{ $action['toast'] }}" @endisset>
+                <a href="{{ $action['href'] }}" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
                     <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
                 </a>
             @else
@@ -174,11 +165,11 @@
 <div class="pp-bottom">
     <span><x-pf-icon name="circle-check" :size="13" /> Settings for account <strong>#{{ $accountCode }}</strong></span>
     <span>
-        <span>Last saved: {{ $lastSavedLabel }}</span>
+        <span>Last activity: {{ $lastActivityLabel }}</span>
         @if ($section === 'security')
-            <a href="{{ route('settings.security.activity-log.download') }}">Export activity log</a>
+            <a href="{{ route('settings.security.activity.download') }}">Export activity log</a>
         @else
-            <a href="{{ route('settings.show', 'security') }}">Security log</a>
+            <a href="{{ route('settings.show', 'security') }}">View activity log</a>
         @endif
     </span>
 </div>
@@ -188,7 +179,7 @@
 @push('scripts')
 <script>
     (function () {
-        // 0. Auto-hide status notifications after 5 seconds so they do not clutter the screen
+        // 0. auto-hide status notifications after 5 seconds
         var flash = document.getElementById('settingsFlashStatus');
         if (flash) {
             setTimeout(function () {
@@ -198,17 +189,7 @@
             }, 5000);
         }
 
-        // 1. demo forms: no backend yet, so show the message and close any dialog
-        document.querySelectorAll('form[data-demo]').forEach(function (form) {
-            form.addEventListener('submit', function (e) {
-                e.preventDefault();
-                window.wsToast(form.dataset.demo);
-                var dialog = form.closest('dialog');
-                if (dialog) dialog.close();
-            });
-        });
-
-        // 2. show / hide password fields via event delegation so nested SVG clicks always toggle
+        // 1. show / hide password fields (event delegation handles nested SVG clicks)
         document.addEventListener('click', function (e) {
             var btn = e.target.closest('[data-reveal]');
             if (!btn) return;
@@ -221,7 +202,7 @@
             btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
         });
 
-        // 3. password strength meter + strong password generator (security page)
+        // 2. password strength meter + strong password generator (security page)
         var strength = document.querySelector('[data-strength]');
         var pwNew = document.getElementById('pw_new');
         var pwConfirm = document.getElementById('pw_confirm');
@@ -247,7 +228,6 @@
                 text.textContent = 'Strength: ' + labels[score];
             });
 
-            // Fill both new-password fields with a cryptographically random password and reveal them
             document.querySelectorAll('[data-suggest-password]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     var charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
@@ -283,7 +263,7 @@
             });
         }
 
-        // 4. small pop-up windows (open / close)
+        // 3. dialogs (open / close + optional dynamic form action)
         document.querySelectorAll('[data-open-dialog]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var dialog = document.getElementById(btn.dataset.openDialog);
@@ -293,6 +273,11 @@
                     dialog.querySelectorAll('[data-confirm-name]').forEach(function (el) {
                         el.textContent = btn.dataset.confirm;
                     });
+                }
+
+                if (btn.dataset.formAction) {
+                    var form = dialog.querySelector('form');
+                    if (form) form.action = btn.dataset.formAction;
                 }
 
                 dialog.showModal();
