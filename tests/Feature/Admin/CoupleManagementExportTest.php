@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\AccountActivity;
 use App\Models\User;
 use App\Models\Wedding;
+use App\Models\WeddingMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -202,6 +204,70 @@ class CoupleManagementExportTest extends TestCase
             'Password',
             'Remember Token',
             'Session',
+        ] as $forbidden) {
+            $this->assertStringNotContainsString($forbidden, $rawCsv);
+        }
+    }
+
+    public function test_export_never_includes_merged_security_activity_or_wedding_member_details(): void
+    {
+        $admin = $this->admin();
+        $couple = User::factory()->create([
+            'role' => 'couple',
+            'name' => 'Privacy Export Couple',
+            'email' => 'privacy.export.couple@example.lk',
+            'phone' => '+94 77 444 5555',
+        ]);
+        $wedding = Wedding::factory()->create([
+            'user_id' => $couple->getKey(),
+            'title' => 'Privacy Export Wedding',
+        ]);
+
+        $couple->securitySetting()->create([
+            'two_factor_secret' => 'EXPORT_TOTP_SECRET_VALUE_123',
+            'two_factor_confirmed_at' => now(),
+            'recovery_codes' => ['EXPORT_RECOVERY_CODE_HASH_A', 'EXPORT_RECOVERY_CODE_HASH_B'],
+            'idle_timeout_minutes' => 15,
+        ]);
+
+        $couple->accountActivities()->create([
+            'email' => $couple->email,
+            'event' => AccountActivity::EVENT_LOGIN_SUCCESS,
+            'status' => AccountActivity::STATUS_SUCCESS,
+            'ip_address' => '203.0.113.77',
+            'user_agent' => 'PRIVATE_EXPORT_USER_AGENT_123',
+            'device_label' => 'PRIVATE_EXPORT_DEVICE_123',
+            'meta' => ['detail' => 'PRIVATE_EXPORT_ACTIVITY_META_123'],
+        ]);
+
+        $wedding->members()->create([
+            'role' => WeddingMember::ROLE_GROOM,
+            'full_name' => 'Privacy Groom',
+            'nic_number' => 'EXPORT_NIC_199012345678',
+            'address' => 'PRIVATE_EXPORT_ADDRESS_42',
+            'dietary_preferences' => ['PRIVATE_EXPORT_DIETARY_REQUIREMENT'],
+            'payment_authority' => WeddingMember::AUTHORITY_JOINT,
+        ]);
+
+        $rawCsv = $this->actingAs($admin)
+            ->get(route('admin.couples.export'))
+            ->assertOk()
+            ->streamedContent();
+
+        $this->assertStringContainsString($couple->email, $rawCsv);
+
+        foreach ([
+            'EXPORT_TOTP_SECRET_VALUE_123',
+            'EXPORT_RECOVERY_CODE_HASH_A',
+            'EXPORT_RECOVERY_CODE_HASH_B',
+            '203.0.113.77',
+            'PRIVATE_EXPORT_USER_AGENT_123',
+            'PRIVATE_EXPORT_DEVICE_123',
+            'PRIVATE_EXPORT_ACTIVITY_META_123',
+            'EXPORT_NIC_199012345678',
+            'PRIVATE_EXPORT_ADDRESS_42',
+            'PRIVATE_EXPORT_DIETARY_REQUIREMENT',
+            'Joint Approver',
         ] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $rawCsv);
         }

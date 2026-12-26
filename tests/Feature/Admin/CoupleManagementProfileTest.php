@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\AccountActivity;
 use App\Models\AccountActivityLog;
 use App\Models\AuditLog;
 use App\Models\Guest;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorInquiry;
 use App\Models\Wedding;
+use App\Models\WeddingMember;
 use App\Services\AuditLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -298,6 +300,63 @@ class CoupleManagementProfileTest extends TestCase
         ]);
         $response->assertViewHas('statusHistory', fn ($history): bool => $history->count() === 1);
         $response->assertViewHas('activityLogs', fn ($logs): bool => $logs->count() === 1);
+    }
+
+    public function test_profile_never_exposes_merged_security_activity_or_wedding_member_details(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $couple = User::factory()->create([
+            'role' => 'couple',
+            'name' => 'Privacy Couple',
+            'email' => 'privacy.couple@example.lk',
+            'phone' => '+94 77 222 3333',
+        ]);
+        $wedding = Wedding::factory()->create([
+            'user_id' => $couple->getKey(),
+            'title' => 'Privacy Wedding Profile',
+        ]);
+
+        $couple->securitySetting()->create([
+            'two_factor_secret' => 'PROFILE_TOTP_SECRET_VALUE_123',
+            'two_factor_confirmed_at' => now(),
+            'recovery_codes' => ['PROFILE_RECOVERY_CODE_HASH_A', 'PROFILE_RECOVERY_CODE_HASH_B'],
+            'idle_timeout_minutes' => 15,
+        ]);
+
+        $couple->accountActivities()->create([
+            'email' => $couple->email,
+            'event' => AccountActivity::EVENT_LOGIN_SUCCESS,
+            'status' => AccountActivity::STATUS_SUCCESS,
+            'ip_address' => '198.51.100.42',
+            'user_agent' => 'PRIVATE_PROFILE_USER_AGENT_123',
+            'device_label' => 'PRIVATE_PROFILE_DEVICE_123',
+            'meta' => ['detail' => 'PRIVATE_PROFILE_ACTIVITY_META_123'],
+        ]);
+
+        $wedding->members()->create([
+            'role' => WeddingMember::ROLE_BRIDE,
+            'full_name' => 'Privacy Bride',
+            'nic_number' => 'PROFILE_NIC_199012345678',
+            'address' => 'PRIVATE_PROFILE_ADDRESS_42',
+            'dietary_preferences' => ['PRIVATE_PROFILE_DIETARY_REQUIREMENT'],
+            'payment_authority' => WeddingMember::AUTHORITY_JOINT,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.couples.show', $couple->getKey()));
+
+        $response->assertOk()
+            ->assertSee('Privacy Couple')
+            ->assertDontSee('PROFILE_TOTP_SECRET_VALUE_123')
+            ->assertDontSee('PROFILE_RECOVERY_CODE_HASH_A')
+            ->assertDontSee('PROFILE_RECOVERY_CODE_HASH_B')
+            ->assertDontSee('198.51.100.42')
+            ->assertDontSee('PRIVATE_PROFILE_USER_AGENT_123')
+            ->assertDontSee('PRIVATE_PROFILE_DEVICE_123')
+            ->assertDontSee('PRIVATE_PROFILE_ACTIVITY_META_123')
+            ->assertDontSee('PROFILE_NIC_199012345678')
+            ->assertDontSee('PRIVATE_PROFILE_ADDRESS_42')
+            ->assertDontSee('PRIVATE_PROFILE_DIETARY_REQUIREMENT')
+            ->assertDontSee('Joint Approver');
     }
 
     public function test_profile_shows_empty_states_and_non_couple_ids_are_not_found(): void
