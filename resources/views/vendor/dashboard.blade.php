@@ -119,7 +119,7 @@
                 <x-ws.btn variant="primary" size="md" href="{{ $vendor->vendor_type === 'portfolio' ? route('vendor.portfolio') : '#vendor-modules' }}" icon="plus">
                     Create Package
                 </x-ws.btn>
-                <x-ws.btn variant="gold" size="md" href="#master-availability" icon="calendar">
+                <x-ws.btn variant="gold" size="md" href="{{ route('vendor.calendar') }}" icon="calendar">
                     Block Dates
                 </x-ws.btn>
                 <x-ws.btn variant="outline" size="md" href="{{ $isActiveAndPublic ? route('vendors.show', $vendor) : route('vendors.explore') }}" icon="external-link">
@@ -544,10 +544,15 @@
                     @endfor
                 </div>
 
-                <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line/60 pt-3 text-[10.5px] text-muted">
-                    <span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-wine-dark"></i> Confirmed / Blocked ({{ count($blockedDates) }})</span>
-                    <span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-gold-ink"></i> Pending Hold ({{ count($pendingHoldDates) }})</span>
-                    <span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full border border-line bg-bg-soft"></i> Open Slot</span>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-line/60 pt-3 text-[10.5px] text-muted">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                        <span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-wine-dark"></i> Confirmed / Blocked ({{ count($blockedDates) }})</span>
+                        <span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-gold-ink"></i> Pending Hold ({{ count($pendingHoldDates) }})</span>
+                        <span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full border border-line bg-bg-soft"></i> Open Slot</span>
+                    </div>
+                    <a href="{{ route('vendor.calendar') }}" class="font-semibold text-wine-dark hover:underline">
+                        Open Full Calendar &rarr;
+                    </a>
                 </div>
             </x-ws.card>
 

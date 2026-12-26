@@ -328,6 +328,210 @@ class VendorDashboardController extends Controller
     }
 
     /**
+     * Render the dedicated Master Booking Calendar for managing blocked dates and viewing bookings.
+     */
+    public function calendar(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $ownedVendorIds = Vendor::query()
+            ->where('user_id', $user->id)
+            ->pluck('id');
+
+        $rawMonth = trim((string) $request->query('month', ''));
+        if (preg_match('/^\d{4}-\d{2}$/', $rawMonth) === 1) {
+            try {
+                $calendarMonth = Carbon::createFromFormat('Y-m', $rawMonth)->startOfMonth();
+            } catch (\Throwable) {
+                $calendarMonth = now()->startOfMonth();
+            }
+        } else {
+            $calendarMonth = now()->startOfMonth();
+        }
+
+        $monthStart = $calendarMonth->copy()->startOfMonth()->toDateString();
+        $monthEnd = $calendarMonth->copy()->endOfMonth()->toDateString();
+
+        $unavailableDates = VendorUnavailableDate::query()
+            ->with('vendor:id,business_name')
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->whereBetween('date', [$monthStart, $monthEnd])
+            ->orderBy('date')
+            ->get();
+
+        $blockedByIso = [];
+        foreach ($unavailableDates as $entry) {
+            $iso = Carbon::parse($entry->date)->toDateString();
+            $blockedByIso[$iso][] = $entry;
+        }
+
+        $inquiriesInMonth = VendorInquiry::query()
+            ->with('vendor:id,business_name')
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->whereIn('status', ['confirmed', 'new'])
+            ->whereNotNull('wedding_date')
+            ->whereBetween('wedding_date', [$monthStart, $monthEnd])
+            ->orderBy('wedding_date')
+            ->get();
+
+        $confirmedByIso = [];
+        $pendingByIso = [];
+        foreach ($inquiriesInMonth as $inq) {
+            $iso = $inq->wedding_date->toDateString();
+            if ($inq->status === 'confirmed') {
+                $confirmedByIso[$iso][] = $inq;
+            } else {
+                $pendingByIso[$iso][] = $inq;
+            }
+        }
+
+        $inquiryStats = [
+            'total' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->count(),
+            'new' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'new')->count(),
+            'confirmed' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'confirmed')->count(),
+            'declined' => VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', 'declined')->count(),
+        ];
+
+        $totalUpcomingBlocked = VendorUnavailableDate::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->whereDate('date', '>=', now()->toDateString())
+            ->count();
+
+        $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
+            ? $vendor->vendor_type
+            : 'portfolio';
+
+        return view('vendor.calendar', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'ownedVendors' => Vendor::query()->where('user_id', $user->id)->orderBy('business_name')->get(['id', 'business_name']),
+            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
+            'calendarMonth' => $calendarMonth,
+            'prevMonthUrl' => route('vendor.calendar', ['month' => $calendarMonth->copy()->subMonth()->format('Y-m')]),
+            'nextMonthUrl' => route('vendor.calendar', ['month' => $calendarMonth->copy()->addMonth()->format('Y-m')]),
+            'unavailableDates' => $unavailableDates,
+            'blockedByIso' => $blockedByIso,
+            'confirmedByIso' => $confirmedByIso,
+            'pendingByIso' => $pendingByIso,
+            'inquiriesInMonth' => $inquiriesInMonth,
+            'inquiryStats' => $inquiryStats,
+            'calendarStats' => [
+                'confirmed_month' => count($confirmedByIso),
+                'pending_month' => count($pendingByIso),
+                'blocked_month' => count($blockedByIso),
+                'upcoming_blocked' => $totalUpcomingBlocked,
+            ],
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
+        ]);
+    }
+
+    /**
+     * Block a single date or contiguous date range (max 31 days) on the vendor's availability calendar.
+     */
+    public function blockDates(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+        abort_unless($vendor !== null, 403);
+
+        $ownedVendorIds = Vendor::query()
+            ->where('user_id', $user->id)
+            ->pluck('id');
+
+        $validated = $request->validate([
+            'start_date' => ['required', 'date', 'after_or_equal:today'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'reason' => ['nullable', 'string', 'max:180'],
+            'vendor_id' => ['nullable', 'integer'],
+        ], [
+            'start_date.required' => 'Please choose a start date to block.',
+            'start_date.after_or_equal' => 'You can only block today or future dates.',
+            'end_date.after_or_equal' => 'End date must be on or after the start date.',
+        ]);
+
+        $targetVendorId = isset($validated['vendor_id']) ? (int) $validated['vendor_id'] : (int) $vendor->id;
+        abort_unless($ownedVendorIds->contains($targetVendorId), 403);
+
+        $start = Carbon::parse($validated['start_date'])->startOfDay();
+        $end = ! empty($validated['end_date'])
+            ? Carbon::parse($validated['end_date'])->startOfDay()
+            : $start->copy();
+
+        if ($start->diffInDays($end) > 30) {
+            return back()
+                ->withErrors(['end_date' => 'You can block up to 31 days in one range.'])
+                ->withInput();
+        }
+
+        $reason = trim((string) ($validated['reason'] ?? ''));
+        $reasonValue = $reason !== '' ? $reason : 'Unavailable — Blocked by vendor';
+        $addedCount = 0;
+
+        DB::transaction(function () use ($targetVendorId, $start, $end, $reasonValue, $reason, &$addedCount): void {
+            $cursor = $start->copy();
+            while ($cursor->lte($end)) {
+                $dateStr = $cursor->toDateString();
+                $record = VendorUnavailableDate::query()
+                    ->where('vendor_id', $targetVendorId)
+                    ->whereDate('date', $dateStr)
+                    ->first();
+
+                if ($record === null) {
+                    VendorUnavailableDate::create([
+                        'vendor_id' => $targetVendorId,
+                        'date' => $dateStr,
+                        'reason' => $reasonValue,
+                    ]);
+                    $addedCount++;
+                } elseif ($reason !== '' && $record->reason !== $reasonValue) {
+                    $record->update(['reason' => $reasonValue]);
+                }
+
+                $cursor->addDay();
+            }
+        });
+
+        $dateSummary = $start->isSameDay($end)
+            ? $start->format('M d, Y')
+            : $start->format('M d, Y').' – '.$end->format('M d, Y');
+
+        $message = $addedCount > 0
+            ? "Blocked {$dateSummary} ({$addedCount} ".($addedCount === 1 ? 'date' : 'dates').') on your Master Booking Calendar.'
+            : "Updated block note for {$dateSummary}.";
+
+        return redirect()
+            ->route('vendor.calendar', ['month' => $start->format('Y-m')])
+            ->with('status', $message);
+    }
+
+    /**
+     * Remove a manual or scheduled date block from the vendor's calendar.
+     */
+    public function unblockDate(Request $request, VendorUnavailableDate $unavailableDate): RedirectResponse
+    {
+        $user = $request->user();
+        $ownedVendorIds = Vendor::query()
+            ->where('user_id', $user?->id)
+            ->pluck('id');
+
+        abort_unless($ownedVendorIds->contains($unavailableDate->vendor_id), 403);
+
+        $dateObj = Carbon::parse($unavailableDate->date);
+        $label = $dateObj->format('M d, Y');
+        $unavailableDate->delete();
+
+        return redirect()
+            ->route('vendor.calendar', ['month' => $dateObj->format('Y-m')])
+            ->with('status', "Unblocked {$label} — couples can now request this date.");
+    }
+
+    /**
      * Render the Portfolio & Gallery Showcase page for portfolio-based vendors.
      */
     public function portfolio(Request $request): View|RedirectResponse
