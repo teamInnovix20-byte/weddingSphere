@@ -48,6 +48,44 @@ class SecuritySettingsController extends Controller
             ->with('status', 'Password updated successfully.');
     }
 
+    /**
+     * Save the user's two-step verification channel preferences.
+     */
+    public function updateTwoFactor(Request $request): RedirectResponse
+    {
+        $user = $this->authenticatedUser($request);
+
+        $authenticator = $request->boolean('two_factor_authenticator');
+        $sms = $request->boolean('two_factor_sms');
+        $email = $request->boolean('two_factor_email');
+
+        if ($sms && blank($user->phone)) {
+            return back()
+                ->withErrors(['two_factor_sms' => 'Add a mobile phone number in your Profile before enabling Text Message verification.']);
+        }
+
+        $methods = [
+            'authenticator' => $authenticator,
+            'sms' => $sms,
+            'email' => $email,
+        ];
+
+        SecuritySettings::saveTwoFactor($user, $methods);
+
+        AccountActivityLog::recordForRequest(
+            $request,
+            $user,
+            'two_factor_updated',
+            'Two-step verification updated ('.SecuritySettings::twoFactorSummary($methods).')',
+            'Success',
+            'green',
+        );
+
+        return redirect()
+            ->route('settings.show', 'security')
+            ->with('status', 'Two-step verification settings saved.');
+    }
+
     private function authenticatedUser(Request $request): User
     {
         $user = $request->user();

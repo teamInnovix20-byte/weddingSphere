@@ -107,29 +107,68 @@
 </div>
 
 {{-- ---------- Two-step verification ---------- --}}
+@php
+    $userPhone = $user?->phone;
+    $userEmail = $user?->email;
+    $twoFactorRows = [
+        [
+            'key' => 'authenticator',
+            'field' => 'two_factor_authenticator',
+            'icon' => 'smartphone',
+            'name' => 'Authenticator App',
+            'note' => 'Time-based verification codes from an authenticator app',
+            'on' => (bool) ($twoFactor['authenticator'] ?? false),
+            'state' => ! empty($twoFactor['authenticator']) ? 'Primary' : 'Off',
+        ],
+        [
+            'key' => 'sms',
+            'field' => 'two_factor_sms',
+            'icon' => 'message',
+            'name' => 'Text Message Code',
+            'note' => $userPhone ? 'Sent to '.$userPhone : 'Add a mobile number on Profile to enable SMS codes',
+            'on' => (bool) ($twoFactor['sms'] ?? false),
+            'state' => ! empty($twoFactor['sms']) ? 'Active' : 'Off',
+        ],
+        [
+            'key' => 'email',
+            'field' => 'two_factor_email',
+            'icon' => 'mail',
+            'name' => 'Email Code',
+            'note' => $userEmail ? 'Sent to '.$userEmail : 'Sent to your primary account email',
+            'on' => (bool) ($twoFactor['email'] ?? false),
+            'state' => ! empty($twoFactor['email']) ? 'Active' : 'Off',
+        ],
+    ];
+@endphp
 <x-st-card title="Two-Step Verification" icon="shield-check" tone="green"
-           desc="An extra code when someone signs in or approves a payment.">
-    <div class="st-list">
-        @foreach ([
-            ['smartphone', 'Authenticator App',  'Codes from an authenticator app', true,  'Primary'],
-            ['message',    'Text Message Code',  'Sent to +94 77 123 4567',         true,  'Backup'],
-            ['mail',       'Email Code',         'Sent to your email',              false, 'Off'],
-        ] as [$icon, $name, $note, $on, $state])
-            <div class="pp-panel st-row">
-                <span class="st-tile"><x-pf-icon :name="$icon" :size="16" /></span>
-                <div class="st-grow">
-                    <b class="st-strong">{{ $name }}</b>
-                    <p class="pp-note">{{ $note }}</p>
-                </div>
-                <x-st-chip :tone="$on ? 'green' : 'gray'">{{ $state }}</x-st-chip>
-                <x-st-toggle :label="$name" :checked="$on" />
-            </div>
-        @endforeach
-    </div>
+           desc="Choose which verification channels protect your sign-ins and sensitive updates.">
+    <form method="POST" action="{{ route('settings.security.two-factor') }}">
+        @csrf
 
-    <div class="st-dialog-box">
-        <x-pf-icon name="gavel" :size="13" /> Payments over <b>LKR 500,000</b> need two-step verification from both of you.
-    </div>
+        <div class="st-list">
+            @foreach ($twoFactorRows as $row)
+                <div class="pp-panel st-row">
+                    <span class="st-tile"><x-pf-icon :name="$row['icon']" :size="16" /></span>
+                    <div class="st-grow">
+                        <b class="st-strong">{{ $row['name'] }}</b>
+                        <p class="pp-note">{{ $row['note'] }}</p>
+                    </div>
+                    <x-st-chip :tone="$row['on'] ? 'green' : 'gray'">{{ $row['state'] }}</x-st-chip>
+                    <x-st-toggle :name="$row['field']" :label="$row['name']" :checked="$row['on']" value="1" />
+                </div>
+            @endforeach
+        </div>
+
+        <div class="st-dialog-box">
+            <x-pf-icon name="shield-check" :size="13" /> Keep at least one backup channel active so you never lose access to your {{ $user?->role === 'vendor' ? 'vendor portal' : 'account' }}.
+        </div>
+
+        <div class="st-actions">
+            <button type="submit" class="pp-btn pp-btn--primary">
+                <x-pf-icon name="check" :size="14" /> Save Two-Step Settings
+            </button>
+        </div>
+    </form>
 </x-st-card>
 
 {{-- ---------- Recovery codes ---------- --}}

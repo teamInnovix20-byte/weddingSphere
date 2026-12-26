@@ -101,4 +101,47 @@ class SecuritySettingsTest extends TestCase
             ->assertDontSee('Today, 10:14 AM')
             ->assertDontSee('Colombo, Sri Lanka • MacBook Pro');
     }
+
+    public function test_user_can_toggle_and_persist_two_factor_settings_with_real_contact_info(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'couple.2fa@weddingsphere.lk',
+            'phone' => '+94 71 999 8877',
+            'role' => 'couple',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('settings.security.two-factor'), [
+                'two_factor_authenticator' => '1',
+                'two_factor_sms' => '1',
+            ])
+            ->assertRedirect(route('settings.show', 'security'))
+            ->assertSessionHas('status', 'Two-step verification settings saved.');
+
+        $user->refresh();
+        $this->assertTrue($user->security_settings['two_factor']['authenticator']);
+        $this->assertTrue($user->security_settings['two_factor']['sms']);
+        $this->assertFalse($user->security_settings['two_factor']['email']);
+
+        $this->actingAs($user)
+            ->get(route('settings.show', 'security'))
+            ->assertOk()
+            ->assertSee('+94 71 999 8877')
+            ->assertSee('couple.2fa@weddingsphere.lk')
+            ->assertDontSee('+94 77 123 4567');
+    }
+
+    public function test_enabling_sms_two_factor_without_phone_returns_validation_error(): void
+    {
+        $user = User::factory()->create([
+            'phone' => null,
+            'role' => 'couple',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('settings.security.two-factor'), [
+                'two_factor_sms' => '1',
+            ])
+            ->assertSessionHasErrors('two_factor_sms');
+    }
 }

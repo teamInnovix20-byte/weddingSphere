@@ -35,6 +35,8 @@ Route::middleware('auth')->group(function () {
     // Security & Credentials endpoints
     Route::post('/setting/security/password', [SecuritySettingsController::class, 'updatePassword'])
         ->name('settings.security.password');
+    Route::post('/setting/security/two-factor', [SecuritySettingsController::class, 'updateTwoFactor'])
+        ->name('settings.security.two-factor');
 });
 
 // Old URLs keep working (bookmarks and links written by other pages)
