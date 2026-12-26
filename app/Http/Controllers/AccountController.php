@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Notifications\TestNotification;
 use App\Support\NotificationPreferences;
+use App\Support\SecuritySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -30,9 +31,13 @@ class AccountController extends Controller
 
         return view('settings.index', [
             'section' => $section,
+            'user' => $user,
             'preferences' => $user instanceof User
                 ? NotificationPreferences::forUser($user)
                 : NotificationPreferences::defaults(),
+            'security' => $user instanceof User
+                ? SecuritySettings::forUser($user)
+                : SecuritySettings::defaults(),
         ]);
     }
 

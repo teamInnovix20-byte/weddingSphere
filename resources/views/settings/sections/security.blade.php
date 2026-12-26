@@ -6,18 +6,30 @@
 
     {{-- ---------- Change password ---------- --}}
     <x-st-card title="Change Password" icon="lock-keyhole" tone="wine"
-               desc="Use at least 12 characters with letters, numbers and symbols.">
-        <form data-demo="Password updated." class="pp-form-grid">
+               desc="Use at least 8 characters with letters, numbers and symbols.">
+        <form method="POST" action="{{ route('settings.security.password') }}" class="pp-form-grid">
+            @csrf
+
             <div class="pp-full">
-                <x-st-field id="pw_current" label="Current password" icon="lock" type="password"
-                            placeholder="••••••••••••" autocomplete="current-password" reveal />
+                <x-st-field id="pw_current" name="current_password" label="Current password" icon="lock" type="password"
+                            placeholder="Enter current password" autocomplete="current-password" required reveal />
+                @error('current_password')
+                    <p class="st-note" style="color: #b3262f;">{{ $message }}</p>
+                @enderror
             </div>
 
-            <x-st-field id="pw_new" label="New password" icon="lock" type="password"
-                        placeholder="••••••••••••" autocomplete="new-password" reveal />
+            <div>
+                <x-st-field id="pw_new" name="password" label="New password" icon="lock" type="password"
+                            placeholder="Enter new password" autocomplete="new-password" required reveal />
+                @error('password')
+                    <p class="st-note" style="color: #b3262f;">{{ $message }}</p>
+                @enderror
+            </div>
 
-            <x-st-field id="pw_confirm" label="Confirm new password" icon="lock" type="password"
-                        placeholder="••••••••••••" autocomplete="new-password" reveal />
+            <div>
+                <x-st-field id="pw_confirm" name="password_confirmation" label="Confirm new password" icon="lock" type="password"
+                            placeholder="Re-enter new password" autocomplete="new-password" required reveal />
+            </div>
 
             <div class="pp-full">
                 <div class="st-strength" data-strength>
@@ -27,7 +39,7 @@
             </div>
 
             <div class="pp-full st-actions">
-                <button type="button" class="pp-btn" data-toast="A strong password was suggested (demo only).">
+                <button type="button" class="pp-btn" data-suggest-password>
                     <x-pf-icon name="key" :size="14" /> Suggest a Password
                 </button>
                 <button type="submit" class="pp-btn pp-btn--primary">

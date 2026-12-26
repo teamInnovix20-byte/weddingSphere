@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccountActivityLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class SecuritySettingsTest extends TestCase
@@ -21,6 +23,49 @@ class SecuritySettingsTest extends TestCase
             ->assertSee('data-reveal="pw_new"', false)
             ->assertSee('data-reveal="pw_confirm"', false)
             ->assertSee('st-eye-show')
-            ->assertSee('st-eye-hide');
+            ->assertSee('st-eye-hide')
+            ->assertSee('data-suggest-password', false);
+    }
+
+    public function test_user_can_change_password_with_valid_current_password(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('OldPass123!'),
+            'role' => 'couple',
+        ]);
+
+        $response = $this->actingAs($user)
+            ->post(route('settings.security.password'), [
+                'current_password' => 'OldPass123!',
+                'password' => 'NewWedding99!',
+                'password_confirmation' => 'NewWedding99!',
+            ]);
+
+        $response->assertRedirect(route('settings.show', 'security'))
+            ->assertSessionHas('status', 'Password updated successfully.');
+
+        $user->refresh();
+
+        $this->assertTrue(Hash::check('NewWedding99!', $user->password));
+        $this->assertNotEmpty($user->security_settings['password_changed_at'] ?? null);
+        $this->assertSame(1, AccountActivityLog::where('user_id', $user->id)->where('event', 'password_changed')->count());
+    }
+
+    public function test_password_change_rejects_wrong_current_password_and_mismatched_confirmation(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('CurrentPass1!'),
+            'role' => 'couple',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('settings.security.password'), [
+                'current_password' => 'WrongPass1!',
+                'password' => 'NewWedding99!',
+                'password_confirmation' => 'Different99!',
+            ])
+            ->assertSessionHasErrors(['current_password', 'password']);
+
+        $this->assertTrue(Hash::check('CurrentPass1!', $user->fresh()->password));
     }
 }

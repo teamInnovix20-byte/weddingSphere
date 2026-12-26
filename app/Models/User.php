@@ -79,6 +79,7 @@ class User extends Authenticatable
         'phone',
         'profile_photo_path',
         'notification_preferences',
+        'security_settings',
     ];
 
     /**
@@ -102,6 +103,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'notification_preferences' => 'array',
+            'security_settings' => 'array',
         ];
     }
 
@@ -168,6 +170,14 @@ class User extends Authenticatable
     public function accountStatusHistories(): HasMany
     {
         return $this->hasMany(UserAccountStatusHistory::class);
+    }
+
+    /**
+     * Security & sign-in activity logs recorded for this user.
+     */
+    public function accountActivityLogs(): HasMany
+    {
+        return $this->hasMany(AccountActivityLog::class)->latest('occurred_at');
     }
 
     public function isAdmin(): bool

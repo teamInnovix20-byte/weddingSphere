@@ -194,9 +194,10 @@
             btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
         });
 
-        // 3. password strength meter (security page)
+        // 3. password strength meter + strong password generator (security page)
         var strength = document.querySelector('[data-strength]');
         var pwNew = document.getElementById('pw_new');
+        var pwConfirm = document.getElementById('pw_confirm');
         if (strength && pwNew) {
             var bars = strength.querySelector('[data-strength-bars]');
             var barsList = strength.querySelectorAll('i');
@@ -217,6 +218,41 @@
                 });
                 bars.dataset.score = String(score);
                 text.textContent = 'Strength: ' + labels[score];
+            });
+
+            // Fill both new-password fields with a cryptographically random password and reveal them
+            document.querySelectorAll('[data-suggest-password]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+                    var bytes = new Uint32Array(14);
+                    window.crypto.getRandomValues(bytes);
+                    var generated = 'Ws!';
+                    for (var i = 0; i < 11; i++) {
+                        generated += charset[bytes[i] % charset.length];
+                    }
+                    generated += String((bytes[11] % 9) + 1);
+
+                    pwNew.value = generated;
+                    if (pwConfirm) pwConfirm.value = generated;
+                    pwNew.dispatchEvent(new Event('input'));
+
+                    ['pw_new', 'pw_confirm'].forEach(function (fieldId) {
+                        var field = document.getElementById(fieldId);
+                        var toggle = document.querySelector('[data-reveal="' + fieldId + '"]');
+                        if (field && field.type === 'password') {
+                            field.type = 'text';
+                        }
+                        if (toggle) {
+                            toggle.classList.add('is-on');
+                            toggle.setAttribute('aria-pressed', 'true');
+                            toggle.setAttribute('aria-label', 'Hide password');
+                        }
+                    });
+
+                    if (window.wsToast) {
+                        window.wsToast('Strong password generated. Enter your current password to save it.');
+                    }
+                });
             });
         }
 

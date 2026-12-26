@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\SecuritySettingsController;
 use Illuminate\Support\Facades\Route;
 
 // Landing & public informational pages
@@ -30,6 +31,10 @@ Route::middleware('auth')->group(function () {
         ->name('settings.notifications.contact');
     Route::post('/setting/notifications/test', [AccountController::class, 'sendTestNotification'])
         ->name('settings.notifications.test');
+
+    // Security & Credentials endpoints
+    Route::post('/setting/security/password', [SecuritySettingsController::class, 'updatePassword'])
+        ->name('settings.security.password');
 });
 
 // Old URLs keep working (bookmarks and links written by other pages)
