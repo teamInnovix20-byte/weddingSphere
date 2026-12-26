@@ -23,7 +23,7 @@
             'title' => 'Security & Credentials',
             'lead'  => 'Manage your password and review recent account activity.',
             'chips' => [
-                ['label' => $twoFactorOn ? 'Two-step on' : 'Two-step coming later', 'tone' => $twoFactorOn ? 'green' : 'gray', 'icon' => 'shield-check'],
+                ['label' => $twoFactorOn ? 'Two-step on' : 'Two-step off', 'tone' => $twoFactorOn ? 'green' : 'gray', 'icon' => 'shield-check'],
                 ['label' => $sessionCount.' '.($sessionCount === 1 ? 'active session' : 'active sessions'), 'tone' => 'gray', 'icon' => 'monitor'],
             ],
             'actions' => [

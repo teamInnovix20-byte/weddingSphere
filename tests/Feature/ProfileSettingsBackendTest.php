@@ -236,7 +236,7 @@ class ProfileSettingsBackendTest extends TestCase
         $this->actingAs($user)
             ->get(route('settings.show', 'security'))
             ->assertOk()
-            ->assertSee('Two-step coming later')
+            ->assertSee('Two-step off')
             ->assertSee('Password changed')
             ->assertDontSee('Authenticator + SMS')
             ->assertDontSee('4F2A-91C7');

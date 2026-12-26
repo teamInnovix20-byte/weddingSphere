@@ -5,6 +5,7 @@ use App\Http\Controllers\Settings\BillingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SessionController;
+use App\Http\Controllers\Settings\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
 // Profile & Settings - one namespace: /setting/profile | /setting/{section}
@@ -26,6 +27,18 @@ Route::middleware('auth')->group(function () {
         ->name('settings.security.password');
     Route::get('/setting/security/activity/download', [SecurityController::class, 'downloadActivityLog'])
         ->name('settings.security.activity.download');
+
+    // Authenticator-app Two-Factor Authentication & Recovery Codes
+    Route::post('/setting/security/two-factor/setup', [TwoFactorController::class, 'setup'])
+        ->name('settings.security.two-factor.setup');
+    Route::delete('/setting/security/two-factor/setup', [TwoFactorController::class, 'cancelSetup'])
+        ->name('settings.security.two-factor.cancel');
+    Route::post('/setting/security/two-factor/confirm', [TwoFactorController::class, 'confirm'])
+        ->name('settings.security.two-factor.confirm');
+    Route::delete('/setting/security/two-factor', [TwoFactorController::class, 'destroy'])
+        ->name('settings.security.two-factor.destroy');
+    Route::post('/setting/security/recovery-codes/regenerate', [TwoFactorController::class, 'regenerateRecoveryCodes'])
+        ->name('settings.security.recovery-codes.regenerate');
 
     // Notification Preferences (persisted)
     Route::post('/setting/notifications/channels', [AccountController::class, 'updateNotificationChannels'])

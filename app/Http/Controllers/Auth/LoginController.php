@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnforceIdleTimeout;
 use App\Models\AccountActivity;
 use App\Models\User;
+use App\Models\UserSecuritySetting;
 use App\Services\AccountActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +89,31 @@ class LoginController extends Controller
             return back()
                 ->withErrors(['email' => $message])
                 ->onlyInput('email');
+        }
+
+        $security = UserSecuritySetting::query()->find($user->getKey());
+
+        if ($security && $security->hasTwoFactorEnabled()) {
+            $remember = $request->boolean('remember');
+            $intended = $request->session()->get('url.intended');
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            $pending = [
+                TwoFactorChallengeController::SESSION_USER_ID => $user->getKey(),
+                TwoFactorChallengeController::SESSION_REMEMBER => $remember,
+                TwoFactorChallengeController::SESSION_STARTED_AT => now()->getTimestamp(),
+            ];
+
+            if (is_string($intended) && $intended !== '') {
+                $pending['url.intended'] = $intended;
+            }
+
+            $request->session()->put($pending);
+
+            return redirect()->route('two-factor.challenge');
         }
 
         $request->session()->regenerate();
