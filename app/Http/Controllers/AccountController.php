@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Wedding;
 use App\Notifications\TestNotification;
 use App\Support\NotificationPreferences;
+use App\Support\SecuritySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -136,6 +137,12 @@ class AccountController extends Controller
     public function settings(Request $request, string $section): View
     {
         $user = $request->user();
+        $activityLogs = $user instanceof User
+            ? $user->accountActivityLogs()->limit(15)->get()
+            : collect();
+        $lastSignIn = $user instanceof User
+            ? $user->accountActivityLogs()->where('event', 'signed_in')->first()
+            : null;
 
         return view('settings.index', [
             'section' => $section,
@@ -144,6 +151,11 @@ class AccountController extends Controller
             'preferences' => $user instanceof User
                 ? NotificationPreferences::forUser($user)
                 : NotificationPreferences::defaults(),
+            'security' => $user instanceof User
+                ? SecuritySettings::forUser($user)
+                : SecuritySettings::defaults(),
+            'activityLogs' => $activityLogs,
+            'lastSignIn' => $lastSignIn,
         ]);
     }
 
