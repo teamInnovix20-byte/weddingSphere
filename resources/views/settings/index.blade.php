@@ -181,16 +181,17 @@
             });
         });
 
-        // 2. show / hide password fields
-        document.querySelectorAll('[data-reveal]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var input = document.getElementById(btn.dataset.reveal);
-                if (!input) return;
-                var hidden = input.type === 'password';
-                input.type = hidden ? 'text' : 'password';
-                btn.classList.toggle('is-on', hidden);
-                btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
-            });
+        // 2. show / hide password fields via event delegation so nested SVG clicks always toggle
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-reveal]');
+            if (!btn) return;
+            var input = document.getElementById(btn.dataset.reveal);
+            if (!input) return;
+            var hidden = input.type === 'password';
+            input.type = hidden ? 'text' : 'password';
+            btn.classList.toggle('is-on', hidden);
+            btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+            btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
         });
 
         // 3. password strength meter (security page)
