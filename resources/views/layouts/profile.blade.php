@@ -1,8 +1,6 @@
 {{--
-    Page frame for the Profile & Identity screen (matches the prototype):
-    [ left sidebar with logo ] + [ top bar + page content ]
-
-    It uses its OWN plain stylesheet (public/css/profile-page.css), so it works
+    Page frame for the Profile & Identity and Settings screens.
+    Uses its own plain stylesheet (public/css/profile-page.css), so it works
     without Tailwind and without running "npm run build".
 --}}
 <!DOCTYPE html>
@@ -20,7 +18,7 @@
 
     <link rel="stylesheet" href="{{ asset('css/profile-page.css') }}">
 
-    {{-- extra stylesheet hook for the Settings pages (nothing is pushed on Profile & Identity) --}}
+    {{-- extra stylesheet hook for the Settings pages --}}
     @stack('styles')
 </head>
 <body class="pp-body">
@@ -31,14 +29,16 @@
     <div class="pp-main">
         {{-- ============ top bar ============ --}}
         @php
-            $user = auth()->user();
-            $photo = $user?->profile_photo_url;
-            $unreadNotifications = $user ? $user->unreadNotifications()->count() : 0;
-            $notificationRoute = match ($user?->role) {
+            $authUser = auth()->user();
+            $photo = $authUser?->profile_photo_url;
+            $unreadNotifications = $authUser ? $authUser->unreadNotifications()->count() : 0;
+            $notificationRoute = match ($authUser?->role) {
                 'vendor' => 'vendor.notifications',
                 'admin' => 'admin.notifications',
                 default => 'workspace.notifications',
             };
+            $displayAccountName = $coupleNames ?? $authUser?->name ?? 'Account';
+            $roleLabel = $authUser ? $authUser->accountTypeLabel() : 'Guest';
         @endphp
         <div class="pp-top">
             <label class="pp-search">
@@ -47,9 +47,9 @@
             </label>
 
             <div class="pp-top-right">
-                <span class="pp-solvency"><x-pf-icon name="shield-check" :size="13" /> Escrow Funds Safe</span>
+                <span class="pp-solvency"><x-pf-icon name="shield-check" :size="13" /> {{ $authUser?->accountStatusLabel() ?? 'Account' }} Account</span>
                 <span class="pp-tz"><x-pf-icon name="clock" :size="14" /> Colombo time</span>
-                @if ($user && \Illuminate\Support\Facades\Route::has($notificationRoute))
+                @if ($authUser && \Illuminate\Support\Facades\Route::has($notificationRoute))
                     <a href="{{ route($notificationRoute) }}" class="pp-bell"
                        aria-label="Notifications{{ $unreadNotifications > 0 ? ' ('.$unreadNotifications.' unread)' : '' }}">
                         <x-pf-icon name="bell" :size="17" />@if ($unreadNotifications > 0)<i></i>@endif
@@ -59,15 +59,8 @@
                         <x-pf-icon name="bell" :size="17" />
                     </button>
                 @endif
-                @php
-                    $whoSubtitle = match ($user?->role) {
-                        'vendor' => 'Vendor Account',
-                        'admin' => 'Administrator',
-                        default => ($user?->email_verified_at ? 'Verified Account' : 'Couple Account'),
-                    };
-                @endphp
                 <div class="pp-who">
-                    <div class="pp-who-text">{{ $user?->name ?? 'WeddingSphere Member' }}<br>{{ $whoSubtitle }}</div>
+                    <div class="pp-who-text">{{ $displayAccountName }}<br>{{ $roleLabel }} Account</div>
                     <span class="pp-who-avatar">
                         @if ($photo)
                             <img src="{{ $photo }}" alt="Profile photo">
@@ -83,11 +76,10 @@
     </div>
 </div>
 
-{{-- small message that pops up at the bottom (used by the "demo only" buttons) --}}
+{{-- small message that pops up at the bottom (used for informational buttons) --}}
 <div id="ws-toast" role="status" aria-live="polite"></div>
 
 <script>
-    // Toast message for buttons that do not have a backend yet
     (function () {
         var toast = document.getElementById('ws-toast');
         var timer;

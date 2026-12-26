@@ -133,6 +133,54 @@ class User extends Authenticatable
     }
 
     /**
+     * Couple member rows linked to this account's weddings.
+     */
+    public function weddingMembers(): HasMany
+    {
+        return $this->hasMany(WeddingMember::class);
+    }
+
+    /**
+     * Two-factor state, idle timeout and login-alert preferences.
+     */
+    public function securitySetting(): HasOne
+    {
+        return $this->hasOne(UserSecuritySetting::class, 'user_id');
+    }
+
+    /**
+     * Security and account activity entries for this user.
+     */
+    public function accountActivities(): HasMany
+    {
+        return $this->hasMany(AccountActivity::class);
+    }
+
+    /**
+     * Saved billing and VAT details for invoices.
+     */
+    public function billingProfile(): HasOne
+    {
+        return $this->hasOne(UserBillingProfile::class, 'user_id');
+    }
+
+    /**
+     * Local platform plan subscriptions for this account.
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * Real invoices issued to this account.
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /**
      * Vendor profile owned by this user account.
      */
     public function vendor(): HasOne
@@ -243,5 +291,13 @@ class User extends Authenticatable
         $status = $this->account_status ?: self::ACCOUNT_STATUS_ACTIVE;
 
         return self::ACCOUNT_STATUS_TRANSITIONS[$status] ?? [];
+    }
+
+    /**
+     * Direct couple-to-vendor chat conversations started by this couple.
+     */
+    public function conversations(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'couple_id');
     }
 }

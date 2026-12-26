@@ -1,7 +1,8 @@
-{{-- Left menu of the Profile screen (logo + 6 links + escrow vault + back link). --}}
+{{-- Left menu of the Profile & Settings screens. --}}
 @php
     $section = request()->route('section');
     $onSettings = request()->routeIs('settings.show');
+    $sideUser = auth()->user();
 
     $items = [
         ['label' => 'Profile & Identity',       'icon' => 'id-card',      'url' => route('profile.show'),                'active' => request()->routeIs('profile.show')],
@@ -11,6 +12,12 @@
         ['label' => 'Escrow Billing & VAT',     'icon' => 'landmark',     'url' => route('settings.show', 'billing'),       'active' => $onSettings && $section === 'billing'],
         ['label' => 'Session Management',       'icon' => 'monitor',      'url' => route('settings.show', 'sessions'),      'active' => $onSettings && $section === 'sessions'],
     ];
+
+    $homeRoute = match ($sideUser?->role) {
+        'admin' => 'admin.overview',
+        'vendor' => 'vendor.dashboard',
+        default => 'workspace.overview',
+    };
 @endphp
 
 <aside class="pp-side">
@@ -22,7 +29,7 @@
 
     <nav class="pp-nav" aria-label="Profile and settings menu">
         @foreach ($items as $item)
-            <a href="{{ $item['url'] }}" @if ($item['active']) class="is-active" aria-current="page" @endif @isset($item['toast']) data-toast="{{ $item['toast'] }}" @endisset>
+            <a href="{{ $item['url'] }}" @if ($item['active']) class="is-active" aria-current="page" @endif>
                 <x-pf-icon :name="$item['icon']" :size="16" />
                 <span>{{ $item['label'] }}</span>
             </a>
@@ -32,14 +39,14 @@
     <div class="pp-side-bottom">
         <div class="pp-vault">
             <div class="pp-vault-top">
-                <span>Protected Funds</span>
-                <span class="pp-active"><i class="pp-dot"></i> Active</span>
+                <span>Online Payments</span>
+                <span class="pp-active">Coming later</span>
             </div>
-            Sampath Trust #902-88-COL
+            Escrow gateway not connected
         </div>
 
-        <a href="{{ route('portal.index') }}" class="pp-back">
-            <x-pf-icon name="store" :size="14" /> Back to Home
+        <a href="{{ \Illuminate\Support\Facades\Route::has($homeRoute) ? route($homeRoute) : route('portal.index') }}" class="pp-back">
+            <x-pf-icon name="store" :size="14" /> Back to Dashboard
         </a>
     </div>
 </aside>

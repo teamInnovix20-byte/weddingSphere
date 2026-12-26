@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\AccountActivityLog;
+use App\Http\Middleware\EnforceIdleTimeout;
+use App\Models\AccountActivity;
 use App\Models\User;
+use App\Models\UserSecuritySetting;
+use App\Notifications\LoginAlert;
+use App\Services\AccountActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +17,10 @@ use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    public function __construct(
+        private readonly AccountActivityLogger $activity,
+    ) {}
+
     /**
      * Show login page 1 (Unified Sign-In).
      */
@@ -41,18 +49,34 @@ class LoginController extends Controller
         ];
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-            // Log failed attempts against matching accounts so they surface in Recent Account Activity
-            $matchedUser = User::where('email', $credentials['email'])->first();
+            $matchedUser = User::query()->where('email', $credentials['email'])->first();
+
+            $this->activity->log(
+                $matchedUser,
+                AccountActivity::EVENT_LOGIN_FAILED,
+                ['reason' => 'credentials'],
+                status: AccountActivity::STATUS_FAILED,
+                email: $credentials['email'],
+                request: $request,
+            );
+
             if ($matchedUser instanceof User) {
-                AccountActivityLog::recordForRequest(
-                    $request,
-                    $matchedUser,
-                    'failed_sign_in',
-                    'Failed sign-in attempt',
-                    'Blocked',
-                    'red',
-                    $credentials['email'],
-                );
+                $recentFailures = AccountActivity::query()
+                    ->where('user_id', $matchedUser->getKey())
+                    ->where('event', AccountActivity::EVENT_LOGIN_FAILED)
+                    ->where('created_at', '>=', now()->subMinutes(15))
+                    ->count();
+
+                $setting = UserSecuritySetting::query()->find($matchedUser->getKey());
+                $alertsOn = $setting ? (bool) $setting->login_alerts_failed : true;
+
+                if ($alertsOn && $recentFailures >= 3 && $recentFailures % 3 === 0) {
+                    $matchedUser->notify(LoginAlert::failedAttempts(
+                        $recentFailures,
+                        AccountActivityLogger::deviceLabel($request->userAgent()) ?? 'Unknown device',
+                        (string) ($request->ip() ?? 'IP unavailable'),
+                    ));
+                }
             }
 
             return back()
@@ -64,6 +88,15 @@ class LoginController extends Controller
 
         if (! $user instanceof User || ! $user->isActive()) {
             $status = $user instanceof User ? $user->account_status : null;
+
+            $this->activity->log(
+                $user instanceof User ? $user : null,
+                AccountActivity::EVENT_LOGIN_FAILED,
+                ['reason' => $status ?? 'inactive'],
+                status: AccountActivity::STATUS_BLOCKED,
+                email: $credentials['email'],
+                request: $request,
+            );
 
             Auth::logout();
             $request->session()->invalidate();
@@ -80,16 +113,58 @@ class LoginController extends Controller
                 ->onlyInput('email');
         }
 
-        $request->session()->regenerate();
+        $security = UserSecuritySetting::query()->find($user->getKey());
 
-        AccountActivityLog::recordForRequest(
-            $request,
+        if ($security && $security->hasTwoFactorEnabled()) {
+            $remember = $request->boolean('remember');
+            $intended = $request->session()->get('url.intended');
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            $pending = [
+                TwoFactorChallengeController::SESSION_USER_ID => $user->getKey(),
+                TwoFactorChallengeController::SESSION_REMEMBER => $remember,
+                TwoFactorChallengeController::SESSION_STARTED_AT => now()->getTimestamp(),
+            ];
+
+            if (is_string($intended) && $intended !== '') {
+                $pending['url.intended'] = $intended;
+            }
+
+            $request->session()->put($pending);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
+        $deviceLabel = AccountActivityLogger::deviceLabel($request->userAgent()) ?? 'Unknown device';
+        $hasPriorLogin = AccountActivity::query()
+            ->where('user_id', $user->getKey())
+            ->where('event', AccountActivity::EVENT_LOGIN_SUCCESS)
+            ->exists();
+        $knownDevice = $hasPriorLogin && AccountActivity::query()
+            ->where('user_id', $user->getKey())
+            ->where('event', AccountActivity::EVENT_LOGIN_SUCCESS)
+            ->where('device_label', $deviceLabel)
+            ->exists();
+
+        $request->session()->regenerate();
+        $request->session()->put(EnforceIdleTimeout::SESSION_KEY, now()->getTimestamp());
+
+        $this->activity->log(
             $user,
-            'signed_in',
-            'Signed in',
-            'Success',
-            'green',
+            AccountActivity::EVENT_LOGIN_SUCCESS,
+            ['method' => 'password'],
+            request: $request,
         );
+
+        if ($hasPriorLogin && ! $knownDevice) {
+            $user->notify(LoginAlert::newDevice(
+                $deviceLabel,
+                (string) ($request->ip() ?? 'IP unavailable'),
+            ));
+        }
 
         $target = match ($user->role) {
             'admin' => route('admin.overview'),
@@ -105,6 +180,17 @@ class LoginController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $user = Auth::user();
+
+        if ($user instanceof User) {
+            $this->activity->log(
+                $user,
+                AccountActivity::EVENT_LOGOUT,
+                ['reason' => 'manual'],
+                request: $request,
+            );
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();

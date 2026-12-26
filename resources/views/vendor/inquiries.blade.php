@@ -200,6 +200,14 @@
                         <p class="text-[11px] text-muted">Send a tailored quote follow-up, schedule a consultation call, or confirm ceremony logistics.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        @if ($selectedInquiry->user_id)
+                            <a href="{{ route('vendor.messages', ['couple' => $selectedInquiry->user_id, 'inquiry' => $selectedInquiry->id]) }}"
+                               data-chat-open-couple="{{ $selectedInquiry->user_id }}"
+                               data-chat-open-inquiry="{{ $selectedInquiry->id }}"
+                               class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine px-3.5 text-[12px] font-semibold text-white transition hover:bg-wine-hover">
+                                <x-ws.icon name="message" :size="14" /> Message couple
+                            </a>
+                        @endif
                         <a href="mailto:{{ $selectedInquiry->email }}?subject={{ rawurlencode('WeddingSphere Inquiry '.$selectedInquiry->reference_code.' — '.$vendor->business_name) }}"
                            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[12px] font-semibold text-white transition hover:bg-wine">
                             <x-ws.icon name="mail" :size="14" /> Email Couple
