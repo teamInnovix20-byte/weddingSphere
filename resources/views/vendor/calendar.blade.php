@@ -309,7 +309,7 @@
                                         <p class="truncate text-[10.5px] text-muted">{{ $inq->event_venue }}</p>
                                     @endif
                                 </div>
-                                <a href="{{ route('vendor.dashboard') }}#incoming-inquiries-heading"
+                                <a href="{{ route('vendor.bookings') }}"
                                    class="shrink-0 rounded-md bg-chip px-2 py-1 text-[10px] font-semibold text-wine-dark hover:bg-wine hover:text-white transition">
                                     Review
                                 </a>

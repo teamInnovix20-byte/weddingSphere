@@ -23,8 +23,14 @@
 <div class="mx-auto max-w-[1400px] space-y-6" id="vendor-dashboard-app">
 
     @if (session('status'))
-        <div role="status" class="flex items-center gap-2 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-[12.5px] font-semibold text-success-ink">
-            <x-ws.icon name="check" :size="16" /> {{ session('status') }}
+        <div role="status" data-auto-dismiss="5000"
+             class="flex items-center justify-between gap-3 rounded-2xl border border-success-ink/20 bg-success-bg px-5 py-3.5 text-[12.5px] font-semibold text-success-ink">
+            <span class="flex items-center gap-2">
+                <x-ws.icon name="check" :size="16" /> {{ session('status') }}
+            </span>
+            <button type="button" data-dismiss-banner class="rounded-lg p-1 text-success-ink/70 hover:bg-white/60 hover:text-success-ink cursor-pointer" aria-label="Dismiss notification">
+                <x-ws.icon name="x" :size="14" />
+            </button>
         </div>
     @endif
 
@@ -116,7 +122,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <x-ws.btn variant="primary" size="md" href="{{ $vendor->vendor_type === 'portfolio' ? route('vendor.portfolio') : '#vendor-modules' }}" icon="plus">
+                <x-ws.btn variant="primary" size="md" href="{{ route('vendor.packages') }}" icon="plus">
                     Create Package
                 </x-ws.btn>
                 <x-ws.btn variant="gold" size="md" href="{{ route('vendor.calendar') }}" icon="calendar">
@@ -325,17 +331,14 @@
     @endif
 
     {{-- ================================================================
-         4. MAIN 2-COLUMN WORKSPACE (INQUIRIES + ACTIVITY | CALENDAR + SPOTLIGHT)
+         4. BALANCED 2-COLUMN WORKSPACE OVERVIEW
          ================================================================ --}}
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+    <div class="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
 
-        {{-- LEFT COLUMN --}}
-        <div class="space-y-6">
-            {{-- Booking Requests (frontend demo: shares booking status with couple pages) --}}
-            @include('vendor.partials.booking-requests')
-
-            {{-- Inquiries Awaiting Decision / Incoming Booking Inquiries --}}
-            <x-ws.card class="p-6" aria-labelledby="incoming-inquiries-heading">
+        {{-- LEFT COLUMN: Compact Inquiries Snapshot + Activity Summary --}}
+        <div class="flex flex-col gap-6">
+            {{-- Compact Recent Inquiries Preview (Full list lives on /vendor/bookings) --}}
+            <x-ws.card class="flex flex-1 flex-col p-6" aria-labelledby="incoming-inquiries-heading">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5">
                         <h2 id="incoming-inquiries-heading" class="font-serif text-[20px] font-bold text-ink">
@@ -343,127 +346,103 @@
                         </h2>
                         <x-ws.badge tone="wine">{{ $inquiryStats['new'] }} Pending</x-ws.badge>
                     </div>
-                    <div class="flex items-center gap-2 text-[11px] font-semibold">
-                        <span class="rounded-full bg-success-bg px-2.5 py-1 text-success-ink">{{ $inquiryStats['confirmed'] }} Confirmed</span>
-                        <span class="rounded-full bg-bg-soft px-2.5 py-1 text-muted">{{ $inquiryStats['total'] }} Total</span>
-                    </div>
+                    <a href="{{ route('vendor.bookings') }}"
+                       class="text-[11.5px] font-semibold text-wine-dark hover:text-wine hover:underline">
+                        View All ({{ $inquiryStats['total'] }}) &rarr;
+                    </a>
                 </div>
 
                 @if ($inquiries->isEmpty())
-                    <div class="mt-5 rounded-xl border border-dashed border-line bg-[#fbf8f6] px-5 py-8 text-center">
+                    <div class="mt-5 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-[#fbf8f6] px-5 py-8 text-center">
                         <p class="text-[13px] font-semibold text-ink">No booking inquiries received yet</p>
-                        <p class="mt-1 text-[12px] text-muted">
-                            When couples submit the booking form on your public Vendor Profile page, their request will appear here immediately.
+                        <p class="mt-1 max-w-[360px] text-[12px] text-muted">
+                            When couples submit requests on your public storefront, the latest inquiries appear here and in Booking Requests &amp; Inquiries.
                         </p>
+                        <x-ws.btn variant="outline" size="sm" href="{{ route('vendor.bookings') }}" class="mt-4">
+                            Open Booking Requests
+                        </x-ws.btn>
                     </div>
                 @else
-                    <div class="mt-5 space-y-3.5">
-                        @foreach ($inquiries as $inquiry)
+                    <div class="mt-4 space-y-3">
+                        @foreach ($inquiries->take(2) as $inquiry)
                             @php
                                 $badge = match ($inquiry->status) {
                                     'confirmed' => ['label' => 'Confirmed & Date Locked', 'tone' => 'green'],
                                     'declined' => ['label' => 'Declined', 'tone' => 'red'],
                                     default => ['label' => 'New Inquiry', 'tone' => 'gold'],
                                 };
-                                $coupleParts = preg_split('/\s+/', trim((string) $inquiry->couple_name)) ?: [];
-                                $filteredParts = array_values(array_filter($coupleParts, fn ($w) => $w !== '&' && $w !== ''));
-                                $coupleInitials = count($filteredParts) >= 2
-                                    ? strtoupper(mb_substr($filteredParts[0], 0, 1).mb_substr($filteredParts[1], 0, 1))
-                                    : strtoupper(mb_substr((string) $inquiry->couple_name, 0, 2));
                             @endphp
                             <article class="rounded-xl border border-line/80 bg-[#fffdfb] p-4 transition hover:border-wine/30">
-                                <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-                                    <div class="flex min-w-0 flex-1 items-start gap-3">
-                                        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-chip text-[12px] font-bold text-wine-dark">
-                                            {{ $coupleInitials ?: 'WS' }}
-                                        </span>
-                                        <div class="min-w-0 flex-1 space-y-1.5">
-                                            <div class="flex flex-wrap items-center gap-2">
-                                                <h3 class="text-[14.5px] font-bold text-ink">{{ $inquiry->couple_name }}</h3>
-                                                <span class="rounded bg-chip px-2 py-0.5 font-mono text-[10px] font-bold text-wine-dark">
-                                                    {{ $inquiry->reference_code ?: 'WS-INQ-#'.$inquiry->id }}
-                                                </span>
-                                                <x-ws.badge :tone="$badge['tone']">{{ $badge['label'] }}</x-ws.badge>
-                                                @if ($ownedVendorsCount > 1 && $inquiry->vendor)
-                                                    <a href="{{ route('vendors.show', $inquiry->vendor) }}"
-                                                       class="text-[11px] font-semibold text-wine underline-offset-2 hover:underline">
-                                                        {{ $inquiry->vendor->business_name }}
-                                                    </a>
-                                                @endif
-                                            </div>
-
-                                            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
-                                                <span>{{ $inquiry->email }}</span>
-                                                <span>&bull; {{ $inquiry->phone }}</span>
-                                                @if ($inquiry->wedding_date)
-                                                    <span class="font-semibold text-ink">&bull; {{ $inquiry->wedding_date->format('D, M d, Y') }}</span>
-                                                @endif
-                                                @if ($inquiry->event_venue)
-                                                    <span>&bull; {{ $inquiry->event_venue }}</span>
-                                                @endif
-                                            </p>
-
-                                            <p class="rounded-lg bg-[#fbf8f6] px-3 py-2 text-[11.5px] leading-relaxed text-[#4a3a3f]">
-                                                &ldquo;{{ $inquiry->message }}&rdquo;
-                                            </p>
+                                <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                                    <div class="min-w-0 space-y-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h3 class="text-[14px] font-bold text-ink">{{ $inquiry->couple_name }}</h3>
+                                            <span class="rounded bg-chip px-2 py-0.5 font-mono text-[10px] font-bold text-wine-dark">
+                                                {{ $inquiry->reference_code ?: 'WS-INQ-#'.$inquiry->id }}
+                                            </span>
+                                            <x-ws.badge :tone="$badge['tone']">{{ $badge['label'] }}</x-ws.badge>
                                         </div>
+                                        <p class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted">
+                                            @if ($inquiry->wedding_date)
+                                                <span class="font-semibold text-ink">{{ $inquiry->wedding_date->format('D, M d, Y') }}</span>
+                                            @endif
+                                            @if ($inquiry->event_venue)
+                                                <span>&bull; {{ $inquiry->event_venue }}</span>
+                                            @endif
+                                            @if ($inquiry->package_price !== null)
+                                                <span class="font-semibold text-wine-dark">&bull; LKR {{ number_format((float) $inquiry->package_price) }}</span>
+                                            @endif
+                                        </p>
                                     </div>
 
-                                    <div class="flex shrink-0 flex-col justify-between gap-2.5 border-t border-line/60 pt-3 lg:w-[220px] lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
-                                        <div>
-                                            @if ($inquiry->package_price !== null)
-                                                <p class="font-serif text-[17px] font-bold text-wine-dark">
-                                                    LKR {{ number_format((float) $inquiry->package_price) }}
-                                                </p>
-                                                <p class="text-[10.5px] text-muted">
-                                                    20% Deposit: LKR {{ number_format((float) $inquiry->deposit_amount) }}
-                                                </p>
-                                            @endif
-                                            <span class="mt-1 inline-block rounded-full bg-bg-soft px-2 py-0.5 text-[10px] font-semibold text-ink">
-                                                {{ $inquiry->package_name ?: ($inquiry->package_tier ? $inquiry->package_tier.' Package' : 'Signature Package') }}
-                                            </span>
-                                        </div>
+                                    <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                                        @if ($inquiry->status !== 'confirmed')
+                                            <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg bg-wine-dark px-2.5 text-[11px] font-semibold text-white transition hover:bg-wine cursor-pointer">
+                                                    <x-ws.icon name="check" :size="12" /> Confirm &amp; Lock Date
+                                                </button>
+                                            </form>
+                                        @endif
 
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            @if ($inquiry->status !== 'confirmed')
-                                                <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <input type="hidden" name="status" value="confirmed">
-                                                    <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg bg-wine-dark px-3 text-[11px] font-semibold text-white transition hover:bg-wine">
-                                                        <x-ws.icon name="check" :size="12" /> Confirm &amp; Lock Date
-                                                    </button>
-                                                </form>
-                                            @endif
-
-                                            @if ($inquiry->status !== 'declined')
-                                                <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <input type="hidden" name="status" value="declined">
-                                                    <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-3 text-[11px] font-semibold text-muted transition hover:border-[#b3303f]/40 hover:text-[#b3303f]">
-                                                        Decline
-                                                    </button>
-                                                </form>
-                                            @endif
-                                        </div>
+                                        @if ($inquiry->status !== 'declined')
+                                            <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="status" value="declined">
+                                                <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[11px] font-semibold text-muted transition hover:border-[#b3303f]/40 hover:text-[#b3303f] cursor-pointer">
+                                                    Decline
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </div>
                             </article>
                         @endforeach
                     </div>
+
+                    @if ($inquiries->count() > 2)
+                        <p class="mt-3 text-right text-[11px] text-muted">
+                            Showing latest 2 of {{ $inquiryStats['total'] }} inquiries &bull;
+                            <a href="{{ route('vendor.bookings') }}" class="font-semibold text-wine-dark hover:underline">Manage all &rarr;</a>
+                        </p>
+                    @endif
                 @endif
             </x-ws.card>
 
-            {{-- Live Activity & Escrow Updates --}}
+            {{-- Compact Live Activity & Escrow Snapshot (Full reviews on /vendor/reviews) --}}
             <x-ws.card class="p-6" id="live-activity">
                 <div class="flex items-center justify-between">
-                    <h2 class="font-serif text-[20px] font-bold text-ink">Live Activity &amp; Escrow Updates</h2>
-                    <span class="text-[10.5px] font-semibold text-muted-2">Real-time Feed</span>
+                    <h2 class="font-serif text-[20px] font-bold text-ink">Live Activity &amp; Escrow Summary</h2>
+                    <a href="{{ route('vendor.reviews') }}" class="text-[11px] font-semibold text-wine-dark hover:underline">
+                        Reviews &amp; Reputation &rarr;
+                    </a>
                 </div>
 
                 <div class="mt-4 divide-y divide-line/60">
-                    <div class="flex items-start gap-3 py-3">
+                    <div class="flex items-start gap-3 py-2.5">
                         <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-success-bg text-success-ink">
                             <x-ws.icon name="wallet" :size="15" />
                         </span>
@@ -478,37 +457,26 @@
                         </div>
                     </div>
 
-                    @forelse ($recentReviews as $review)
-                        <div class="flex items-start gap-3 py-3">
-                            <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-gold-bg text-gold-ink">
-                                <x-ws.icon name="star" :size="15" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center justify-between gap-2">
-                                    <strong class="text-[12.5px] font-semibold text-ink">New {{ number_format((float) $review->rating, 1) }}&#9733; Verified Couple Review</strong>
-                                    <span class="text-[10.5px] text-muted-2">{{ $review->created_at?->diffForHumans() }}</span>
-                                </div>
-                                <p class="mt-0.5 text-[11.5px] italic text-muted">&ldquo;{{ $review->body }}&rdquo;</p>
-                                <p class="mt-0.5 text-[10.5px] font-medium text-ink">&mdash; {{ $review->couple_name }} ({{ $review->event_meta }})</p>
+                    <div class="flex items-start gap-3 pt-2.5">
+                        <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-gold-bg text-gold-ink">
+                            <x-ws.icon name="message" :size="15" />
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <strong class="text-[12.5px] font-semibold text-ink">Client Messaging &amp; Reputation</strong>
+                                <a href="{{ route('vendor.inquiries') }}" class="text-[10.5px] font-semibold text-wine-dark hover:underline">Open Chat &rarr;</a>
                             </div>
+                            <p class="mt-0.5 text-[11.5px] text-muted">
+                                {{ $inquiryStats['total'] }} total client inquiry thread(s) &bull; {{ number_format((float) $vendor->rating, 2) }}&#9733; rating ({{ $vendor->reviews_count }} reviews).
+                            </p>
                         </div>
-                    @empty
-                        <div class="flex items-start gap-3 py-3">
-                            <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-gold-bg text-gold-ink">
-                                <x-ws.icon name="star" :size="15" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <strong class="text-[12.5px] font-semibold text-ink">Verified Couple Reviews Ready</strong>
-                                <p class="mt-0.5 text-[11.5px] text-muted">Verified couple testimonials appear here automatically once events conclude.</p>
-                            </div>
-                        </div>
-                    @endforelse
+                    </div>
                 </div>
             </x-ws.card>
         </div>
 
-        {{-- RIGHT COLUMN --}}
-        <div class="space-y-6">
+        {{-- RIGHT COLUMN: Calendar + Active Profile Spotlight (aligned height) --}}
+        <div class="flex flex-col gap-6">
             {{-- Master Availability Mini Calendar --}}
             <x-ws.card class="p-5" id="master-availability">
                 <div class="flex items-center justify-between">
@@ -556,14 +524,14 @@
                 </div>
             </x-ws.card>
 
-            {{-- Active Profile Spotlight --}}
-            <x-ws.card class="overflow-hidden">
-                <div class="relative h-[160px] bg-gradient-to-br from-[#a9808a] via-[#7d3b50] to-[#5c132e] p-4 text-white">
+            {{-- Active Profile Spotlight (flex-1 aligns bottom edge cleanly with Left Column) --}}
+            <x-ws.card class="flex flex-1 flex-col overflow-hidden">
+                <div class="relative min-h-[175px] flex-1 bg-gradient-to-br from-[#a9808a] via-[#7d3b50] to-[#5c132e] p-5 text-white">
                     @if ($vendor->cover_image_url)
                         <img src="{{ $vendor->cover_image_url }}" alt="{{ $vendor->business_name }}" class="absolute inset-0 size-full object-cover">
                     @endif
-                    <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_30%,rgba(42,26,31,.85)_100%)]"></div>
-                    <div class="relative z-10 flex h-full flex-col justify-between">
+                    <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_25%,rgba(42,26,31,.88)_100%)]"></div>
+                    <div class="relative z-10 flex h-full flex-col justify-between gap-4">
                         <div class="flex items-center justify-between">
                             <span class="rounded-full bg-white/20 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[.06em] backdrop-blur-xs">
                                 Active Profile Spotlight
@@ -575,7 +543,8 @@
                         </div>
                         <div>
                             <span class="text-[9.5px] font-bold uppercase tracking-[.08em] text-gold-bg">{{ $categoryLabel }}</span>
-                            <h3 class="font-serif text-[18px] font-semibold leading-tight">{{ $vendor->business_name }}</h3>
+                            <h3 class="font-serif text-[19px] font-semibold leading-tight">{{ $vendor->business_name }}</h3>
+                            <p class="mt-1 text-[11px] text-white/80">{{ $locationTitle }} &bull; Starting from LKR {{ number_format((float) $vendor->starting_price) }}</p>
                         </div>
                     </div>
                 </div>

@@ -4,6 +4,8 @@ use App\Http\Controllers\Auth\VendorRegistrationController;
 use App\Http\Controllers\ExploreVendorsController;
 use App\Http\Controllers\VendorDashboardController;
 use App\Http\Controllers\VendorNotificationController;
+use App\Http\Controllers\VendorPackageController;
+use App\Http\Controllers\VendorRentalInventoryController;
 use Illuminate\Support\Facades\Route;
 
 // Public vendor directory & interactive endpoints
@@ -28,6 +30,15 @@ Route::post('/vendor/calendar/block', [VendorDashboardController::class, 'blockD
 Route::delete('/vendor/calendar/{unavailableDate}', [VendorDashboardController::class, 'unblockDate'])
     ->middleware('auth')
     ->name('vendor.calendar.unblock');
+Route::get('/vendor/bookings', [VendorDashboardController::class, 'bookings'])
+    ->middleware('auth')
+    ->name('vendor.bookings');
+Route::get('/vendor/inquiries', [VendorDashboardController::class, 'clientInquiries'])
+    ->middleware('auth')
+    ->name('vendor.inquiries');
+Route::get('/vendor/reviews', [VendorDashboardController::class, 'reviews'])
+    ->middleware('auth')
+    ->name('vendor.reviews');
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');
@@ -43,6 +54,43 @@ Route::patch('/vendor/notifications/{notification}/read', [VendorNotificationCon
 Route::post('/vendor/notifications/{notification}/open', [VendorNotificationController::class, 'open'])
     ->middleware('auth')
     ->name('vendor.notifications.open');
+
+// Equipment & Rental Inventory module — restricted server-side to rental.vendor@weddingsphere.lk
+Route::middleware(['auth', 'rental.vendor'])->group(function (): void {
+    Route::get('/vendor/rental', [VendorRentalInventoryController::class, 'index'])->name('vendor.rental');
+    Route::get('/vendor/rental/export', [VendorRentalInventoryController::class, 'exportInventory'])->name('vendor.rental.export');
+
+    Route::post('/vendor/rental/categories', [VendorRentalInventoryController::class, 'storeCategory'])->name('vendor.rental.categories.store');
+    Route::put('/vendor/rental/categories/{category}', [VendorRentalInventoryController::class, 'updateCategory'])->name('vendor.rental.categories.update');
+    Route::delete('/vendor/rental/categories/{category}', [VendorRentalInventoryController::class, 'destroyCategory'])->name('vendor.rental.categories.destroy');
+
+    Route::post('/vendor/rental/equipment', [VendorRentalInventoryController::class, 'storeEquipment'])->name('vendor.rental.equipment.store');
+    Route::put('/vendor/rental/equipment/{equipment}', [VendorRentalInventoryController::class, 'updateEquipment'])->name('vendor.rental.equipment.update');
+    Route::patch('/vendor/rental/equipment/{equipment}/restore', [VendorRentalInventoryController::class, 'restoreEquipment'])->name('vendor.rental.equipment.restore');
+    Route::delete('/vendor/rental/equipment/{equipment}', [VendorRentalInventoryController::class, 'destroyEquipment'])->name('vendor.rental.equipment.destroy');
+
+    Route::post('/vendor/rental/maintenance', [VendorRentalInventoryController::class, 'storeMaintenance'])->name('vendor.rental.maintenance.store');
+    Route::patch('/vendor/rental/maintenance/{log}', [VendorRentalInventoryController::class, 'updateMaintenance'])->name('vendor.rental.maintenance.update');
+
+    Route::post('/vendor/rental/packages', [VendorRentalInventoryController::class, 'storePackage'])->name('vendor.rental.packages.store');
+    Route::put('/vendor/rental/packages/{package}', [VendorRentalInventoryController::class, 'updatePackage'])->name('vendor.rental.packages.update');
+    Route::delete('/vendor/rental/packages/{package}', [VendorRentalInventoryController::class, 'destroyPackage'])->name('vendor.rental.packages.destroy');
+
+    Route::post('/vendor/rental/reservations', [VendorRentalInventoryController::class, 'storeReservation'])->name('vendor.rental.reservations.store');
+    Route::put('/vendor/rental/reservations/{reservation}', [VendorRentalInventoryController::class, 'updateReservation'])->name('vendor.rental.reservations.update');
+    Route::patch('/vendor/rental/reservations/{reservation}/status', [VendorRentalInventoryController::class, 'updateReservationStatus'])->name('vendor.rental.reservations.status');
+    Route::post('/vendor/rental/reservations/expire-holds', [VendorRentalInventoryController::class, 'expireOverdueHolds'])->name('vendor.rental.reservations.expire-holds');
+
+    Route::patch('/vendor/rental/preparation/{item}', [VendorRentalInventoryController::class, 'updatePreparation'])->name('vendor.rental.preparation.update');
+
+    Route::post('/vendor/rental/delivery-zones', [VendorRentalInventoryController::class, 'storeDeliveryZone'])->name('vendor.rental.delivery-zones.store');
+    Route::put('/vendor/rental/delivery-zones/{zone}', [VendorRentalInventoryController::class, 'updateDeliveryZone'])->name('vendor.rental.delivery-zones.update');
+    Route::patch('/vendor/rental/delivery-zones/{zone}/toggle', [VendorRentalInventoryController::class, 'toggleDeliveryZone'])->name('vendor.rental.delivery-zones.toggle');
+    Route::delete('/vendor/rental/delivery-zones/{zone}', [VendorRentalInventoryController::class, 'destroyDeliveryZone'])->name('vendor.rental.delivery-zones.destroy');
+
+    Route::put('/vendor/rental/delivery-settings', [VendorRentalInventoryController::class, 'updateDeliverySettings'])->name('vendor.rental.delivery-settings.update');
+    Route::post('/vendor/rental/delivery-estimate', [VendorRentalInventoryController::class, 'estimateDelivery'])->name('vendor.rental.delivery-estimate');
+});
 Route::get('/vendor/portfolio', [VendorDashboardController::class, 'portfolio'])
     ->middleware('auth')
     ->name('vendor.portfolio');
@@ -73,6 +121,21 @@ Route::patch('/vendor/portfolio/batch', [VendorDashboardController::class, 'batc
 Route::delete('/vendor/portfolio/sample', [VendorDashboardController::class, 'deletePortfolioSample'])
     ->middleware('auth')
     ->name('vendor.portfolio.sample.destroy');
+Route::get('/vendor/packages', [VendorPackageController::class, 'index'])
+    ->middleware('auth')
+    ->name('vendor.packages');
+Route::post('/vendor/packages', [VendorPackageController::class, 'store'])
+    ->middleware('auth')
+    ->name('vendor.packages.store');
+Route::patch('/vendor/packages/{package}', [VendorPackageController::class, 'update'])
+    ->middleware('auth')
+    ->name('vendor.packages.update');
+Route::patch('/vendor/packages/{package}/toggle', [VendorPackageController::class, 'toggle'])
+    ->middleware('auth')
+    ->name('vendor.packages.toggle');
+Route::delete('/vendor/packages/{package}', [VendorPackageController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('vendor.packages.destroy');
 Route::post('/vendor/applications/{application}/documents', [VendorDashboardController::class, 'uploadVerificationDocument'])
     ->middleware('auth')
     ->name('vendor.application.documents.store');

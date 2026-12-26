@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Vendor Portal — WeddingSphere')</title>
 
     <link rel="icon" href="{{ asset('images/logo.png') }}" type="image/png">
@@ -192,6 +193,7 @@
             document.querySelectorAll('[data-auto-dismiss]').forEach(function (banner) {
                 var delay = parseInt(banner.getAttribute('data-auto-dismiss') || '5000', 10);
                 if (isNaN(delay) || delay <= 0) delay = 5000;
+
                 var dismissed = false;
                 function dismissBanner() {
                     if (dismissed) return;
@@ -199,8 +201,11 @@
                     banner.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
                     banner.style.opacity = '0';
                     banner.style.transform = 'translateY(-6px)';
-                    setTimeout(function () { banner.remove(); }, 360);
+                    setTimeout(function () {
+                        banner.remove();
+                    }, 360);
                 }
+
                 var timer = setTimeout(dismissBanner, delay);
                 var closeBtn = banner.querySelector('[data-dismiss-banner]');
                 if (closeBtn) {
