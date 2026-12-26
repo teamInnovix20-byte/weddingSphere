@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\SecuritySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -84,6 +85,60 @@ class SecuritySettingsController extends Controller
         return redirect()
             ->route('settings.show', 'security')
             ->with('status', 'Two-step verification settings saved.');
+    }
+
+    /**
+     * Replace the user's recovery codes with 10 newly generated backup codes.
+     */
+    public function regenerateRecoveryCodes(Request $request): RedirectResponse
+    {
+        $user = $this->authenticatedUser($request);
+
+        SecuritySettings::regenerateRecoveryCodes($user);
+
+        AccountActivityLog::recordForRequest(
+            $request,
+            $user,
+            'recovery_codes_regenerated',
+            'Recovery codes regenerated',
+            'Success',
+            'green',
+        );
+
+        return redirect()
+            ->route('settings.show', 'security')
+            ->with('status', '10 new recovery codes created. Save them somewhere safe.');
+    }
+
+    /**
+     * Download the user's active recovery codes as a plain-text backup file.
+     */
+    public function downloadRecoveryCodes(Request $request): Response
+    {
+        $user = $this->authenticatedUser($request);
+        $settings = SecuritySettings::forUser($user);
+        $codes = $settings['recovery_codes'] ?? [];
+
+        if (count($codes) === 0) {
+            $codes = SecuritySettings::regenerateRecoveryCodes($user);
+        }
+
+        $lines = [
+            'WeddingSphere Recovery Codes',
+            'Account: '.$user->email,
+            'Generated: '.now()->timezone(SecuritySettings::TIMEZONE)->format('d M Y, g:i A').' (Colombo time)',
+            str_repeat('-', 40),
+        ];
+
+        foreach ($codes as $entry) {
+            $status = ! empty($entry['used']) ? ' (USED)' : '';
+            $lines[] = $entry['code'].$status;
+        }
+
+        return response(implode("\n", $lines)."\n", 200, [
+            'Content-Type' => 'text/plain; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="weddingsphere-recovery-codes.txt"',
+        ]);
     }
 
     private function authenticatedUser(Request $request): User

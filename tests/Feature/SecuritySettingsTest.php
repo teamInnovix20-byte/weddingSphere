@@ -144,4 +144,35 @@ class SecuritySettingsTest extends TestCase
             ])
             ->assertSessionHasErrors('two_factor_sms');
     }
+
+    public function test_user_can_regenerate_view_and_download_real_recovery_codes(): void
+    {
+        $user = User::factory()->create(['role' => 'couple']);
+
+        $this->actingAs($user)
+            ->post(route('settings.security.recovery-codes.regenerate'))
+            ->assertRedirect(route('settings.show', 'security'))
+            ->assertSessionHas('status');
+
+        $user->refresh();
+        $codes = $user->security_settings['recovery_codes'] ?? [];
+        $this->assertCount(10, $codes);
+
+        $firstCode = $codes[0]['code'];
+
+        $this->actingAs($user)
+            ->get(route('settings.show', 'security'))
+            ->assertOk()
+            ->assertSee($firstCode)
+            ->assertSee('10 unused codes')
+            ->assertDontSee('4F2A-91C7')
+            ->assertDontSee('12 Aug 2026');
+
+        $download = $this->actingAs($user)
+            ->get(route('settings.security.recovery-codes.download'));
+
+        $download->assertOk()
+            ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
+            ->assertSee($firstCode);
+    }
 }

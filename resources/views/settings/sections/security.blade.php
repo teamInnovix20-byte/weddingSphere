@@ -173,25 +173,43 @@
 
 {{-- ---------- Recovery codes ---------- --}}
 <x-st-card title="Recovery Codes" icon="lock-keyhole" tone="wine"
-           desc="Use these if you cannot sign in.">
-    <x-slot:aside>
-        <button type="button" class="pp-btn" data-toast="Recovery codes copied (demo only).">
-            <x-pf-icon name="download" :size="14" /> Download
-        </button>
-    </x-slot:aside>
+           desc="Use these single-use codes if you cannot access your primary verification channel.">
+    @if (count($codes) > 0)
+        <x-slot:aside>
+            <a href="{{ route('settings.security.recovery-codes.download') }}" class="pp-btn">
+                <x-pf-icon name="download" :size="14" /> Download
+            </a>
+        </x-slot:aside>
 
-    <div class="st-codes">
-        @foreach (['4F2A-91C7', '8B03-D5E1', '7C64-A20F', '1E9D-63B8', '5A72-CC04', '9D18-7E3A'] as $code)
-            <code class="st-code">{{ $code }}</code>
-        @endforeach
-    </div>
+        <div class="st-codes">
+            @foreach ($codes as $entry)
+                <code class="st-code" @if (! empty($entry['used'])) style="opacity: .45; text-decoration: line-through;" @endif>{{ $entry['code'] }}</code>
+            @endforeach
+        </div>
 
-    <div class="st-actions st-actions--split">
-        <p class="st-note">4 unused codes • updated 12 Aug 2026</p>
-        <button type="button" class="st-link-btn" data-open-dialog="regenerateCodes">
-            <x-pf-icon name="swap" :size="13" /> Create New Codes
-        </button>
-    </div>
+        <div class="st-actions st-actions--split">
+            <p class="st-note">
+                {{ $unusedCodesCount }} unused {{ \Illuminate\Support\Str::plural('code', $unusedCodesCount) }} • updated {{ \App\Support\SecuritySettings::formatColomboDate($security['recovery_codes_generated_at'] ?? null, 'recently') }}
+            </p>
+            <button type="button" class="st-link-btn" data-open-dialog="regenerateCodes">
+                <x-pf-icon name="swap" :size="13" /> Create New Codes
+            </button>
+        </div>
+    @else
+        <div class="pp-panel" style="margin-top: 14px;">
+            <p class="pp-val">No recovery codes generated yet</p>
+            <p class="pp-note" style="margin-top: 4px;">Generate 10 one-time backup codes so you can recover access if you lose your phone or authenticator app.</p>
+        </div>
+
+        <div class="st-actions">
+            <form method="POST" action="{{ route('settings.security.recovery-codes.regenerate') }}">
+                @csrf
+                <button type="submit" class="pp-btn pp-btn--primary">
+                    <x-pf-icon name="key" :size="14" /> Generate 10 Recovery Codes
+                </button>
+            </form>
+        </div>
+    @endif
 </x-st-card>
 
 {{-- ---------- Recent account activity ---------- --}}
@@ -228,11 +246,12 @@
 
 {{-- ============ pop-up windows ============ --}}
 <dialog id="regenerateCodes" class="pp-dialog">
-    <form data-demo="New recovery codes created (demo only).">
+    <form method="POST" action="{{ route('settings.security.recovery-codes.regenerate') }}">
+        @csrf
         <div class="pp-dialog-head">
             <div>
                 <h2>Create new recovery codes?</h2>
-                <p>All 10 old codes will stop working.</p>
+                <p>All previous recovery codes will stop working immediately.</p>
             </div>
             <button type="button" class="pp-x" data-close-dialog aria-label="Close"><x-pf-icon name="x" :size="16" /></button>
         </div>

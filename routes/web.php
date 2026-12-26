@@ -37,6 +37,10 @@ Route::middleware('auth')->group(function () {
         ->name('settings.security.password');
     Route::post('/setting/security/two-factor', [SecuritySettingsController::class, 'updateTwoFactor'])
         ->name('settings.security.two-factor');
+    Route::post('/setting/security/recovery-codes/regenerate', [SecuritySettingsController::class, 'regenerateRecoveryCodes'])
+        ->name('settings.security.recovery-codes.regenerate');
+    Route::get('/setting/security/recovery-codes/download', [SecuritySettingsController::class, 'downloadRecoveryCodes'])
+        ->name('settings.security.recovery-codes.download');
 });
 
 // Old URLs keep working (bookmarks and links written by other pages)
