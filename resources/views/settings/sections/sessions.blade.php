@@ -1,149 +1,177 @@
 {{-- ================================================================
-     SESSION MANAGEMENT
+     SESSION MANAGEMENT (database-backed sessions & preferences)
      ================================================================ --}}
+
+@php
+    $sessions = $sessions ?? [];
+    $signInHistory = $signInHistory ?? collect();
+    $security = $security ?? app(\App\Services\AccountSettingsService::class)->securitySettings(auth()->user());
+    $otherCount = collect($sessions)->where('is_current', false)->count();
+    $idleOptions = \App\Models\UserSecuritySetting::IDLE_TIMEOUT_OPTIONS;
+@endphp
 
 {{-- ---------- Signed-in devices ---------- --}}
 <x-st-card title="Signed-in Devices" icon="monitor" tone="wine"
-           desc="If you see a device you do not know, sign it out and change your password.">
+           desc="Active browser sessions stored in the database. Sign out any device you do not recognise.">
     <x-slot:aside>
-        <x-st-chip tone="gray">3 of 5 devices</x-st-chip>
+        <x-st-chip tone="gray">{{ count($sessions) }} {{ count($sessions) === 1 ? 'session' : 'sessions' }}</x-st-chip>
     </x-slot:aside>
 
     <div class="st-list">
-        @foreach ([
-            ['laptop',     "Julian's MacBook Pro • Safari",          'Colombo • Active now',   true],
-            ['smartphone', "Claire's iPhone 15 • App",               'Colombo • 2 hours ago',  false],
-            ['laptop',     'Windows PC • Chrome',                    'Kandy • 3 days ago',     false],
-        ] as [$icon, $device, $where, $current])
-            <div class="pp-panel st-row {{ $current ? 'st-current' : '' }}">
-                <span class="st-tile {{ $current ? 'st-tile--green' : '' }}"><x-pf-icon :name="$icon" :size="16" /></span>
+        @forelse ($sessions as $item)
+            <div class="pp-panel st-row {{ $item['is_current'] ? 'st-current' : '' }}">
+                <span class="st-tile {{ $item['is_current'] ? 'st-tile--green' : '' }}"><x-pf-icon :name="$item['icon']" :size="16" /></span>
                 <div class="st-grow">
                     <div class="st-device-name">
-                        <b>{{ $device }}</b>
-                        @if ($current)
+                        <b>{{ $item['label'] }}</b>
+                        @if ($item['is_current'])
                             <x-st-chip tone="green">This device</x-st-chip>
                         @endif
                     </div>
-                    <p class="pp-note">{{ $where }}</p>
+                    <p class="pp-note">
+                        {{ $item['ip_address'] }} •
+                        {{ $item['is_current'] ? 'Active now' : ($item['last_activity'] ? $item['last_activity']->diffForHumans() : 'Last active unknown') }}
+                    </p>
                 </div>
 
-                @unless ($current)
+                @unless ($item['is_current'])
                     <button type="button" class="st-danger-btn"
-                            data-open-dialog="signOutDevice" data-confirm="{{ $device }}">Sign out</button>
+                            data-open-dialog="signOutDevice"
+                            data-confirm="{{ $item['label'] }}"
+                            data-form-action="{{ route('settings.sessions.destroy', $item['id']) }}">Sign out</button>
                 @endunless
             </div>
-        @endforeach
+        @empty
+            <div class="pp-panel">
+                <p class="pp-note">No database-backed sessions were found for this account.</p>
+            </div>
+        @endforelse
     </div>
 
     <div class="st-actions st-actions--split">
-        <p class="st-note">Devices sign out automatically after 30 days of no activity.</p>
+        <p class="st-note">Sessions automatically expire after {{ $idleOptions[(int) $security->idle_timeout_minutes] ?? ($security->idle_timeout_minutes.' min') }} of inactivity.</p>
     </div>
 </x-st-card>
 
-<div class="st-cols-2">
+<form method="POST" action="{{ route('settings.sessions.preferences') }}">
+    @csrf
+    <div class="st-cols-2">
 
-    {{-- ---------- Session security ---------- --}}
-    <x-st-card title="Session Security" icon="lock" tone="green"
-               desc="Set how long you stay signed in.">
-        <form data-demo="Session settings saved (demo only - backend comes later)." class="pp-form-grid">
-            <div class="pp-full">
-                <label for="session_idle">Sign out after inactivity</label>
-                <div class="pp-field">
-                    <x-pf-icon name="clock" :size="15" />
-                    <select id="session_idle" name="session_idle">
-                        <option>15 minutes</option>
-                        <option selected>30 minutes</option>
-                        <option>1 hour</option>
-                        <option>4 hours</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="pp-full st-list">
-                <div class="pp-panel st-row">
-                    <div class="st-grow">
-                        <b class="st-strong">Ask for password for payments</b>
-                        <p class="pp-note">Even on this device</p>
+        {{-- ---------- Session security ---------- --}}
+        <x-st-card title="Session Security" icon="lock" tone="green"
+                   desc="Set how long your account stays signed in when idle.">
+            <div class="pp-form-grid">
+                <div class="pp-full">
+                    <label for="idle_timeout_minutes">Sign out after inactivity</label>
+                    <div class="pp-field">
+                        <x-pf-icon name="clock" :size="15" />
+                        <select id="idle_timeout_minutes" name="idle_timeout_minutes">
+                            @foreach ($idleOptions as $minutes => $label)
+                                <option value="{{ $minutes }}" @selected((int) old('idle_timeout_minutes', $security->idle_timeout_minutes) === $minutes)>{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
-                    <x-st-toggle label="Ask for password for payments" :checked="true" />
+                </div>
+
+                <div class="pp-full st-list">
+                    <div class="pp-panel st-row">
+                        <div class="st-grow">
+                            <b class="st-strong">Ask for password for payments</b>
+                            <p class="pp-note">Saved for when the payment gateway is enabled</p>
+                        </div>
+                        <x-st-toggle name="require_password_for_payments" value="1"
+                                     label="Ask for password for payments"
+                                     :checked="(bool) $security->require_password_for_payments" />
+                    </div>
+                </div>
+
+                <div class="pp-full st-actions">
+                    <button type="submit" class="pp-btn pp-btn--primary">Save Settings</button>
+                </div>
+            </div>
+        </x-st-card>
+
+        {{-- ---------- Login alerts ---------- --}}
+        <x-st-card title="Login Alerts" icon="bell" tone="wine"
+                   desc="Preferences are saved now. External email and WhatsApp delivery are not connected yet.">
+            <div class="st-list">
+                <div class="pp-panel st-row">
+                    <span class="st-tile"><x-pf-icon name="mail" :size="16" /></span>
+                    <div class="st-grow">
+                        <b class="st-strong">Email alert</b>
+                        <p class="pp-note">{{ $user->email ?? auth()->user()->email }} • delivery coming later</p>
+                    </div>
+                    <x-st-toggle name="login_alerts_email" value="1"
+                                 label="Email login alerts"
+                                 :checked="(bool) $security->login_alerts_email" />
+                </div>
+
+                <div class="pp-panel st-row">
+                    <span class="st-tile"><x-pf-icon name="message" :size="16" /></span>
+                    <div class="st-grow">
+                        <b class="st-strong">WhatsApp alert</b>
+                        <p class="pp-note">Delivery not connected yet</p>
+                    </div>
+                    <x-st-toggle name="login_alerts_whatsapp" value="1"
+                                 label="WhatsApp login alerts"
+                                 :checked="(bool) $security->login_alerts_whatsapp" />
+                </div>
+
+                <div class="pp-panel st-row">
+                    <span class="st-tile"><x-pf-icon name="shield-check" :size="16" /></span>
+                    <div class="st-grow">
+                        <b class="st-strong">Failed sign-in warnings</b>
+                        <p class="pp-note">Saved for future alert delivery</p>
+                    </div>
+                    <x-st-toggle name="login_alerts_failed" value="1"
+                                 label="Failed sign-in warnings"
+                                 :checked="(bool) $security->login_alerts_failed" />
                 </div>
             </div>
 
-            <div class="pp-full st-actions">
-                <button type="submit" class="pp-btn pp-btn--primary">Save Settings</button>
+            <div class="st-actions" style="margin-top: 12px;">
+                <button type="submit" class="pp-btn">Save Alert Preferences</button>
             </div>
-        </form>
-    </x-st-card>
-
-    {{-- ---------- Login alerts ---------- --}}
-    <x-st-card title="Login Alerts" icon="bell" tone="wine"
-               desc="Get a message when a new device signs in.">
-        <div class="st-list">
-            <div class="pp-panel st-row">
-                <span class="st-tile"><x-pf-icon name="mail" :size="16" /></span>
-                <div class="st-grow">
-                    <b class="st-strong">Email alert</b>
-                    <p class="pp-note">claire.s@luxuryweddings.lk</p>
-                </div>
-                <x-st-toggle label="Email login alerts" :checked="true" />
-            </div>
-
-            <div class="pp-panel st-row">
-                <span class="st-tile"><x-pf-icon name="message" :size="16" /></span>
-                <div class="st-grow">
-                    <b class="st-strong">WhatsApp alert</b>
-                    <p class="pp-note">+94 77 123 4567</p>
-                </div>
-                <x-st-toggle label="WhatsApp login alerts" :checked="true" />
-            </div>
-
-            <div class="pp-panel st-row">
-                <span class="st-tile"><x-pf-icon name="shield-check" :size="16" /></span>
-                <div class="st-grow">
-                    <b class="st-strong">Failed sign-in warnings</b>
-                    <p class="pp-note">After 3 wrong passwords</p>
-                </div>
-                <x-st-toggle label="Failed sign-in warnings" :checked="true" />
-            </div>
-        </div>
-
-        <div class="st-dialog-box">
-            <x-pf-icon name="headset" :size="13" /> Something wrong? Call support on <b>+94 11 750 9900</b> (24/7).
-        </div>
-    </x-st-card>
-</div>
+        </x-st-card>
+    </div>
+</form>
 
 {{-- ---------- Sign-in history ---------- --}}
 <x-st-card title="Sign-in History" icon="list-checks" tone="wine"
-           desc="Recent sign-ins to your account.">
+           desc="Recent sign-in and session events recorded for your account.">
     <div class="st-table-wrap">
         <table class="st-table">
             <thead>
                 <tr>
                     <th>Date</th>
+                    <th>Event</th>
                     <th>Device</th>
-                    <th>Location</th>
-                    <th>Sign-in method</th>
+                    <th>IP Address</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach ([
-                    ['10 Dec, 10:14 AM', 'MacBook Pro • Safari',  'Colombo, LK', 'Saved device',  'Success', 'green'],
-                    ['10 Dec, 7:58 AM',  'iPhone 15 • App',       'Colombo, LK', 'Security code', 'Success', 'green'],
-                    ['09 Dec, 8:42 PM',  'iPhone 15 • App',       'Colombo, LK', 'Fingerprint',   'Success', 'green'],
-                    ['08 Dec, 2:11 AM',  'Windows PC • Chrome',   'Kandy, LK',   'Password',      'Blocked', 'red'],
-                    ['05 Dec, 6:30 PM',  'MacBook Pro • Safari',  'Colombo, LK', 'Saved device',  'Success', 'green'],
-                    ['02 Dec, 9:05 AM',  'MacBook Pro • Safari',  'Colombo, LK', 'Password',      'Success', 'green'],
-                ] as [$when, $device, $location, $method, $status, $tone])
+                @forelse ($signInHistory as $entry)
+                    @php
+                        $tone = match ($entry->status) {
+                            \App\Models\AccountActivity::STATUS_SUCCESS => 'green',
+                            \App\Models\AccountActivity::STATUS_BLOCKED => 'red',
+                            \App\Models\AccountActivity::STATUS_FAILED => 'red',
+                            default => 'gray',
+                        };
+                    @endphp
                     <tr>
-                        <td class="st-muted st-nowrap">{{ $when }}</td>
-                        <td class="st-strong">{{ $device }}</td>
-                        <td class="st-muted">{{ $location }}</td>
-                        <td class="st-muted">{{ $method }}</td>
-                        <td><x-st-chip :tone="$tone">{{ $status }}</x-st-chip></td>
+                        <td class="st-muted st-nowrap">{{ $entry->created_at?->timezone('Asia/Colombo')->format('j M, g:i A') ?? '—' }}</td>
+                        <td class="st-strong">{{ $entry->eventLabel() }}</td>
+                        <td class="st-muted">{{ $entry->device_label ?: 'Unknown device' }}</td>
+                        <td class="st-muted">{{ $entry->ip_address ?: 'IP unavailable' }}</td>
+                        <td><x-st-chip :tone="$tone">{{ ucfirst($entry->status) }}</x-st-chip></td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="5" class="st-muted">No sign-in history recorded yet.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
@@ -151,7 +179,8 @@
 
 {{-- ============ pop-up windows ============ --}}
 <dialog id="signOutOthers" class="pp-dialog">
-    <form data-demo="Every other device was signed out (demo only).">
+    <form method="POST" action="{{ route('settings.sessions.others.destroy') }}">
+        @csrf
         <div class="pp-dialog-head">
             <div>
                 <h2>Sign out all other devices?</h2>
@@ -161,12 +190,8 @@
         </div>
 
         <div class="st-dialog-box">
-            <x-pf-icon name="monitor" :size="13" /> 2 other devices will be signed out.
+            <x-pf-icon name="monitor" :size="13" /> {{ $otherCount }} other {{ $otherCount === 1 ? 'session' : 'sessions' }} will be signed out.
         </div>
-
-        <p class="st-dialog-text">
-            They will need your password and a two-step code to sign in again.
-        </p>
 
         <div class="pp-dialog-actions">
             <button type="button" class="pp-btn" data-close-dialog>Cancel</button>
@@ -176,7 +201,9 @@
 </dialog>
 
 <dialog id="signOutDevice" class="pp-dialog">
-    <form data-demo="That device was signed out (demo only).">
+    <form method="POST" action="">
+        @csrf
+        @method('DELETE')
         <div class="pp-dialog-head">
             <div>
                 <h2>Sign out this device?</h2>

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Settings\ProfileController;
+use App\Models\AccountActivity;
 use App\Models\User;
 use App\Notifications\TestNotification;
+use App\Services\AccountSettingsService;
 use App\Support\NotificationPreferences;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,28 +14,42 @@ use Illuminate\View\View;
 
 class AccountController extends Controller
 {
+    public function __construct(
+        private readonly AccountSettingsService $settings,
+    ) {}
+
     /**
-     * Profile & Identity Overview page.
-     * Frontend only for now - every value on the page is sample data written in the Blade file.
+     * Profile & Identity Overview page (delegated to ProfileController).
      */
-    public function profile(): View
+    public function profile(Request $request): View
     {
-        return view('profile.show');
+        return app(ProfileController::class)->show($request);
     }
 
     /**
      * Settings pages: security | notifications | connected | billing | sessions
-     * (the allowed names are checked in routes/web.php).
+     * (the allowed names are checked in routes/settings.php).
      */
     public function settings(Request $request, string $section): View
     {
-        $user = $request->user();
+        $user = $this->user($request);
+        $security = $this->settings->securitySettings($user);
+        $currentSessionId = $request->hasSession() ? $request->session()->getId() : null;
+        $sessions = $this->settings->activeSessionsFor($user, $currentSessionId);
 
         return view('settings.index', [
             'section' => $section,
-            'preferences' => $user instanceof User
-                ? NotificationPreferences::forUser($user)
-                : NotificationPreferences::defaults(),
+            'user' => $user,
+            'wedding' => $this->settings->activeWeddingFor($user),
+            'preferences' => NotificationPreferences::forUser($user),
+            'security' => $security,
+            'activities' => $this->settings->recentActivitiesFor($user),
+            'lastPasswordChange' => $this->settings->lastEventFor($user, AccountActivity::EVENT_PASSWORD_CHANGED),
+            'lastSignIn' => $this->settings->lastEventFor($user, AccountActivity::EVENT_LOGIN_SUCCESS),
+            'lastActivity' => $this->settings->lastActivityFor($user),
+            'sessions' => $sessions,
+            'signInHistory' => $this->settings->signInHistoryFor($user),
+            'billingProfile' => $this->settings->billingProfile($user),
         ]);
     }
 

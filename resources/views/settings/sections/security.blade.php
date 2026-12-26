@@ -1,23 +1,31 @@
 {{-- ================================================================
-     SECURITY & CREDENTIALS
+     SECURITY & CREDENTIALS (core backend)
      ================================================================ --}}
+
+@php
+    $security = $security ?? null;
+    $activities = $activities ?? collect();
+    $twoFactorOn = $security ? $security->hasTwoFactorEnabled() : false;
+    $unusedRecovery = $security ? $security->unusedRecoveryCodeCount() : 0;
+@endphp
 
 <div class="st-split">
 
     {{-- ---------- Change password ---------- --}}
     <x-st-card title="Change Password" icon="lock-keyhole" tone="wine"
-               desc="Use at least 12 characters with letters, numbers and symbols.">
-        <form data-demo="Password updated." class="pp-form-grid">
+               desc="Use at least 12 characters with letters, numbers and symbols. Changing your password signs out other active devices.">
+        <form method="POST" action="{{ route('settings.security.password') }}" class="pp-form-grid">
+            @csrf
             <div class="pp-full">
-                <x-st-field id="pw_current" label="Current password" icon="lock" type="password"
-                            placeholder="••••••••••••" autocomplete="current-password" reveal />
+                <x-st-field id="pw_current" name="current_password" label="Current password" icon="lock" type="password"
+                            placeholder="••••••••••••" autocomplete="current-password" reveal required />
             </div>
 
-            <x-st-field id="pw_new" label="New password" icon="lock" type="password"
-                        placeholder="••••••••••••" autocomplete="new-password" reveal />
+            <x-st-field id="pw_new" name="password" label="New password" icon="lock" type="password"
+                        placeholder="••••••••••••" autocomplete="new-password" reveal required />
 
-            <x-st-field id="pw_confirm" label="Confirm new password" icon="lock" type="password"
-                        placeholder="••••••••••••" autocomplete="new-password" reveal />
+            <x-st-field id="pw_confirm" name="password_confirmation" label="Confirm new password" icon="lock" type="password"
+                        placeholder="••••••••••••" autocomplete="new-password" reveal required />
 
             <div class="pp-full">
                 <div class="st-strength" data-strength>
@@ -27,9 +35,6 @@
             </div>
 
             <div class="pp-full st-actions">
-                <button type="button" class="pp-btn" data-toast="A strong password was suggested (demo only).">
-                    <x-pf-icon name="key" :size="14" /> Suggest a Password
-                </button>
                 <button type="submit" class="pp-btn pp-btn--primary">
                     <x-pf-icon name="lock" :size="14" /> Update Password
                 </button>
@@ -38,140 +43,113 @@
     </x-st-card>
 
     {{-- ---------- Security status ---------- --}}
-    <x-st-card title="Your Security Status" desc="How your account is protected right now" icon="shield-check" tone="green">
+    <x-st-card title="Your Security Status" desc="Live status for your account" icon="shield-check" tone="green">
         <div class="st-list">
             <div class="pp-panel">
                 <p class="pp-label">Password</p>
                 <div class="st-row">
-                    <p class="pp-val st-grow">Changed 12 Aug 2026</p>
-                    <x-st-chip tone="green">Good</x-st-chip>
+                    <p class="pp-val st-grow">
+                        @if ($lastPasswordChange?->created_at)
+                            Changed {{ $lastPasswordChange->created_at->timezone('Asia/Colombo')->format('j M Y, g:i A') }}
+                        @else
+                            No password change recorded
+                        @endif
+                    </p>
+                    <x-st-chip :tone="$lastPasswordChange ? 'green' : 'gray'">{{ $lastPasswordChange ? 'Updated' : 'Active' }}</x-st-chip>
                 </div>
             </div>
 
             <div class="pp-panel">
                 <p class="pp-label">Two-step verification</p>
                 <div class="st-row">
-                    <p class="pp-val st-grow">Authenticator + SMS</p>
-                    <x-st-chip tone="green">On</x-st-chip>
+                    <p class="pp-val st-grow">{{ $twoFactorOn ? 'Enabled' : 'Not enabled yet' }}</p>
+                    <x-st-chip :tone="$twoFactorOn ? 'green' : 'gray'">{{ $twoFactorOn ? 'On' : 'Coming later' }}</x-st-chip>
                 </div>
             </div>
 
             <div class="pp-panel">
                 <p class="pp-label">Recovery codes</p>
                 <div class="st-row">
-                    <p class="pp-val st-grow">4 of 10 unused</p>
-                    <x-st-chip tone="gold">Replace soon</x-st-chip>
+                    <p class="pp-val st-grow">{{ $twoFactorOn ? $unusedRecovery.' unused' : 'Unavailable until 2FA is enabled' }}</p>
+                    <x-st-chip tone="gray">{{ $twoFactorOn ? 'Ready' : 'Off' }}</x-st-chip>
                 </div>
             </div>
 
             <div class="pp-panel">
                 <p class="pp-label">Last sign-in</p>
-                <p class="pp-val">Today, 10:14 AM</p>
-                <p class="pp-note">Colombo, Sri Lanka • MacBook Pro</p>
+                @if ($lastSignIn?->created_at)
+                    <p class="pp-val">{{ $lastSignIn->created_at->timezone('Asia/Colombo')->format('j M Y, g:i A') }}</p>
+                    <p class="pp-note">{{ $lastSignIn->device_label ?: 'Unknown device' }} • {{ $lastSignIn->ip_address ?: 'IP unavailable' }}</p>
+                @else
+                    <p class="pp-val">No sign-in recorded yet</p>
+                    <p class="pp-note">Future sign-ins will appear here automatically</p>
+                @endif
             </div>
         </div>
     </x-st-card>
 </div>
 
-{{-- ---------- Two-step verification ---------- --}}
+{{-- ---------- Two-step verification (deferred) ---------- --}}
 <x-st-card title="Two-Step Verification" icon="shield-check" tone="green"
-           desc="An extra code when someone signs in or approves a payment.">
+           desc="External SMS/email codes and authenticator setup are deferred for a future phase.">
     <div class="st-list">
         @foreach ([
-            ['smartphone', 'Authenticator App',  'Codes from an authenticator app', true,  'Primary'],
-            ['message',    'Text Message Code',  'Sent to +94 77 123 4567',         true,  'Backup'],
-            ['mail',       'Email Code',         'Sent to your email',              false, 'Off'],
-        ] as [$icon, $name, $note, $on, $state])
+            ['smartphone', 'Authenticator App', 'TOTP authenticator enrollment is coming later'],
+            ['message',    'Text Message Code', 'SMS delivery service is not connected yet'],
+            ['mail',       'Email Code',        'Email delivery service is not connected yet'],
+        ] as [$icon, $name, $note])
             <div class="pp-panel st-row">
                 <span class="st-tile"><x-pf-icon :name="$icon" :size="16" /></span>
                 <div class="st-grow">
                     <b class="st-strong">{{ $name }}</b>
                     <p class="pp-note">{{ $note }}</p>
                 </div>
-                <x-st-chip :tone="$on ? 'green' : 'gray'">{{ $state }}</x-st-chip>
-                <x-st-toggle :label="$name" :checked="$on" />
+                <x-st-chip tone="gray">Coming later</x-st-chip>
+                <x-st-toggle :label="$name" :checked="false" disabled />
             </div>
         @endforeach
     </div>
 
     <div class="st-dialog-box">
-        <x-pf-icon name="gavel" :size="13" /> Payments over <b>LKR 500,000</b> need two-step verification from both of you.
-    </div>
-</x-st-card>
-
-{{-- ---------- Recovery codes ---------- --}}
-<x-st-card title="Recovery Codes" icon="lock-keyhole" tone="wine"
-           desc="Use these if you cannot sign in.">
-    <x-slot:aside>
-        <button type="button" class="pp-btn" data-toast="Recovery codes copied (demo only).">
-            <x-pf-icon name="download" :size="14" /> Download
-        </button>
-    </x-slot:aside>
-
-    <div class="st-codes">
-        @foreach (['4F2A-91C7', '8B03-D5E1', '7C64-A20F', '1E9D-63B8', '5A72-CC04', '9D18-7E3A'] as $code)
-            <code class="st-code">{{ $code }}</code>
-        @endforeach
-    </div>
-
-    <div class="st-actions st-actions--split">
-        <p class="st-note">4 unused codes • updated 12 Aug 2026</p>
-        <button type="button" class="st-link-btn" data-open-dialog="regenerateCodes">
-            <x-pf-icon name="swap" :size="13" /> Create New Codes
-        </button>
+        <x-pf-icon name="gavel" :size="13" /> Two-step verification is not active yet. Keep a strong, unique password and review your active sessions regularly.
     </div>
 </x-st-card>
 
 {{-- ---------- Recent account activity ---------- --}}
 <x-st-card title="Recent Account Activity" icon="clock" tone="wine"
-           desc="Recent sign-ins and account changes.">
+           desc="Recorded sign-ins, password changes and settings updates.">
     <div class="st-table-wrap">
         <table class="st-table">
             <thead>
                 <tr>
                     <th>Date</th>
                     <th>Activity</th>
-                    <th>Device &amp; Location</th>
+                    <th>Device &amp; IP</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach ([
-                    ['10 Dec, 10:14 AM', 'Signed in',                'MacBook Pro • Safari, Colombo',   'Success', 'green'],
-                    ['09 Dec, 8:42 PM',  'Payment approved (LKR 1.2M)', 'iPhone 15 • App, Colombo',    'Success', 'green'],
-                    ['08 Dec, 2:11 AM',  'Failed sign-in',           'Windows PC • Chrome, Kandy',      'Blocked', 'red'],
-                    ['02 Dec, 9:05 AM',  'Password changed',         'MacBook Pro • Safari, Colombo',   'Success', 'green'],
-                ] as [$when, $what, $where, $status, $tone])
+                @forelse ($activities as $entry)
+                    @php
+                        $tone = match ($entry->status) {
+                            \App\Models\AccountActivity::STATUS_SUCCESS => 'green',
+                            \App\Models\AccountActivity::STATUS_BLOCKED => 'red',
+                            \App\Models\AccountActivity::STATUS_FAILED => 'red',
+                            default => 'gray',
+                        };
+                    @endphp
                     <tr>
-                        <td class="st-muted st-nowrap">{{ $when }}</td>
-                        <td class="st-strong">{{ $what }}</td>
-                        <td class="st-muted">{{ $where }}</td>
-                        <td><x-st-chip :tone="$tone">{{ $status }}</x-st-chip></td>
+                        <td class="st-muted st-nowrap">{{ $entry->created_at?->timezone('Asia/Colombo')->format('j M, g:i A') ?? '—' }}</td>
+                        <td class="st-strong">{{ $entry->eventLabel() }}</td>
+                        <td class="st-muted">{{ $entry->device_label ?: 'Unknown device' }} • {{ $entry->ip_address ?: 'IP unavailable' }}</td>
+                        <td><x-st-chip :tone="$tone">{{ ucfirst($entry->status) }}</x-st-chip></td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="4" class="st-muted">No account activity has been recorded yet.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
 </x-st-card>
-
-{{-- ============ pop-up windows ============ --}}
-<dialog id="regenerateCodes" class="pp-dialog">
-    <form data-demo="New recovery codes created (demo only).">
-        <div class="pp-dialog-head">
-            <div>
-                <h2>Create new recovery codes?</h2>
-                <p>All 10 old codes will stop working.</p>
-            </div>
-            <button type="button" class="pp-x" data-close-dialog aria-label="Close"><x-pf-icon name="x" :size="16" /></button>
-        </div>
-
-        <p class="st-dialog-text">
-            Keep the new codes somewhere safe. Each code works only once.
-        </p>
-
-        <div class="pp-dialog-actions">
-            <button type="button" class="pp-btn" data-close-dialog>Keep Old Codes</button>
-            <button type="submit" class="pp-btn pp-btn--primary">Create New Codes</button>
-        </div>
-    </form>
-</dialog>

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceIdleTimeout;
+use App\Models\AccountActivity;
 use App\Models\User;
+use App\Services\AccountActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,6 +15,10 @@ use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    public function __construct(
+        private readonly AccountActivityLogger $activity,
+    ) {}
+
     /**
      * Show login page 1 (Unified Sign-In).
      */
@@ -40,6 +47,15 @@ class LoginController extends Controller
         ];
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            $this->activity->log(
+                null,
+                AccountActivity::EVENT_LOGIN_FAILED,
+                ['reason' => 'credentials'],
+                status: AccountActivity::STATUS_FAILED,
+                email: $credentials['email'],
+                request: $request,
+            );
+
             return back()
                 ->withErrors(['email' => 'These credentials do not match our records.'])
                 ->onlyInput('email');
@@ -49,6 +65,15 @@ class LoginController extends Controller
 
         if (! $user instanceof User || ! $user->isActive()) {
             $status = $user instanceof User ? $user->account_status : null;
+
+            $this->activity->log(
+                $user instanceof User ? $user : null,
+                AccountActivity::EVENT_LOGIN_FAILED,
+                ['reason' => $status ?? 'inactive'],
+                status: AccountActivity::STATUS_BLOCKED,
+                email: $credentials['email'],
+                request: $request,
+            );
 
             Auth::logout();
             $request->session()->invalidate();
@@ -66,6 +91,14 @@ class LoginController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->put(EnforceIdleTimeout::SESSION_KEY, now()->getTimestamp());
+
+        $this->activity->log(
+            $user,
+            AccountActivity::EVENT_LOGIN_SUCCESS,
+            ['method' => 'password'],
+            request: $request,
+        );
 
         $target = match ($user->role) {
             'admin' => route('admin.overview'),
@@ -81,6 +114,17 @@ class LoginController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $user = Auth::user();
+
+        if ($user instanceof User) {
+            $this->activity->log(
+                $user,
+                AccountActivity::EVENT_LOGOUT,
+                ['reason' => 'manual'],
+                request: $request,
+            );
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();
