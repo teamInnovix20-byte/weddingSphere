@@ -565,10 +565,13 @@
                             <x-icon name="send" :size="14" /> Send Direct Booking Request
                         </button>
 
-                        <a href="{{ route('workspace.messages') }}"
-                           class="btn btn-soft h-10 rounded-lg border border-line/80 bg-white text-[12px] text-ink hover:bg-chip">
-                            <x-icon name="message-circle" :size="14" class="text-wine" /> Message Studio via Concierge
-                        </a>
+                        @if (! auth()->check() || auth()->user()?->role === 'couple')
+                            <a href="{{ route('workspace.messages', ['vendor' => $vendor->slug]) }}"
+                               data-chat-open-vendor="{{ $vendor->slug }}"
+                               class="btn btn-soft h-10 rounded-lg border border-line/80 bg-white text-[12px] text-ink hover:bg-chip">
+                                <x-ws.icon name="message" :size="14" class="text-wine" /> Message Artisan
+                            </a>
+                        @endif
                     </form>
 
                     {{-- Escrow & SLA guarantees --}}

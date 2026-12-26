@@ -524,6 +524,14 @@ class Vendor extends Model
     }
 
     /**
+     * Direct chat conversations between this storefront and couples.
+     */
+    public function conversations(): HasMany
+    {
+        return $this->hasMany(Conversation::class);
+    }
+
+    /**
      * Vendor application submitted for this business profile, if any.
      *
      * The vendor_id column is unique, so a profile has at most one application.

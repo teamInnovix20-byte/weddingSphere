@@ -194,6 +194,11 @@
     {{-- Interactive Floating Toast Container --}}
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
 
+    {{-- Floating Artisan Chat Dock (hidden on full Messages page) --}}
+    @if (auth()->user()?->role === 'couple' && ! request()->routeIs('workspace.messages*'))
+        <x-ws.chat-dock portal="couple" prefix="workspace.messages" />
+    @endif
+
     {{-- Global Script for Collapsible Sidebar and Toasts --}}
     <script>
         // Check and restore persisted sidebar state

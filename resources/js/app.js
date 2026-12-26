@@ -43,6 +43,13 @@ if (document.getElementById('studio-form')) {
 }
 
 // ---------------------------------------------------------
+// Artisan chat (floating messenger dock + full Messages pages)
+// ---------------------------------------------------------
+if (document.querySelector('[data-chat-dock], [data-chat-page]')) {
+    import('./chat.js');
+}
+
+// ---------------------------------------------------------
 // Notification bell popover (<x-ws.notification-bell>)
 // Works on any layout: dashboard, vendor and admin.
 // ---------------------------------------------------------

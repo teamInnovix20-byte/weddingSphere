@@ -4,6 +4,11 @@
     $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : '#';
     // A page can choose its highlighted item with  @section('nav', 'My Bookings')
     $currentNav = html_entity_decode(trim(View::yieldContent('nav')), ENT_QUOTES, 'UTF-8') ?: 'Guest Management';
+
+    $sidebarUser = auth()->user();
+    $chatUnread = ($sidebarUser !== null && $sidebarUser->role === 'couple')
+        ? app(\App\Services\ChatService::class)->unreadTotal($sidebarUser)
+        : 0;
 @endphp
 <aside id="dashboard-sidebar"
        class="fixed inset-y-0 left-0 z-50 flex flex-col border-r border-line bg-[#fbf5f3] transition-all duration-300 ease-in-out -translate-x-full lg:translate-x-0"
@@ -115,6 +120,11 @@
                     @endif
                 </span>
                 <span class="sidebar-expanded-text truncate transition-opacity duration-200">{{ $item['name'] }}</span>
+
+                @if ($item['name'] === 'Messages')
+                    <span data-chat-nav-badge
+                          class="sidebar-expanded-text inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[9.5px] font-bold {{ $isActive ? 'bg-white/20 text-white' : 'bg-wine text-white' }} {{ $chatUnread > 0 ? '' : 'hidden' }}">{{ $chatUnread > 99 ? '99+' : $chatUnread }}</span>
+                @endif
 
                 {{-- Hover Tooltip for Collapsed Icon Mode --}}
                 <span class="sidebar-tooltip">

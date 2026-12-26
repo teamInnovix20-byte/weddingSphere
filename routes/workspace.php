@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestInvitationController;
 use App\Http\Controllers\GuestTableController;
@@ -70,7 +71,23 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
         Route::get('/review', [WorkspaceController::class, 'review'])->name('review');
     });
 
-    Route::get('/messages', [WorkspaceController::class, 'messages'])->name('messages');
+    Route::get('/messages', [ChatController::class, 'index'])->name('messages');
+    Route::get('/messages/live', [ChatController::class, 'live'])->name('messages.live');
+    Route::get('/messages/list', [ChatController::class, 'list'])->name('messages.list');
+    Route::get('/messages/thread/{conversation}', [ChatController::class, 'thread'])
+        ->whereNumber('conversation')
+        ->name('messages.thread');
+    Route::get('/messages/draft', [ChatController::class, 'draft'])->name('messages.draft');
+    Route::post('/messages/start', [ChatController::class, 'start'])->name('messages.start');
+    Route::post('/messages/{conversation}/send', [ChatController::class, 'send'])
+        ->whereNumber('conversation')
+        ->name('messages.send');
+    Route::post('/messages/{conversation}/read', [ChatController::class, 'read'])
+        ->whereNumber('conversation')
+        ->name('messages.read');
+    Route::get('/messages/attachments/{attachment}', [ChatController::class, 'attachment'])
+        ->whereNumber('attachment')
+        ->name('messages.attachments');
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
     Route::get('/notifications/live', [NotificationController::class, 'live'])->name('notifications.live');

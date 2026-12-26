@@ -19,7 +19,7 @@ WeddingSphere is a modern Laravel web application tailored for multi-day, herita
   * Display Sans: `Instrument Sans` (via Bunny fonts)
 * **Icons:** In-house blade SVGs (`<x-ws.icon>` and `<x-icon>`), no heavy icon packages required.
 * **JavaScript:** Lightweight vanilla JS modules (`resources/js/`) for interactive widgets, filters, dynamic counters, and popups.
-* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Guest management, the digital invitation studio and couple-, vendor- and admin-side in-app notifications are fully persisted (see §3.2–3.5); the remaining workspace modules (bookings, budget, checklist, messages) still render sample datasets embedded in views/controllers.
+* **Database (Target):** SQLite (local development) / MySQL / PostgreSQL. Guest management, the digital invitation studio, couple-, vendor- and admin-side in-app notifications and private artisan chat are fully persisted (see §3.2–3.6); the remaining workspace modules (bookings, budget, checklist) still render sample datasets embedded in views/controllers.
 
 ---
 
@@ -35,6 +35,8 @@ weddingSphere/
 │   │   ├── Auth/
 │   │   │   └── LoginController.php        # Unified sign-in (validation stubbed)
 │   │   ├── AccountController.php          # User profile & security settings
+│   │   ├── ChatController.php             # Couple artisan chat pages, drafts, send & polling
+│   │   ├── VendorChatController.php       # Vendor artisan chat pages, drafts, send & polling
 │   │   ├── GuestController.php            # Guest list, households, seating, CSV, dispatch
 │   │   ├── GuestInvitationController.php  # Public guest RSVP & expired token handlers
 │   │   ├── GuestTableController.php       # Seating table CRUD
@@ -48,10 +50,14 @@ weddingSphere/
 │   │   ├── Admin/
 │   │   │   └── NotificationController.php # Admin notification center (admin-only, live bell)
 │   │   ├── Concerns/
-│   │   │   └── BuildsNotificationBellResponse.php # Shared live polling JSON/popover payload
+│   │   │   ├── BuildsNotificationBellResponse.php # Shared live polling JSON/popover payload
+│   │   │   └── ManagesChatPortal.php      # Shared couple/vendor chat actions & JSON payloads
 │   │   └── WorkspaceController.php        # Core couple workspace & dashboard pages
-│   ├── Http/Requests/                     # Guest party / table / RSVP / invitation schema requests
+│   ├── Http/Requests/                     # Guest party / table / RSVP / invitation / chat requests
 │   ├── Models/
+│   │   ├── Conversation.php               # One chat thread per couple ↔ vendor storefront
+│   │   ├── Message.php                    # Thread message (body + attachments)
+│   │   ├── MessageAttachment.php          # Private-disk attachment metadata
 │   │   ├── Guest.php                      # Individual guest + RSVP
 │   │   ├── GuestParty.php                 # Household invitation unit
 │   │   ├── GuestTable.php                 # Seating table
@@ -69,15 +75,18 @@ weddingSphere/
 │   │   ├── VendorApplicationSubmitted.php # New vendor application alert to every admin
 │   │   ├── VendorDocumentUploaded.php     # Verification document upload alert to every admin
 │   │   ├── SystemAlert.php                # Admin audit-failure and vendor-activation alerts
+│   │   ├── ChatMessageReceived.php        # New artisan chat message alert (deduped while unread)
 │   │   └── TestNotification.php           # In-app test alert from notification preferences
+│   ├── Services/
+│   │   └── ChatService.php                # Thread scoping, drafts, private attachments & alerts
 │   ├── Support/
 │   │   └── NotificationPreferences.php    # Per-user channel matrix, quiet hours, contact details
-│   ├── Policies/                          # GuestPartyPolicy, GuestTablePolicy
+│   ├── Policies/                          # GuestPartyPolicy, GuestTablePolicy, ConversationPolicy
 │   └── Invitations/                       # BlockRegistry, PresetRegistry, InvitationDesignService
 ├── database/
-│   ├── factories/                         # Guest, GuestParty, GuestTable, Wedding factories
+│   ├── factories/                         # Guest, GuestParty, GuestTable, Wedding, Conversation, Message factories
 │   ├── migrations/                        # Database schema migrations
-│   └── seeders/                           # DatabaseSeeder, GuestSeeder, InvitationDesignSeeder, NotificationSeeder
+│   └── seeders/                           # DatabaseSeeder, GuestSeeder, InvitationDesignSeeder, NotificationSeeder, ChatSeeder
 ├── public/
 │   ├── build/                             # Compiled Vite assets (CSS/JS)
 │   └── images/                            # Static imagery, mock vendors, event photos
@@ -85,7 +94,8 @@ weddingSphere/
 │   ├── css/
 │   │   └── app.css                        # Tailwind v4 theme, design tokens, utility classes
 │   ├── js/
-│   │   ├── app.js                         # Mobile navigation drawer & global listeners
+│   │   ├── app.js                         # Mobile navigation drawer, bell popover & global listeners
+│   │   ├── chat.js                        # Messenger-style chat dock, page search & polling
 │   │   ├── explore-vendors.js             # Client-side search, filtering, and modal popup
 │   │   ├── invitation-studio.js           # Invitation editor autosave + live preview
 │   │   ├── studio-color.js                # Studio colour picker (curated swatches + hex)
@@ -100,17 +110,18 @@ weddingSphere/
 │       │   └── *.blade.php                # Global badges, search form, avatar, toggle
 │       ├── invitation/                    # Shared invitation shell, motif + 12 block partials
 │       ├── layouts/                       # Application shell layouts
-│       ├── partials/                      # Sidebars, topbars, headers, footers
+│       ├── partials/                      # Sidebars, topbars, headers, footers, chat partials
 │       ├── profile/ & settings/           # User settings views
+│       ├── vendor/                        # Vendor dashboard pages (inquiries, messages, ...)
 │       ├── vendors/                       # Vendor exploration views
-│       ├── workspace/                     # Couple dashboard views & public guest pages
+│       ├── workspace/                     # Couple dashboard views (messages, ...) & public guest pages
 │       ├── dashboard.blade.php            # Guest List & RSVP Command Center view
 │       └── home.blade.php                 # Public marketplace landing page
 ├── routes/
 │   ├── console.php                        # Artisan console commands
 │   ├── web.php                            # Public marketing, auth, and root route definitions
 │   └── workspace.php                      # Couple workspace, studio and public guest invitation routes
-├── tests/Feature/                         # GuestManagement, GuestInvitationRsvp, GuestCsv, InvitationStudio, ...
+├── tests/Feature/                         # Guest*, InvitationStudio, Notification*, ChatTest, ...
 ├── vendor/                                # Composer dependencies
 ├── vite.config.js                         # Vite & Tailwind build configuration
 ├── composer.json                          # PHP dependencies & autoloader
@@ -133,11 +144,13 @@ Routes are decoupled cleanly between public/account pages and couple workspace f
   * `require __DIR__.'/workspace.php';` $\rightarrow$ Loads the workspace route module
 * **`routes/workspace.php`**:
   * Prefix: `/workspace` (Route name prefix: `workspace.`), wrapped in `middleware('auth')`
+  * Couple artisan chat: `/workspace/messages` plus `live`, `list`, `thread/{conversation}`, `draft`, `start`, `{conversation}/send`, `{conversation}/read` and `attachments/{attachment}`
   * Public Guest URLs: `/invitation/{token}`, `POST /invitation/{token}/rsvp` (throttled) and `/invitation/expired`
 * **`routes/vendors.php`**:
   * Public vendor directory, profile and inquiry endpoints (`/vendors`, `/vendors/{vendor:slug}`, `POST /vendors/{vendor:slug}/inquire`)
   * Vendor registration, role-specific dashboard and portfolio (`/vendor/register`, `/vendor/dashboard`, `/vendor/portfolio`)
   * Vendor notification center (`/vendor/notifications`, `live`, `read-all`, `{notification}/read` and `{notification}/open`), all wrapped in `middleware('auth')`
+  * Vendor artisan chat: `/vendor/messages` plus `live`, `list`, `thread/{conversation}`, `draft`, `start`, `{conversation}/send`, `{conversation}/read` and `attachments/{attachment}`, all wrapped in `middleware('auth')`
 * **`routes/admin.php`**:
   * Admin preview and review pages (`/admin/overview`, `/admin/analytics`, `/admin/categories`, `/admin/vendor-applications*`, `/admin/audit*`) — still unauthenticated pending the admin guard
   * Admin notification center (`/admin/notifications`, `live`, `read-all`, `{notification}/read`, `{notification}/open`), wrapped in `middleware('auth')` and restricted to `role === 'admin'`
@@ -189,7 +202,15 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 | **Payment Confirmation** | `/workspace/bookings/payment-success` | `workspace.bookings.payment-success` | `WorkspaceController@paymentSuccess` |
 | **Invoices & Tax Ledger** | `/workspace/bookings/invoices` | `workspace.bookings.invoices` | `WorkspaceController@invoices` |
 | **Artisan Review** | `/workspace/bookings/review` | `workspace.bookings.review` | `WorkspaceController@review` |
-| **Messages Hub** | `/workspace/messages` | `workspace.messages` | `WorkspaceController@messages` |
+| **Messages Hub** | `/workspace/messages` | `workspace.messages` | `ChatController@index` |
+| **Messages Unread Poll** | `GET /workspace/messages/live` | `workspace.messages.live` | `ChatController@live` |
+| **Messages List Partial** | `GET /workspace/messages/list` | `workspace.messages.list` | `ChatController@list` |
+| **Message Thread Partial** | `GET /workspace/messages/thread/{conversation}` | `workspace.messages.thread` | `ChatController@thread` |
+| **Chat Draft Lookup** | `GET /workspace/messages/draft` | `workspace.messages.draft` | `ChatController@draft` |
+| **Start Conversation** | `POST /workspace/messages/start` | `workspace.messages.start` | `ChatController@start` |
+| **Send Message** | `POST /workspace/messages/{conversation}/send` | `workspace.messages.send` | `ChatController@send` |
+| **Mark Thread Read** | `POST /workspace/messages/{conversation}/read` | `workspace.messages.read` | `ChatController@read` |
+| **Private Attachment** | `GET /workspace/messages/attachments/{attachment}` | `workspace.messages.attachments` | `ChatController@attachment` |
 | **Notifications Center** | `/workspace/notifications` | `workspace.notifications` | `NotificationController@index` |
 | **Notifications Bell Poll** | `GET /workspace/notifications/live` | `workspace.notifications.live` | `NotificationController@live` |
 | **Mark Notification Read** | `PATCH /workspace/notifications/{notification}/read` | `workspace.notifications.read` | `NotificationController@read` |
@@ -212,6 +233,15 @@ The invitation editor is a no-code, block-based system persisted as JSON in `inv
 | **Vendor Mark Notification Read** | `PATCH /vendor/notifications/{notification}/read` | `vendor.notifications.read` | `VendorNotificationController@read` |
 | **Vendor Open Notification** | `POST /vendor/notifications/{notification}/open` | `vendor.notifications.open` | `VendorNotificationController@open` |
 | **Vendor Mark All Read** | `POST /vendor/notifications/read-all` | `vendor.notifications.read-all` | `VendorNotificationController@readAll` |
+| **Vendor Messages Hub** | `/vendor/messages` | `vendor.messages` | `VendorChatController@index` |
+| **Vendor Messages Unread Poll** | `GET /vendor/messages/live` | `vendor.messages.live` | `VendorChatController@live` |
+| **Vendor Messages List Partial** | `GET /vendor/messages/list` | `vendor.messages.list` | `VendorChatController@list` |
+| **Vendor Message Thread Partial** | `GET /vendor/messages/thread/{conversation}` | `vendor.messages.thread` | `VendorChatController@thread` |
+| **Vendor Chat Draft Lookup** | `GET /vendor/messages/draft` | `vendor.messages.draft` | `VendorChatController@draft` |
+| **Vendor Start Conversation** | `POST /vendor/messages/start` | `vendor.messages.start` | `VendorChatController@start` |
+| **Vendor Send Message** | `POST /vendor/messages/{conversation}/send` | `vendor.messages.send` | `VendorChatController@send` |
+| **Vendor Mark Thread Read** | `POST /vendor/messages/{conversation}/read` | `vendor.messages.read` | `VendorChatController@read` |
+| **Vendor Private Attachment** | `GET /vendor/messages/attachments/{attachment}` | `vendor.messages.attachments` | `VendorChatController@attachment` |
 | **Admin Notifications Center** | `/admin/notifications` | `admin.notifications` | `Admin\NotificationController@index` |
 | **Admin Notifications Bell Poll** | `GET /admin/notifications/live` | `admin.notifications.live` | `Admin\NotificationController@live` |
 | **Admin Mark Notification Read** | `PATCH /admin/notifications/{notification}/read` | `admin.notifications.read` | `Admin\NotificationController@read` |
@@ -249,7 +279,19 @@ Couple-, vendor- and admin-side notifications share Laravel's built-in database 
 * **Bell popover component** — `<x-ws.notification-bell>` (`resources/views/components/ws/notification-bell.blade.php`) renders the bell, unread badge (`data-bell-count`, hidden at zero) and a compact popover (`data-notification-popover`) with the signed-in user's latest 6 notifications, unread styling, open/mark-read forms, mark-all-read and an optional **View all notifications** link via `:index-url`. It reads the user's notifications directly when no `:notifications`/`:unread-count` props are passed, and accepts `read-route`, `read-all-route`, `open-route`, `limit`, `empty-title` and `empty-message` props for reuse in other portals. Without JS, an `:index-url` bell falls back to that link.
 * **Where it is used** — the couple dashboard (`layouts/dashboard`) passes `route('workspace.notifications')`; the vendor dashboard (`layouts/vendor-dashboard`) passes `route('vendor.notifications')` along with the vendor read/open route names; the admin topbar (`partials/admin-topbar`) passes `route('admin.notifications')` with the admin read/open route names for signed-in administrators (other accounts keep the generic bell); the authenticated public/vendor header (`partials/header`) renders `<x-ws.notification-bell>` with no "View all" link, while guests see no bell on public pages. Popover toggle/close behavior lives in `resources/js/app.js` and supports multiple bells per page.
 * **No sidebar item** — notifications are reached from the topbar bell only; there is no sidebar item in any portal.
-* **Not included yet** — email delivery, text/WhatsApp delivery, and genuine chat/booking/payout/message notification triggers (blocked until the messages, bookings and payouts modules are persisted; `system` alerts and preferences are wired). New categories automatically light up their tab and are styled by the same tone maps.
+* **Chat trigger** — `ChatService@sendMessage` dispatches `ChatMessageReceived` (category `messages`, green, body is the message text or "Sent an attachment") to the other participant after commit. Alerts are deduped while an unread alert exists for the same conversation (`meta.conversation_id`); `action_url` points to the recipient portal's full Messages thread (`/workspace/messages?conversation=…` or `/vendor/messages?conversation=…`) so it fits the existing `messages → vendor_messages` preference and quiet-hours gating.
+* **Not included yet** — email delivery, text/WhatsApp delivery, and genuine booking/payout notification triggers (blocked until the bookings and payouts modules are persisted; `system` alerts, preferences and artisan chat alerts are wired). New categories automatically light up their tab and are styled by the same tone maps.
+
+### 3.6. Artisan Chat
+Private one-to-one messaging between a couple and an approved vendor storefront (separate from booking inquiries, which stay on the vendor's Client Inquiries & Chat page):
+
+* **Tables** — `conversations` (unique `(couple_id, vendor_id)`, `couple_last_read_message_id`, `vendor_last_read_message_id`, `last_message_at`), `messages` (`conversation_id`, `sender_id`, nullable `body`) and `message_attachments` (`message_id`, `disk`, `path`, `original_name`, `mime_type`, `size`). Models: `Conversation`, `Message`, `MessageAttachment`; `User::conversations()` / `Vendor::conversations()` relations.
+* **Access & drafts** — `ConversationPolicy` and portal checks in `ManagesChatPortal` keep each thread scoped to its couple and the vendor owner; wrong portal roles get 403 and non-participants/other vendors get 404. Couples draft against any approved, publicly visible vendor slug; vendors draft only from a `VendorInquiry` owned by their storefront (`vendor_id`) and linked to a signed-in couple (`user_id`), optionally passing `inquiry`.
+* **Validation & private files** — `SendChatMessageRequest` accepts body (≤4,000 chars) and/or 1–3 attachments (JPG/PNG/WebP/PDF, ≤10 MB each); an empty message is rejected. `ChatService` stores uploads on the private `local` disk under `chat/{conversation_id}/` with UUID names and rolls back stored files on failure. Attachments are streamed through authenticated, participant-scoped `attachments/{attachment}` routes (`X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`), never via public URLs. No fake "encrypted" claims.
+* **Messenger-style dock** — `<x-ws.chat-dock>` (`resources/views/components/ws/chat-dock.blade.php`) is mounted in `layouts/dashboard` (couple) and `layouts/vendor-dashboard` (vendor), hidden on the full `workspace.messages*` / `vendor.messages*` pages and absent for admins/guests/public pages. A floating launcher opens a single panel (full-screen on mobile, bottom-right on desktop): list view with search, thread or draft view with back button, status remembered per portal in `sessionStorage`. `resources/js/chat.js` handles open/close, list↔thread switching, AJAX send/start/read, composer validation, chip previews and polling (launcher unread 30s, open list 15s, active thread 5s; paused while hidden and refreshed on focus/visibility).
+* **Partial reuse** — `resources/views/partials/chat/{list,thread,messages,composer,draft}.blade.php` power both the dock and the full pages (`resources/views/workspace/messages/index.blade.php`, `resources/views/vendor/messages/index.blade.php`). Full pages work without JS for sending, render a draft when `?vendor=` / `?couple=` (`&inquiry=`) is present, mark the visible thread read on render, and expose the same polling partial endpoints.
+* **Entry points & navigation** — public/couple vendor profile shows **Message Artisan** (`data-chat-open-vendor`), vendor inquiries show **Message couple** for inquiries with a linked `user_id` (`data-chat-open-couple`, `data-chat-open-inquiry`) alongside Email Couple. Both portals have a Messages sidebar entry with a live unread badge (`data-chat-nav-badge`), and bells/notification centers link into the same threads. Entry points remain ordinary links to the full page when JS/dock is unavailable.
+* **Seeder** — `ChatSeeder` (called from `DatabaseSeeder`) idempotently creates two demo conversations between the demo couple and the first approved storefronts with realistic messages and asymmetric read watermarks so both portals show unread state; `ChatTest` covers scoping, validation, private attachments, unread/read, drafts, polling payloads, notifications, dock mounting, entry points and the seeder. `MockAccountsSeeder` (also called from `DatabaseSeeder`) adds an independent mock couple (`couple2@weddingsphere.lk`) and mock vendor (`vendor2@weddingsphere.lk`), each password `password`, with a dedicated approved storefront ("Aurelia Gardens") and one seeded conversation between them; the existing 26 directory storefronts stay owned by `vendor@weddingsphere.lk`. `MockAccountsSeederTest` covers idempotency, portal access and isolation from legacy threads.
 
 ---
 
@@ -315,7 +357,7 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 
 ## 5. Progress Tracker
 
-_Last updated: 22 Dec 2026_
+_Last updated: 23 Dec 2026_
 
 **Finished** = shipped and tested · **In Progress** = active work · **On Hold** = designed, paused · **Upcoming** = approved, not started.
 
@@ -336,9 +378,10 @@ _Last updated: 22 Dec 2026_
 - [x] **Admin audit ledger**: real audit records, hash-chain verification, CSV export.
 - [x] **Admin preview screens**: overview, analytics, vendor applications, categories (view-only).
 - [x] **Marketing & help**: landing page, About, Help & FAQ, live vendor counts on landing.
+- [x] **Artisan chat**: polling-first couple↔vendor messaging persisted in `conversations` / `messages` / `message_attachments`; private local-disk attachments served through participant-scoped routes; Messenger-style single-panel floating dock on couple and vendor portals (sessionStorage state, list/thread/draft switching, 30s/15s/5s visibility-aware polling); reusable chat partials powering full `/workspace/messages` and `/vendor/messages` pages with no-JS draft/send fallback; “Message Artisan” vendor-profile and “Message couple” inquiry entry points; sidebar unread badges; deduped `ChatMessageReceived` alerts that respect notification preferences/quiet hours; idempotent `ChatSeeder`; `ChatTest`.
 
 ### In Progress
-- _Nothing active right now — chat is the next planned feature._
+- _Nothing active right now — chat is shipped; remaining workspace modules are next._
 
 ### On Hold
 - [ ] **Invitation email delivery**: Postmark mailer, queued `SendInvitationEmail`, dispatch monitor wiring, Postmark webhook. Paused until deployment and a sending domain are sorted; dev fallback plan is Mailjet free (no domain) if needed.
@@ -349,14 +392,13 @@ _Last updated: 22 Dec 2026_
 - [ ] **Invitation card upload mode** — uploaded finished card image, admin review queue before publish.
 - [ ] **Static build upload mode** — zipped HTML in a sandboxed iframe with a `postMessage` bridge.
 - [ ] **In-house design requests** — premium custom-quote flow, admin-created designs.
-- [ ] **Remaining workspace schemas** — `events`, `tasks`, `budgets`, `bookings`, `invoices`, `messages` (currently sample data in views).
-- [ ] **Artisan chat** — polling-first couple↔vendor messaging with attachments and unread state.
+- [ ] **Remaining workspace schemas** — `events`, `tasks`, `budgets`, `bookings`, `invoices` (currently sample data in views).
 - [ ] **Notification channel delivery (email/SMS/WhatsApp)** — the preference matrix persists these channel choices, but only in-app delivery is wired; connect providers, wire delivery/queueing and channel-specific test alerts.
-- [ ] **Chat/booking/payout notification triggers** — only in-app notifications for existing persisted events (RSVP, inquiries, applications, vendor activation, audit health); genuine chat, booking approval/payout and message alerts depend on the remaining workspace schemas.
+- [ ] **Booking/payout notification triggers** — only in-app notifications for existing persisted events (RSVP, inquiries, applications, vendor activation, audit health, chat messages); booking approval/payout alerts depend on the remaining workspace schemas.
 - [ ] **Live integrations** — Stripe/LankaPay, Postmark/SES/WhatsApp, PDF exports.
 
 ### Frontend-only pages (sample data)
-- [ ] **Wedding checklist**, **Budget & expenses**, **Bookings/checkout/invoices/review**, **Messages** are routed and styled but not persisted yet. The notifications center and notification preferences now render real data.
+- [ ] **Wedding checklist**, **Budget & expenses**, **Bookings/checkout/invoices/review** are routed and styled but not persisted yet. Notifications, notification preferences and Messages now render real data.
 
 ---
 
