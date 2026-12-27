@@ -170,8 +170,8 @@
 {{-- ================================================================
      1. HERO SECTION
      ================================================================ --}}
-<section class="pb-10 pt-5 sm:pb-14 sm:pt-7 lg:pt-8">
-    <div class="ws-container grid items-center gap-8 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,.88fr)] lg:gap-10">
+<section class="pb-12 pt-8 sm:pb-16 sm:pt-10 lg:pt-10">
+    <div class="ws-container grid items-center gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,.8fr)] lg:gap-12">
 
         {{-- Left: headline & portal entry --}}
         <div class="min-w-0">
@@ -184,13 +184,13 @@
                 <em class="mt-0.5 block font-semibold italic text-wine">Beautifully Organised.</em>
             </h1>
 
-            <p class="mt-5 max-w-[500px] text-[14px] leading-[1.7] text-muted">
+            <p class="mt-5 max-w-[600px] text-[14px] leading-[1.7] text-muted">
                 Plan your perfect wedding, discover trusted island-wide vendors, manage bookings, and bring every
                 sacred ritual and celebration together in one timeless canvas.
             </p>
 
             {{-- Portal Gateway Card (Couple / Vendor entry) --}}
-            <div class="mt-7 max-w-[580px] rounded-2xl border border-line bg-white/95 p-5
+            <div class="mt-7 max-w-[680px] rounded-2xl border border-line bg-white/95 p-5
                         shadow-[0_12px_32px_rgba(92,19,46,.08),0_1px_3px_rgba(92,19,46,.05)] backdrop-blur-sm sm:p-6">
                 <h2 class="font-serif text-[20px] font-semibold leading-snug text-ink sm:text-[22px]">
                     Begin as a <span class="italic text-wine">Couple</span> or Showcase Your Craft as a <span class="italic text-wine">Vendor</span>
@@ -213,7 +213,7 @@
         {{-- Right: clean hero photo card (drop public/images/hero-couple.jpg to replace placeholder) --}}
         <div class="group relative mx-auto aspect-[4/5] w-full max-w-[400px] overflow-hidden rounded-[18px]
                     bg-[linear-gradient(160deg,#c9a89a_0%,#7d3b50_55%,#5c132e_100%)]
-                    shadow-[0_24px_56px_rgba(92,19,46,.22)] lg:mx-0 lg:h-[460px] lg:max-w-none lg:aspect-auto">
+                    shadow-[0_24px_56px_rgba(92,19,46,.22)] lg:mx-0 lg:max-w-[460px] lg:justify-self-end">
             <x-bg-image src="images/hero-couple.jpg" />
             <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_50%,rgba(92,19,46,.82)_100%)]"></div>
             <p class="absolute inset-x-6 bottom-6 font-serif text-[19px] font-semibold tracking-wide text-white drop-shadow-sm">
