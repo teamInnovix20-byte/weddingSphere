@@ -71,7 +71,7 @@
                 ['name' => 'My Bookings', 'icon' => 'calendar', 'url' => $link('workspace.bookings.index')],
                 ['name' => 'Budget & Expenses', 'icon' => 'credit-card', 'url' => $link('workspace.budget')],
                 ['name' => 'Guest Management', 'icon' => 'users', 'url' => $link('workspace.guests')],
-                ['name' => 'Wishlist', 'icon' => 'heart', 'url' => '#'],
+                ['name' => 'Wishlist', 'icon' => 'heart', 'url' => $link('workspace.wishlist')],
                 ['name' => 'Messages', 'icon' => 'mail', 'url' => $link('workspace.messages')],
                 ['name' => 'Reports', 'icon' => 'file-text', 'url' => $link('workspace.reports.index')],
                 ['name' => 'My Profile', 'icon' => 'user', 'url' => $link('profile.show')],

@@ -123,7 +123,8 @@
     {{-- Main Wrapper with dynamic offset for the sidebar on desktop --}}
     <div id="main-content-wrapper" class="flex flex-col min-h-screen">
 
-        {{-- Top Navigation Bar --}}
+        {{-- Top Navigation Bar (optional: hidden when a view defines @section('hide-topbar')) --}}
+        @unless (View::hasSection('hide-topbar'))
         <header class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line/60 bg-[#fff9f8]/90 px-4 md:px-8 backdrop-blur-md">
             {{-- Left: Mobile Hamburger & Desktop Toggle & Event Destination Tag --}}
             <div class="flex items-center gap-3">
@@ -188,6 +189,7 @@
                 </div>
             </div>
         </header>
+        @endunless
 
         {{-- Main View Body --}}
         <main class="flex-1 p-4 sm:p-6 lg:p-8">
