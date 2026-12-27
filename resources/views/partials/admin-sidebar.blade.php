@@ -11,7 +11,7 @@
             ['label' => 'Analytics & Intelligence', 'icon' => 'trending-up', 'route' => 'admin.analytics'],
         ]],
         ['title' => 'Directory & Governance', 'items' => [
-            ['label' => 'User Management', 'icon' => 'users', 'route' => 'admin.users'],
+            ['label' => 'Couple Management', 'icon' => 'heart', 'route' => 'admin.couples'],
             ['label' => 'Vendor Applications', 'icon' => 'user-check', 'route' => 'admin.vendor-applications', 'badge' => '14', 'badgeTone' => 'gold'],
             ['label' => 'Vendor Management', 'icon' => 'store', 'route' => null],
             ['label' => 'Categories & Subcategories', 'icon' => 'shapes', 'route' => 'admin.categories'],
