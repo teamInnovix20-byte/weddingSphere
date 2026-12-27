@@ -644,4 +644,20 @@ class Vendor extends Model
     {
         return $this->hasOne(RentalDeliverySetting::class);
     }
+
+    /**
+     * Linked settlement bank account and escrow commission configuration.
+     */
+    public function payoutAccount(): HasOne
+    {
+        return $this->hasOne(VendorPayoutAccount::class);
+    }
+
+    /**
+     * Bank payout transfers issued to this vendor.
+     */
+    public function payouts(): HasMany
+    {
+        return $this->hasMany(VendorPayout::class);
+    }
 }
