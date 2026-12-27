@@ -92,4 +92,16 @@ class HeaderProfileMenuTest extends TestCase
             ->assertSee('data-profile-menu', false)
             ->assertDontSee('Bride / Workspace Lead');
     }
+
+    public function test_shared_guest_header_shows_dashboard_and_profile_dropdown_when_authenticated(): void
+    {
+        $user = User::factory()->create(['role' => 'couple']);
+
+        $this->actingAs($user)
+            ->get(route('portal.index'))
+            ->assertOk()
+            ->assertSee('My Workspace')
+            ->assertSee('data-profile-menu', false)
+            ->assertDontSee('Profile of ');
+    }
 }

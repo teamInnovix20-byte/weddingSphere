@@ -1,4 +1,24 @@
 {{-- Responsive header: full menu on desktop (lg+), hamburger menu on tablet / phone --}}
+@php
+    $headerUser = auth()->user();
+
+    $dashboardUrl = match ($headerUser?->role) {
+        'vendor' => route('vendor.dashboard'),
+        'admin' => route('admin.overview'),
+        default => route('workspace.overview'),
+    };
+    $dashboardLabel = match ($headerUser?->role) {
+        'vendor' => 'Vendor Portal',
+        'admin' => 'Admin Console',
+        default => 'My Workspace',
+    };
+    $notificationIndexUrl = match ($headerUser?->role) {
+        'vendor' => \Illuminate\Support\Facades\Route::has('vendor.notifications') ? route('vendor.notifications') : null,
+        'admin' => \Illuminate\Support\Facades\Route::has('admin.notifications') ? route('admin.notifications') : null,
+        default => \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : null,
+    };
+@endphp
+
 <header class="sticky top-0 z-30 bg-bg/90 backdrop-blur-md">
     <div class="ws-container relative flex h-16 items-center gap-3 lg:gap-[18px]">
 
@@ -19,13 +39,14 @@
         {{-- Right side --}}
         <div class="ml-auto flex items-center gap-3 sm:gap-4">
             @auth
-                <x-ws.notification-bell :index-url="auth()->user()?->role === 'couple' && \Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : null" />
+                <x-ws.notification-bell :index-url="$notificationIndexUrl" />
+                <a href="{{ $dashboardUrl }}" class="btn-sm hidden lg:inline-flex">{{ $dashboardLabel }}</a>
+            @else
+                <a href="{{ route('login') }}" class="hidden text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine lg:inline">Log In</a>
+                <a href="{{ route('portal.index') }}" class="btn-sm hidden lg:inline-flex">Start Planning</a>
             @endauth
 
-            <a href="{{ route('login') }}" class="hidden text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine lg:inline">Log In</a>
-            <a href="{{ route('portal.index') }}" class="btn-sm hidden lg:inline-flex">Start Planning</a>
-
-            {{-- Profile picture: shows the photo the user uploaded in Edit Profile --}}
+            {{-- Profile picture & account menu --}}
             <x-avatar />
 
             {{-- Hamburger (below lg) --}}
@@ -47,8 +68,13 @@
             <a href="{{ route('faq') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('faq') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">Help &amp; FAQ</a>
 
             <div class="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
-                <a href="{{ route('login') }}" class="btn btn-soft">Log In</a>
-                <a href="{{ route('portal.index') }}" class="btn btn-primary">Start Planning</a>
+                @auth
+                    <a href="{{ route('profile.show') }}" class="btn btn-soft">Profile</a>
+                    <a href="{{ $dashboardUrl }}" class="btn btn-primary">{{ $dashboardLabel }}</a>
+                @else
+                    <a href="{{ route('login') }}" class="btn btn-soft">Log In</a>
+                    <a href="{{ route('portal.index') }}" class="btn btn-primary">Start Planning</a>
+                @endauth
             </div>
         </div>
     </div>
