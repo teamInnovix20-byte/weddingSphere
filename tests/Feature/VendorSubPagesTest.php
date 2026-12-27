@@ -44,7 +44,7 @@ class VendorSubPagesTest extends TestCase
             'is_verified' => true,
         ]);
 
-        // 1. Booking Requests & Inquiries
+        // 1. Booking Requests & Inquiries (single hub for booking requests + inquiries)
         $this->actingAs($user)
             ->get(route('vendor.bookings'))
             ->assertOk()
@@ -52,14 +52,19 @@ class VendorSubPagesTest extends TestCase
             ->assertSee('aria-current="page"', false)
             ->assertSee('Amaya &amp; Kavinda', false)
             ->assertSee('Heritance Kandalama')
-            ->assertSee('WS-INQ-2026-0101');
+            ->assertSee('WS-INQ-2026-0101')
+            ->assertSee(route('vendor.messages'), false)
+            ->assertDontSee('Client Inquiries &amp; Chat', false);
 
-        // 2. Client Inquiries & Chat
+        // 2. Legacy Client Inquiries & Chat URL redirects; the inquiry dossier lives on the bookings page
         $this->actingAs($user)
             ->get(route('vendor.inquiries', ['inquiry' => $inquiry->id]))
+            ->assertRedirect(route('vendor.bookings', ['inquiry' => $inquiry->id]));
+
+        $this->actingAs($user)
+            ->get(route('vendor.bookings', ['inquiry' => $inquiry->id]))
             ->assertOk()
-            ->assertSee('Client Inquiries &amp; Chat', false)
-            ->assertSee('aria-current="page"', false)
+            ->assertSee('Booking Requests &amp; Inquiries', false)
             ->assertSee('Looking forward to booking your studio for our morning Poruwa.')
             ->assertSee('mailto:amaya@example.lk', false);
 
