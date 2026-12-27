@@ -8,6 +8,7 @@ use App\Models\Vendor;
 use App\Models\VendorActivationCheck;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
+use App\Models\VendorCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Collection;
@@ -27,11 +28,17 @@ class AdminAuthorizationTest extends TestCase
     {
         $adminRoutes = $this->adminRoutes();
 
-        $this->assertCount(35, $adminRoutes);
+        $this->assertCount(41, $adminRoutes);
         $this->assertEqualsCanonicalizing([
             'admin.overview',
             'admin.analytics',
             'admin.categories',
+            'admin.categories.export',
+            'admin.categories.store',
+            'admin.categories.show',
+            'admin.categories.update',
+            'admin.categories.status.update',
+            'admin.categories.order.update',
             'admin.notifications',
             'admin.notifications.live',
             'admin.notifications.read-all',
@@ -362,6 +369,17 @@ class AdminAuthorizationTest extends TestCase
             'review_status' => 'submitted',
         ]);
 
+        $category = VendorCategory::query()->firstOrCreate(
+            ['slug' => 'photography'],
+            [
+                'name' => 'Photography',
+                'classification' => 'portfolio',
+                'icon' => 'camera',
+                'is_active' => true,
+                'sort_order' => 10,
+            ],
+        );
+
         return [
             'admin' => $admin,
             'couple' => $couple,
@@ -372,6 +390,7 @@ class AdminAuthorizationTest extends TestCase
             'vendor' => $vendor,
             'application' => $application->getKey(),
             'document' => $document->getKey(),
+            'category' => $category->getKey(),
             'user' => $couple->getKey(),
             'area' => array_key_first(VendorActivationCheck::AREAS),
             'notification' => (string) Str::uuid(),

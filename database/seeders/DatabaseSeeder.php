@@ -77,6 +77,8 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        $this->call(VendorCategorySeeder::class);
+
         $categoryToType = [];
         foreach (Vendor::CLASSIFICATIONS as $type => $group) {
             foreach (array_keys($group['categories']) as $catSlug) {

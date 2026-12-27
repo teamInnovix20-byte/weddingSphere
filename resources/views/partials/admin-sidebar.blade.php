@@ -14,7 +14,7 @@
             ['label' => 'Couple Management', 'icon' => 'heart', 'route' => 'admin.couples'],
             ['label' => 'Vendor Applications', 'icon' => 'user-check', 'route' => 'admin.vendor-applications', 'badge' => '14', 'badgeTone' => 'gold'],
             ['label' => 'Vendor Management', 'icon' => 'store', 'route' => 'admin.vendors'],
-            ['label' => 'Categories & Subcategories', 'icon' => 'shapes', 'route' => 'admin.categories'],
+            ['label' => 'Categories', 'icon' => 'shapes', 'route' => 'admin.categories'],
         ]],
         ['title' => 'Commerce & Transactions', 'items' => [
             ['label' => 'Bookings Oversight', 'icon' => 'calendar-check', 'route' => null],
@@ -42,7 +42,7 @@
 @endphp
 
 <aside id="adminSidebar"
-       class="fixed inset-y-0 left-0 z-50 flex w-[260px] -translate-x-full flex-col border-r border-line/70 bg-white transition-transform duration-300 lg:w-[232px] lg:translate-x-0">
+       class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col border-r border-line/70 bg-white transition-transform duration-300 lg:w-[252px] lg:translate-x-0">
 
     {{-- Operations centre switcher --}}
     <div class="flex items-start justify-between bg-bg-soft px-4 pb-3 pt-3.5">
@@ -67,12 +67,12 @@
                     <li>
                         <a href="{{ $item['href'] }}" @if($active) aria-current="page" @endif
                            @if($item['href'] === '#') data-soon title="This page is built in a later feature" @endif
-                           class="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[12.5px] transition
+                           class="flex min-h-[36px] items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] leading-snug transition
                                   {{ $active ? 'bg-wine font-medium text-white shadow-[0_4px_10px_rgba(115,47,70,.25)]' : 'text-[#4a3a3f] hover:bg-chip hover:text-wine' }}">
-                            <x-admin.icon :name="$item['icon']" :size="15" />
-                            <span class="min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
+                            <x-admin.icon :name="$item['icon']" :size="15" class="shrink-0" />
+                            <span class="min-w-0 flex-1 break-words">{{ $item['label'] }}</span>
                             @isset($item['badge'])
-                                <span class="inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-px text-[9.5px] font-bold
+                                <span class="inline-flex min-w-[18px] shrink-0 items-center justify-center rounded-full px-1.5 py-px text-[9.5px] font-bold
                                              {{ ($item['badgeTone'] ?? '') === 'gold' ? 'bg-gold-bg text-gold-ink' : 'bg-[#fde0e0] text-[#c43d4b]' }}">{{ $item['badge'] }}</span>
                             @endisset
                         </a>

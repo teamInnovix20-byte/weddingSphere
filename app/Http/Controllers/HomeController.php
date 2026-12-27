@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Vendor;
+use App\Models\VendorCategory;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -13,7 +14,7 @@ class HomeController extends Controller
      */
     public function index(): View
     {
-        $categoryCounts = array_fill_keys(array_keys(Vendor::DIRECTORY_CATEGORIES), 0);
+        $categoryCounts = array_fill_keys(VendorCategory::allSlugs(), 0);
 
         if (Schema::hasTable('vendors')) {
             $rawCounts = Vendor::query()

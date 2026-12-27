@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateWishlistNoteRequest;
 use App\Models\SavedVendor;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorCategory;
 use App\Models\Wedding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -259,7 +260,6 @@ class WishlistController extends Controller
     {
         $vendor = $row->vendor;
         $canonicalCategory = Vendor::normalizeCategory($vendor->category) ?? $vendor->category;
-        $categoryMeta = Vendor::DIRECTORY_CATEGORIES[$canonicalCategory] ?? null;
         $isVenue = $canonicalCategory === 'wedding-halls';
         $blockedCount = $weddingDate ? (int) ($vendor->blocked_on_date_count ?? 0) : 0;
 
@@ -276,7 +276,7 @@ class WishlistController extends Controller
             'slug' => $vendor->slug,
             'type' => $isVenue ? 'venue' : 'vendor',
             'category' => $vendor->category_label,
-            'category_icon' => $categoryMeta['icon'] ?? ($isVenue ? 'building' : 'store'),
+            'category_icon' => VendorCategory::iconFor($canonicalCategory),
             'name' => $vendor->business_name,
             'location' => $vendor->island_wide
                 ? $vendor->location_label.' • Islandwide'

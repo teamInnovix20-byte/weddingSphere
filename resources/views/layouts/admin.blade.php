@@ -22,7 +22,7 @@
 
     @include('partials.admin-sidebar')
 
-    <div class="min-h-screen lg:pl-[232px]">
+    <div class="min-h-screen lg:pl-[252px]">
         @include('partials.admin-topbar')
 
         <main class="px-4 pb-10 pt-5 sm:px-6">
