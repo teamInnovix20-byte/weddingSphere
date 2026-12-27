@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Booking;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorInquiry;
@@ -186,9 +187,18 @@ class VendorDashboardController extends Controller
             ->limit(2)
             ->get();
 
+        $vendorBookingRequests = Booking::query()
+            ->with(['vendor:id,business_name,slug', 'depositPayment'])
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(30)
+            ->get();
+
         return view('vendor.dashboard', [
             'user' => $user,
             'vendor' => $vendor,
+            'vendorBookingRequests' => $vendorBookingRequests,
             'application' => $application,
             'latestDocument' => $latestDocument,
             'documentRequestNote' => $documentRequestNote,
