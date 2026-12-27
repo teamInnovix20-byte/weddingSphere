@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestInvitationController;
@@ -61,9 +62,27 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
 
     Route::get('/checklist', [WorkspaceController::class, 'checklist'])->name('checklist');
 
-    // Budget & Expenses
-    Route::get('/budget', [WorkspaceController::class, 'budget'])->name('budget');
-    Route::get('/budget/recommendations', [WorkspaceController::class, 'recommendations'])->name('budget.recommendations');
+    // Budget & Expenses (database-backed per wedding)
+    Route::prefix('budget')->name('budget')->group(function () {
+        Route::get('/', [BudgetController::class, 'index']);
+        Route::get('/recommendations', [BudgetController::class, 'recommendations'])->name('.recommendations');
+        Route::get('/export', [BudgetController::class, 'export'])->name('.export');
+        Route::put('/allocations', [BudgetController::class, 'updateAllocations'])->name('.allocations.update');
+        Route::post('/categories/defaults', [BudgetController::class, 'seedDefaultCategories'])->name('.categories.defaults');
+        Route::post('/expenses', [BudgetController::class, 'storeExpense'])->name('.expenses.store');
+        Route::put('/expenses/{expense}', [BudgetController::class, 'updateExpense'])
+            ->whereNumber('expense')
+            ->name('.expenses.update');
+        Route::patch('/expenses/{expense}/mark-paid', [BudgetController::class, 'markPaid'])
+            ->whereNumber('expense')
+            ->name('.expenses.mark-paid');
+        Route::delete('/expenses/{expense}', [BudgetController::class, 'destroyExpense'])
+            ->whereNumber('expense')
+            ->name('.expenses.destroy');
+        Route::get('/expenses/{expense}/receipt', [BudgetController::class, 'receipt'])
+            ->whereNumber('expense')
+            ->name('.expenses.receipt');
+    });
 
     // Wishlist (database-backed saved vendors & venues)
     Route::prefix('wishlist')->name('wishlist')->group(function () {
