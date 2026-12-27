@@ -30,7 +30,7 @@ class HowItWorksPageTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee($expectedHref, false)
-            ->assertSee('View Full Walkthrough for Couples &amp; Vendors', false)
+            ->assertDontSee('How WeddingSphere Works')
             ->assertDontSee('href="'.route('home').'#how-it-works"', false);
 
         $this->get(route('vendors.explore'))
