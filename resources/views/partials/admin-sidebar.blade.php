@@ -17,7 +17,7 @@
             ['label' => 'Categories', 'icon' => 'shapes', 'route' => 'admin.categories'],
         ]],
         ['title' => 'Commerce & Transactions', 'items' => [
-            ['label' => 'Bookings Oversight', 'icon' => 'calendar-check', 'route' => null],
+            ['label' => 'Bookings Oversight', 'icon' => 'calendar-check', 'route' => 'admin.bookings'],
             ['label' => 'Payment Management', 'icon' => 'landmark', 'route' => null],
             ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'route' => null],
         ]],
