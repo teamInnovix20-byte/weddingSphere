@@ -49,7 +49,7 @@
         ['name' => 'Messages',                     'icon' => 'message',       'url' => $link('vendor.messages'), 'route' => 'vendor.messages*', 'chat_badge' => true],
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
-        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.dashboard').'#live-activity', 'route' => null],
+        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.invoices'), 'route' => 'vendor.invoices*'],
         ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
     ]);
 @endphp

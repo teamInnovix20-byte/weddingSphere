@@ -1,0 +1,307 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Vendor;
+use App\Models\VendorInquiry;
+use App\Models\VendorPayout;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class VendorInvoicesController extends Controller
+{
+    /**
+     * Allowed escrow status filter tabs on the Booking Invoices & Escrow Ledger.
+     *
+     * @var array<string, string>
+     */
+    private const LEDGER_FILTERS = [
+        'all' => 'All',
+        VendorInquiry::ESCROW_DEPOSIT_HELD => 'Deposit Held',
+        VendorInquiry::ESCROW_RELEASED => 'Released',
+        VendorInquiry::ESCROW_AWAITING_DEPOSIT => 'Awaiting Payment',
+        VendorInquiry::ESCROW_REFUNDED => 'Refunded',
+    ];
+
+    /**
+     * Render the dedicated Vendor Invoices & Payouts page.
+     */
+    public function index(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
+        $allInquiries = VendorInquiry::query()
+            ->with(['vendor:id,business_name,slug,starting_price', 'payouts'])
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest()
+            ->get();
+
+        $payoutAccount = $vendor->payoutAccount;
+        $commissionRate = (float) ($payoutAccount?->commission_rate ?? 5.00);
+        $settledPayouts = VendorPayout::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest('transferred_at')
+            ->limit(30)
+            ->get();
+
+        $kpis = $this->computeKpis($allInquiries, $settledPayouts, $commissionRate);
+
+        $statusFilter = (string) $request->query('status', 'all');
+        if (! array_key_exists($statusFilter, self::LEDGER_FILTERS)) {
+            $statusFilter = 'all';
+        }
+
+        $searchQuery = trim((string) $request->query('q', ''));
+        $filteredInquiries = $this->filterInquiries($allInquiries, $statusFilter, $searchQuery);
+
+        $statusCounts = [
+            'all' => $allInquiries->count(),
+            VendorInquiry::ESCROW_DEPOSIT_HELD => 0,
+            VendorInquiry::ESCROW_RELEASED => 0,
+            VendorInquiry::ESCROW_AWAITING_DEPOSIT => 0,
+            VendorInquiry::ESCROW_REFUNDED => 0,
+        ];
+        foreach ($allInquiries as $inquiry) {
+            $escrowStatus = $inquiry->resolvedEscrowStatus();
+            if (array_key_exists($escrowStatus, $statusCounts)) {
+                $statusCounts[$escrowStatus]++;
+            }
+        }
+
+        $type = array_key_exists($vendor->vendor_type, Vendor::CLASSIFICATIONS)
+            ? $vendor->vendor_type
+            : 'portfolio';
+
+        return view('vendor.invoices', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'inquiryStats' => $this->inquiryStats($allInquiries),
+            'kpis' => $kpis,
+            'inquiries' => $filteredInquiries,
+            'statusFilter' => $statusFilter,
+            'searchQuery' => $searchQuery,
+            'statusTabs' => self::LEDGER_FILTERS,
+            'statusCounts' => $statusCounts,
+            'payoutAccount' => $payoutAccount,
+            'commissionRate' => $commissionRate,
+            'payouts' => $settledPayouts,
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
+        ]);
+    }
+
+    /**
+     * Stream the filtered Booking Invoices & Escrow Ledger as a UTF-8 CSV download.
+     */
+    public function exportLedger(Request $request): StreamedResponse|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
+        $allInquiries = VendorInquiry::query()
+            ->with(['vendor:id,business_name,slug,starting_price', 'payouts'])
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest()
+            ->get();
+
+        $statusFilter = (string) $request->query('status', 'all');
+        if (! array_key_exists($statusFilter, self::LEDGER_FILTERS)) {
+            $statusFilter = 'all';
+        }
+        $searchQuery = trim((string) $request->query('q', ''));
+        $filtered = $this->filterInquiries($allInquiries, $statusFilter, $searchQuery);
+
+        return response()->streamDownload(function () use ($filtered): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            fputcsv($handle, [
+                'Invoice Ref',
+                'Booking Ref',
+                'Couple',
+                'Wedding Date',
+                'Venue',
+                'Package',
+                'Contract Total (LKR)',
+                'Advance Paid (LKR)',
+                'Escrow Status',
+            ]);
+
+            foreach ($filtered as $inq) {
+                $contract = $this->resolveContractTotal($inq);
+                $advance = $this->resolveAdvancePaid($inq, $contract);
+
+                fputcsv($handle, [
+                    $inq->invoiceNumber(),
+                    $inq->reference_code ?? ('WS-INQ-'.$inq->id),
+                    $inq->couple_name,
+                    $inq->wedding_date ? $inq->wedding_date->format('Y-m-d') : 'TBD',
+                    $inq->event_venue ?? '',
+                    $inq->package_name ?: ($inq->package_tier ?: 'Custom Package'),
+                    number_format($contract, 2, '.', ''),
+                    number_format($advance, 2, '.', ''),
+                    $inq->escrowStatusLabel(),
+                ]);
+            }
+
+            fclose($handle);
+        }, 'weddingsphere-vendor-invoices.csv', [
+            'Content-Type' => 'text/csv; charset=utf-8',
+        ]);
+    }
+
+    /**
+     * Filter the vendor's inquiries by resolved escrow milestone status and search term.
+     *
+     * @param  Collection<int, VendorInquiry>  $inquiries
+     * @return Collection<int, VendorInquiry>
+     */
+    private function filterInquiries(Collection $inquiries, string $statusFilter, string $searchQuery): Collection
+    {
+        return $inquiries->filter(function (VendorInquiry $inq) use ($statusFilter, $searchQuery): bool {
+            if ($statusFilter !== 'all' && $inq->resolvedEscrowStatus() !== $statusFilter) {
+                return false;
+            }
+
+            if ($searchQuery !== '') {
+                $needle = Str::lower($searchQuery);
+                $haystack = Str::lower(implode(' ', [
+                    $inq->invoiceNumber(),
+                    (string) ($inq->reference_code ?? ''),
+                    (string) $inq->couple_name,
+                    (string) ($inq->package_name ?? ''),
+                    (string) ($inq->event_venue ?? ''),
+                ]));
+
+                return Str::contains($haystack, $needle);
+            }
+
+            return true;
+        })->values();
+    }
+
+    /**
+     * Compute the 4 Financial Summary Strip KPI metrics from real DB bookings & payouts.
+     *
+     * @param  Collection<int, VendorInquiry>  $inquiries
+     * @param  Collection<int, VendorPayout>  $payouts
+     * @return array<string, mixed>
+     */
+    private function computeKpis(Collection $inquiries, Collection $payouts, float $commissionRate): array
+    {
+        $confirmed = $inquiries->where('status', 'confirmed');
+
+        $totalContractValue = (float) $confirmed->sum(
+            fn (VendorInquiry $inq): float => $this->resolveContractTotal($inq)
+        );
+
+        $securedInEscrow = (float) $inquiries
+            ->filter(fn (VendorInquiry $inq): bool => $inq->resolvedEscrowStatus() === VendorInquiry::ESCROW_DEPOSIT_HELD)
+            ->sum(function (VendorInquiry $inq): float {
+                $contract = $this->resolveContractTotal($inq);
+
+                return $this->resolveAdvancePaid($inq, $contract);
+            });
+
+        $settledTransferSum = (float) $payouts
+            ->where('status', VendorPayout::STATUS_SETTLED)
+            ->sum('net_amount');
+
+        // Include confirmed bookings marked released that don't have an explicit settled payout row yet
+        $releasedWithoutRow = (float) $inquiries
+            ->filter(function (VendorInquiry $inq): bool {
+                if ($inq->resolvedEscrowStatus() !== VendorInquiry::ESCROW_RELEASED) {
+                    return false;
+                }
+
+                return ! $inq->payouts->contains('status', VendorPayout::STATUS_SETTLED);
+            })
+            ->sum(function (VendorInquiry $inq) use ($commissionRate): float {
+                $contract = $this->resolveContractTotal($inq);
+
+                return round($contract * max(0, (100 - $commissionRate) / 100), 2);
+            });
+
+        $releasedPayouts = round($settledTransferSum + $releasedWithoutRow, 2);
+
+        // Next scheduled milestone release: earliest upcoming confirmed booking still held in escrow
+        $upcomingHeld = $confirmed
+            ->filter(fn (VendorInquiry $inq): bool => $inq->resolvedEscrowStatus() === VendorInquiry::ESCROW_DEPOSIT_HELD)
+            ->sortBy(fn (VendorInquiry $inq): string => $inq->wedding_date ? $inq->wedding_date->format('Y-m-d') : '9999-12-31')
+            ->values();
+
+        /** @var VendorInquiry|null $nextRelease */
+        $nextRelease = $upcomingHeld->first();
+        $nextReleaseAmount = 0.0;
+        if ($nextRelease) {
+            $contract = $this->resolveContractTotal($nextRelease);
+            $netContract = round($contract * max(0, (100 - $commissionRate) / 100), 2);
+            $alreadyPaid = (float) $nextRelease->payouts
+                ->where('status', VendorPayout::STATUS_SETTLED)
+                ->sum('net_amount');
+            $nextReleaseAmount = max(0.0, round($netContract - $alreadyPaid, 2));
+        }
+
+        return [
+            'total_contract_value' => round($totalContractValue, 2),
+            'confirmed_count' => $confirmed->count(),
+            'secured_in_escrow' => round($securedInEscrow, 2),
+            'secured_count' => $upcomingHeld->count(),
+            'released_payouts' => $releasedPayouts,
+            'settled_transfers_count' => $payouts->where('status', VendorPayout::STATUS_SETTLED)->count(),
+            'next_release_amount' => $nextReleaseAmount,
+            'next_release_date' => $nextRelease?->wedding_date,
+            'next_release_couple' => $nextRelease?->couple_name,
+            'pending_release_count' => $upcomingHeld->count(),
+        ];
+    }
+
+    private function resolveContractTotal(VendorInquiry $inq): float
+    {
+        if ($inq->package_price !== null && (float) $inq->package_price > 0) {
+            return (float) $inq->package_price;
+        }
+
+        return $inq->vendor?->starting_price !== null ? (float) $inq->vendor->starting_price : 0.0;
+    }
+
+    private function resolveAdvancePaid(VendorInquiry $inq, float $contractTotal): float
+    {
+        if ($inq->deposit_amount !== null && (float) $inq->deposit_amount > 0) {
+            return (float) $inq->deposit_amount;
+        }
+
+        return $inq->status === 'confirmed' ? round($contractTotal * 0.20, 2) : 0.0;
+    }
+
+    /**
+     * @param  Collection<int, VendorInquiry>  $inquiries
+     * @return array{total: int, new: int, confirmed: int, declined: int}
+     */
+    private function inquiryStats(Collection $inquiries): array
+    {
+        return [
+            'total' => $inquiries->count(),
+            'new' => $inquiries->where('status', 'new')->count(),
+            'confirmed' => $inquiries->where('status', 'confirmed')->count(),
+            'declined' => $inquiries->where('status', 'declined')->count(),
+        ];
+    }
+}
