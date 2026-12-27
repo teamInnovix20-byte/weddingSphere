@@ -76,4 +76,20 @@ class HeaderProfileMenuTest extends TestCase
             ->assertSee('data-profile-menu', false)
             ->assertDontSee('aria-label="Account profile"', false);
     }
+
+    public function test_workspace_dashboard_header_shows_real_role_subtitle_and_dropdown(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Amaya & Kasun',
+            'role' => 'couple',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('workspace.overview'))
+            ->assertOk()
+            ->assertSee('Amaya &amp; Kasun', false)
+            ->assertSee('Couple Workspace')
+            ->assertSee('data-profile-menu', false)
+            ->assertDontSee('Bride / Workspace Lead');
+    }
 }
