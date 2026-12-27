@@ -13,7 +13,7 @@
         ['title' => 'Directory & Governance', 'items' => [
             ['label' => 'Couple Management', 'icon' => 'heart', 'route' => 'admin.couples'],
             ['label' => 'Vendor Applications', 'icon' => 'user-check', 'route' => 'admin.vendor-applications', 'badge' => '14', 'badgeTone' => 'gold'],
-            ['label' => 'Vendor Management', 'icon' => 'store', 'route' => null],
+            ['label' => 'Vendor Management', 'icon' => 'store', 'route' => 'admin.vendors'],
             ['label' => 'Categories & Subcategories', 'icon' => 'shapes', 'route' => 'admin.categories'],
         ]],
         ['title' => 'Commerce & Transactions', 'items' => [

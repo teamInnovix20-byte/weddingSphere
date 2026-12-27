@@ -27,7 +27,7 @@ class AdminAuthorizationTest extends TestCase
     {
         $adminRoutes = $this->adminRoutes();
 
-        $this->assertCount(31, $adminRoutes);
+        $this->assertCount(35, $adminRoutes);
         $this->assertEqualsCanonicalizing([
             'admin.overview',
             'admin.analytics',
@@ -52,6 +52,10 @@ class AdminAuthorizationTest extends TestCase
             'admin.couples.export',
             'admin.couples.show',
             'admin.couples.status.update',
+            'admin.vendors',
+            'admin.vendors.export',
+            'admin.vendors.show',
+            'admin.vendors.status.update',
             'admin.users',
             'admin.users.export',
             'admin.users.show',

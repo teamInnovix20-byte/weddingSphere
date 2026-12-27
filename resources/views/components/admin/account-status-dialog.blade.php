@@ -68,31 +68,37 @@
 
         var labels = { active: 'Active', suspended: 'Suspended', deactivated: 'Deactivated' };
 
-        function copyFor(status, current) {
+        function copyFor(status, current, accountKind) {
+            var isVendor = accountKind === 'vendor';
+            var subject = isVendor ? 'vendor account owner' : 'user';
+            var scopeNote = isVendor
+                ? ' Vendor Applications, verification status and business listings are not changed.'
+                : '';
+
             if (status === 'suspended') {
                 return {
-                    title: 'Suspend account?',
-                    confirm: 'Suspend Account',
-                    help: 'Suspending signs the user out and blocks sign-in until the account is reactivated.'
+                    title: isVendor ? 'Suspend vendor account?' : 'Suspend account?',
+                    confirm: isVendor ? 'Suspend Vendor Account' : 'Suspend Account',
+                    help: 'Suspending signs the ' + subject + ' out and blocks sign-in until the account is reactivated.' + scopeNote
                 };
             }
             if (status === 'deactivated') {
                 return {
-                    title: 'Deactivate account?',
-                    confirm: 'Deactivate Account',
-                    help: 'Deactivating signs the user out and blocks sign-in until the account is activated.'
+                    title: isVendor ? 'Deactivate vendor account?' : 'Deactivate account?',
+                    confirm: isVendor ? 'Deactivate Vendor Account' : 'Deactivate Account',
+                    help: 'Deactivating signs the ' + subject + ' out and blocks sign-in until the account is activated.' + scopeNote
                 };
             }
             return current === 'suspended'
                 ? {
-                    title: 'Reactivate account?',
-                    confirm: 'Reactivate Account',
-                    help: 'Reactivating restores account access and allows the user to sign in again.'
+                    title: isVendor ? 'Reactivate vendor account?' : 'Reactivate account?',
+                    confirm: isVendor ? 'Reactivate Vendor Account' : 'Reactivate Account',
+                    help: 'Reactivating restores account access and allows the ' + subject + ' to sign in again.' + scopeNote
                 }
                 : {
-                    title: 'Activate account?',
-                    confirm: 'Activate Account',
-                    help: 'Activating restores account access and allows the user to sign in again.'
+                    title: isVendor ? 'Activate vendor account?' : 'Activate account?',
+                    confirm: isVendor ? 'Activate Vendor Account' : 'Activate Account',
+                    help: 'Activating restores account access and allows the ' + subject + ' to sign in again.' + scopeNote
                 };
         }
 
@@ -101,7 +107,7 @@
             if (opener) {
                 var status = opener.getAttribute('data-status');
                 var current = opener.getAttribute('data-current');
-                var copy = copyFor(status, current);
+                var copy = copyFor(status, current, opener.getAttribute('data-account-kind'));
 
                 formEl.setAttribute('action', opener.getAttribute('data-action') || '');
                 statusInput.value = status;
