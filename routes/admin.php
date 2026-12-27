@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\CoupleManagementController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
@@ -53,6 +54,18 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
         ->name('admin.vendor-applications.activation-checks.update');
     Route::post('/admin/vendor-applications/{application}/activate', [VendorActivationController::class, 'activate'])
         ->name('admin.vendor-applications.activate');
+
+    // Couple management: couple-only directory, read-only profiles and account status actions.
+    Route::get('/admin/couples', [CoupleManagementController::class, 'index'])
+        ->name('admin.couples');
+    Route::get('/admin/couples/export', [CoupleManagementController::class, 'export'])
+        ->name('admin.couples.export');
+    Route::get('/admin/couples/{user}', [CoupleManagementController::class, 'show'])
+        ->whereNumber('user')
+        ->name('admin.couples.show');
+    Route::post('/admin/couples/{user}/status', [CoupleManagementController::class, 'updateStatus'])
+        ->whereNumber('user')
+        ->name('admin.couples.status.update');
 
     // User management: live directory, monitoring profiles, CSV export and account status actions.
     Route::get('/admin/users', [UserManagementController::class, 'index'])
