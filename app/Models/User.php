@@ -189,6 +189,17 @@ class User extends Authenticatable
     }
 
     /**
+     * All business listings linked to this user account.
+     *
+     * Normal accounts own one listing; legacy demo accounts may own several.
+     * Used by admin reporting to keep counts account-scoped.
+     */
+    public function vendors(): HasMany
+    {
+        return $this->hasMany(Vendor::class);
+    }
+
+    /**
      * Vendor applications submitted by this account.
      */
     public function vendorApplications(): HasMany

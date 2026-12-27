@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
 use App\Http\Controllers\Admin\VendorApplicationController;
 use App\Http\Controllers\Admin\VendorApplicationDocumentController;
+use App\Http\Controllers\Admin\VendorManagementController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -66,6 +67,18 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::post('/admin/couples/{user}/status', [CoupleManagementController::class, 'updateStatus'])
         ->whereNumber('user')
         ->name('admin.couples.status.update');
+
+    // Vendor management: account-scoped vendor directory, read-only profiles, CSV export and account status actions.
+    Route::get('/admin/vendors', [VendorManagementController::class, 'index'])
+        ->name('admin.vendors');
+    Route::get('/admin/vendors/export', [VendorManagementController::class, 'export'])
+        ->name('admin.vendors.export');
+    Route::get('/admin/vendors/{user}', [VendorManagementController::class, 'show'])
+        ->whereNumber('user')
+        ->name('admin.vendors.show');
+    Route::post('/admin/vendors/{user}/status', [VendorManagementController::class, 'updateStatus'])
+        ->whereNumber('user')
+        ->name('admin.vendors.status.update');
 
     // User management: live directory, monitoring profiles, CSV export and account status actions.
     Route::get('/admin/users', [UserManagementController::class, 'index'])
