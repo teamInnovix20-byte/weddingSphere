@@ -119,4 +119,12 @@ class Wedding extends Model
     {
         return $this->hasMany(BudgetExpense::class);
     }
+
+    /**
+     * Planning checklist tasks linked to this wedding.
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(WeddingTask::class);
+    }
 }
