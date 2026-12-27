@@ -142,29 +142,6 @@
             'icon'     => 'flame',
         ],
     ];
-
-    $howSteps = [
-        [
-            'num'   => '1',
-            'title' => 'Create Your Event',
-            'desc'  => 'Input your estimated wedding date, preferred province, guest target, and preliminary budget limits in LKR.',
-        ],
-        [
-            'num'   => '2',
-            'title' => 'Browse & Compare',
-            'desc'  => 'Filter through vetted Sri Lankan professionals, inspect real ceremony portfolios, read verified reviews, and request itemized quotes.',
-        ],
-        [
-            'num'   => '3',
-            'title' => 'Book with Confidence',
-            'desc'  => 'Lock in dates with digital agreements, automated calendar blocks, and transparent milestone payment schedules.',
-        ],
-        [
-            'num'   => '4',
-            'title' => 'Manage Guests & Timeline',
-            'desc'  => 'Distribute digital invites, track RSVPs, assign table arrangements, and share your auspicious nekath run-sheet with all vendors.',
-        ],
-    ];
 @endphp
 
 {{-- ================================================================
@@ -390,42 +367,9 @@
 </section>
 
 {{-- ================================================================
-     5. HOW WEDDINGSPHERE WORKS
+     5. COUPLE TESTIMONIAL
      ================================================================ --}}
-<section id="how-it-works" class="py-14 sm:py-16">
-    <div class="ws-container">
-        <div class="mx-auto max-w-[540px] text-center">
-            <span class="block text-[9.5px] font-bold uppercase tracking-[.1em] text-wine-dark/80">Effortless Journey</span>
-            <h2 class="mt-2 font-serif text-[27px] font-bold leading-[1.18] text-ink sm:text-[32px]">
-                How WeddingSphere Works
-            </h2>
-            <p class="mt-2 text-[12.5px] leading-[1.6] text-muted">
-                From your initial proposal announcement to the final sparkler send-off, follow our guided four-step planning flow.
-            </p>
-        </div>
-
-        <div class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            @foreach ($howSteps as $step)
-                <article class="rounded-2xl border border-line/70 bg-bg-soft/75 p-5 transition duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_12px_28px_rgba(92,19,46,.08)]">
-                    <span class="inline-flex size-8 items-center justify-center rounded-lg bg-wine text-[12px] font-bold text-white shadow-xs shadow-wine/25">
-                        {{ $step['num'] }}
-                    </span>
-                    <h3 class="mt-4 text-[14px] font-bold text-ink">
-                        {{ $step['title'] }}
-                    </h3>
-                    <p class="mt-1.5 text-[11.5px] leading-[1.6] text-muted">
-                        {{ $step['desc'] }}
-                    </p>
-                </article>
-            @endforeach
-        </div>
-    </div>
-</section>
-
-{{-- ================================================================
-     6. COUPLE TESTIMONIAL
-     ================================================================ --}}
-<section class="border-t border-line/70 bg-bg-soft/70 py-14 sm:py-16">
+<section class="py-14 sm:py-16">
     <div class="ws-container">
         <div class="mx-auto grid max-w-[920px] grid-cols-1 items-center gap-7 rounded-2xl border border-line/70 bg-white p-5
                     shadow-[0_18px_48px_rgba(92,19,46,.08)] sm:p-8 md:grid-cols-[260px_minmax(0,1fr)] md:gap-9">
@@ -463,7 +407,7 @@
 </section>
 
 {{-- ================================================================
-     7. BEGIN YOUR CHAPTER (DARK WINE CTA SECTION)
+     6. BEGIN YOUR CHAPTER (DARK WINE CTA SECTION)
      ================================================================ --}}
 <section class="relative overflow-hidden bg-wine-dark py-16 text-center text-white sm:py-20">
     <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(520px_280px_at_20%_30%,rgba(210,130,150,.18),transparent_70%),radial-gradient(480px_260px_at_85%_70%,rgba(253,235,201,.10),transparent_70%)]"></div>
