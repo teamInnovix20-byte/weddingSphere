@@ -419,6 +419,13 @@
                 </article>
             @endforeach
         </div>
+
+        <div class="mt-8 text-center">
+            <a href="{{ route('how-it-works') }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-5 py-2.5 text-[12px] font-semibold text-wine shadow-2xs transition hover:border-wine/40 hover:bg-bg-soft">
+                View Full Walkthrough for Couples &amp; Vendors <x-icon name="arrow-right" :size="13" />
+            </a>
+        </div>
     </div>
 </section>
 

@@ -29,7 +29,7 @@
         <nav class="ml-2 hidden gap-5 lg:flex xl:ml-4 xl:gap-[24px]" aria-label="Main navigation">
             <a href="{{ route('home') }}" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">Home</a>
             <a href="{{ route('vendors.explore') }}" aria-current="page" class="text-[12px] font-semibold text-wine transition hover:text-wine-dark">Explore Vendors</a>
-            <a href="{{ route('home') }}#how-it-works" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">How It Works</a>
+            <a href="{{ route('how-it-works') }}" class="text-[12px] font-medium transition hover:text-wine {{ request()->routeIs('how-it-works') ? 'text-wine font-semibold' : 'text-[#4a3a3f]' }}">How It Works</a>
             <a href="{{ route('about') }}" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">About Us</a>
             <a href="{{ route('faq') }}" class="text-[12px] font-medium text-[#4a3a3f] transition hover:text-wine">Help &amp; FAQ</a>
         </nav>
@@ -94,7 +94,7 @@
         <div class="ws-container flex flex-col gap-1 py-3">
             <a href="{{ route('home') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">Home</a>
             <a href="{{ route('vendors.explore') }}" aria-current="page" class="rounded-lg bg-chip px-3 py-2.5 text-[13px] font-semibold text-wine transition">Explore Vendors</a>
-            <a href="{{ route('home') }}#how-it-works" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">How It Works</a>
+            <a href="{{ route('how-it-works') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium transition hover:bg-chip hover:text-wine {{ request()->routeIs('how-it-works') ? 'bg-chip text-wine font-semibold' : 'text-[#4a3a3f]' }}">How It Works</a>
             <a href="{{ route('about') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">About Us</a>
             <a href="{{ route('faq') }}" class="rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#4a3a3f] transition hover:bg-chip hover:text-wine">Help &amp; FAQ</a>
 
