@@ -60,8 +60,12 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
 
     Route::get('/checklist', [WorkspaceController::class, 'checklist'])->name('checklist');
 
+    // Budget & Expenses
     Route::get('/budget', [WorkspaceController::class, 'budget'])->name('budget');
     Route::get('/budget/recommendations', [WorkspaceController::class, 'recommendations'])->name('budget.recommendations');
+
+    // Wishlist (UI preview route — connected to WishlistController in feature/m3-wishlist-backend)
+    Route::view('/wishlist', 'workspace.wishlist.index')->name('wishlist');
 
     Route::prefix('bookings')->name('bookings.')->group(function () {
         Route::get('/', [MyBookingsController::class, 'index'])->name('index');
