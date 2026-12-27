@@ -9,6 +9,7 @@ use App\Http\Controllers\MyBookingsController;
 use App\Http\Controllers\MyWeddingsController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\WishlistController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,8 +65,18 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     Route::get('/budget', [WorkspaceController::class, 'budget'])->name('budget');
     Route::get('/budget/recommendations', [WorkspaceController::class, 'recommendations'])->name('budget.recommendations');
 
-    // Wishlist (UI preview route — connected to WishlistController in feature/m3-wishlist-backend)
-    Route::view('/wishlist', 'workspace.wishlist.index')->name('wishlist');
+    // Wishlist (database-backed saved vendors & venues)
+    Route::prefix('wishlist')->name('wishlist')->group(function () {
+        Route::get('/', [WishlistController::class, 'index']);
+        Route::post('/', [WishlistController::class, 'store'])->name('.store');
+        Route::get('/export', [WishlistController::class, 'export'])->name('.export');
+        Route::patch('/{savedVendor}/note', [WishlistController::class, 'updateNote'])
+            ->whereNumber('savedVendor')
+            ->name('.note');
+        Route::delete('/{savedVendor}', [WishlistController::class, 'destroy'])
+            ->whereNumber('savedVendor')
+            ->name('.destroy');
+    });
 
     Route::prefix('bookings')->name('bookings.')->group(function () {
         Route::get('/', [MyBookingsController::class, 'index'])->name('index');
