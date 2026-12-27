@@ -212,5 +212,245 @@
             </div>
         @endif
     </x-ws.card>
+
+    {{-- 3. Payout Bank Account & Settlement Rules + 4. Payout Transfer History --}}
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+
+        {{-- 3. Payout Bank Account & Settlement Rules Card --}}
+        <x-ws.card class="p-6 xl:col-span-5" aria-labelledby="vendor-payout-bank-heading">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 id="vendor-payout-bank-heading" class="font-serif text-[21px] font-bold text-ink">
+                        Payout Bank Account &amp; Settlement Rules
+                    </h2>
+                    <p class="mt-0.5 text-[12px] text-muted">
+                        Linked settlement account for escrow releases.
+                    </p>
+                </div>
+
+                <button type="button" data-open-bank-modal
+                        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-wine/40 hover:text-wine cursor-pointer">
+                    <x-ws.icon name="edit" :size="13" /> {{ $payoutAccount ? 'Edit Bank' : 'Add Bank' }}
+                </button>
+            </div>
+
+            <div class="mt-5 rounded-xl border border-line bg-[#fdf7f5] p-4">
+                @if ($payoutAccount)
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="inline-flex items-center gap-2 text-[13px] font-bold text-ink">
+                            <x-ws.icon name="landmark" :size="16" class="text-wine" />
+                            {{ $payoutAccount->bank_name }}
+                        </span>
+                        <x-ws.badge tone="green" icon="shield-check">Verified Payout Account</x-ws.badge>
+                    </div>
+
+                    <dl class="mt-3.5 grid grid-cols-1 gap-2.5 text-[12px] sm:grid-cols-2">
+                        <div>
+                            <dt class="text-[10px] font-bold uppercase tracking-[.06em] text-muted-2">Branch</dt>
+                            <dd class="mt-0.5 font-medium text-ink">{{ $payoutAccount->branch_name ?: 'Head Office' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[10px] font-bold uppercase tracking-[.06em] text-muted-2">Account Number</dt>
+                            <dd class="mt-0.5 font-mono font-semibold text-ink">{{ $payoutAccount->maskedAccountNumber() }}</dd>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <dt class="text-[10px] font-bold uppercase tracking-[.06em] text-muted-2">Account Holder</dt>
+                            <dd class="mt-0.5 font-semibold text-ink">{{ $payoutAccount->account_holder_name }}</dd>
+                        </div>
+                    </dl>
+                @else
+                    <div class="flex items-start gap-3">
+                        <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-gold-bg text-gold-ink">
+                            <x-ws.icon name="landmark" :size="16" />
+                        </span>
+                        <div>
+                            <p class="text-[12.5px] font-semibold text-ink">No settlement bank account added yet</p>
+                            <p class="mt-0.5 text-[11.5px] text-muted">
+                                Add your Sri Lankan bank details for <strong>{{ $vendor->business_name }}</strong> so released escrow funds can be transferred cleanly.
+                            </p>
+                        </div>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Escrow Release Schedule & Commission Breakdown --}}
+            <div class="mt-4 space-y-2.5 rounded-xl border border-line/80 bg-white p-4 text-[12px]">
+                <p class="text-[10px] font-bold uppercase tracking-[.08em] text-muted-2">Escrow Release Schedule &amp; Commission</p>
+                <div class="flex items-start gap-2.5">
+                    <x-ws.icon name="calendar" :size="15" class="mt-0.5 shrink-0 text-wine" />
+                    <div>
+                        <p class="font-semibold text-ink">Milestone Release Schedule</p>
+                        <p class="text-[11.5px] text-muted">
+                            {{ $payoutAccount?->release_schedule ?: '50% advance on booking confirmation, 50% balance 48h post-ceremony' }}
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2.5 border-t border-line/60 pt-2.5">
+                    <x-ws.icon name="shield-check" :size="15" class="mt-0.5 shrink-0 text-[#2f7544]" />
+                    <div>
+                        <p class="font-semibold text-ink">Platform Escrow &amp; Concierge Fee: {{ number_format($commissionRate, 0) }}%</p>
+                        <p class="text-[11.5px] text-muted">
+                            Deducted automatically only when funds settle to your linked account (Gross − {{ number_format($commissionRate, 0) }}% Fee = Net Payout).
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </x-ws.card>
+
+        {{-- 4. Payout Transfer History --}}
+        <x-ws.card class="p-6 xl:col-span-7" aria-labelledby="vendor-payout-history-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 id="vendor-payout-history-heading" class="font-serif text-[21px] font-bold text-ink">
+                        Payout Transfer History
+                    </h2>
+                    <p class="mt-0.5 text-[12px] text-muted">
+                        Bank transfers issued to your linked settlement account with fee breakdown.
+                    </p>
+                </div>
+                <x-ws.badge tone="gray">{{ $payouts->count() }} {{ \Illuminate\Support\Str::plural('transfer', $payouts->count()) }}</x-ws.badge>
+            </div>
+
+            @if ($payouts->isEmpty())
+                <div class="mt-5 rounded-xl border border-dashed border-line bg-[#fbf8f6] px-5 py-10 text-center">
+                    <p class="text-[13px] font-semibold text-ink">No bank payouts transferred yet</p>
+                    <p class="mt-1 text-[11.5px] text-muted">
+                        Once couple milestone escrow funds unlock for your confirmed weddings, each bank transfer will appear here.
+                    </p>
+                </div>
+            @else
+                <div class="mt-5 space-y-3">
+                    @foreach ($payouts as $payout)
+                        @php
+                            $isSettled = $payout->status === \App\Models\VendorPayout::STATUS_SETTLED;
+                        @endphp
+                        <div class="flex flex-col justify-between gap-3 rounded-xl border border-line/80 bg-[#fdf9f7] p-4 sm:flex-row sm:items-center">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-semibold text-[12.5px] text-ink">{{ $payout->payout_reference }}</span>
+                                    <span class="text-[11px] text-muted">
+                                        {{ $payout->transferred_at ? $payout->transferred_at->format('d M Y') : $payout->created_at?->format('d M Y') }}
+                                    </span>
+                                    <x-ws.badge :tone="$isSettled ? 'green' : 'gold'">{{ $payout->statusLabel() }}</x-ws.badge>
+                                </div>
+                                <p class="mt-1 text-[12px] font-medium text-ink">
+                                    {{ $payout->couple_name }}
+                                    @if ($payout->inquiry?->reference_code)
+                                        <span class="text-[11px] text-muted">&bull; {{ $payout->inquiry->reference_code }}</span>
+                                    @endif
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-muted">
+                                    {{ $payout->bank_name }} ({{ $payout->account_mask }})
+                                    @if ($payout->notes)
+                                        &bull; {{ $payout->notes }}
+                                    @endif
+                                </p>
+                            </div>
+
+                            <div class="shrink-0 text-left sm:text-right">
+                                <p class="text-[14px] font-bold text-wine-dark">LKR {{ number_format((float) $payout->net_amount, 0) }}</p>
+                                <p class="mt-0.5 text-[10.5px] text-muted">
+                                    Gross LKR {{ number_format((float) $payout->gross_amount, 0) }} &minus; Fee LKR {{ number_format((float) $payout->platform_fee, 0) }}
+                                </p>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </x-ws.card>
+    </div>
 </div>
+
+{{-- Edit Bank Account Modal --}}
+<dialog id="editBankDialog"
+        @if ($errors->hasAny(['bank_name', 'branch_name', 'account_holder_name', 'account_number'])) data-auto-open="true" @endif
+        class="m-auto w-full max-w-[480px] rounded-2xl border border-line bg-white p-6 text-left shadow-2xl backdrop:bg-black/45">
+    <form method="POST" action="{{ route('vendor.invoices.bank.update') }}" class="space-y-4">
+        @csrf
+        @method('PUT')
+
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h2 class="font-serif text-[22px] font-bold text-wine-dark">Settlement Bank Account</h2>
+                <p class="mt-0.5 text-[12px] text-muted">Enter the Sri Lankan bank account that should receive escrow payouts.</p>
+            </div>
+            <button type="button" data-close-bank-modal class="rounded-lg p-1 text-muted hover:bg-chip hover:text-wine cursor-pointer" aria-label="Close">
+                <x-ws.icon name="x" :size="16" />
+            </button>
+        </div>
+
+        <div class="space-y-3">
+            <div>
+                <label for="bank_name" class="block text-[11.5px] font-semibold text-ink">Bank Name</label>
+                <input id="bank_name" name="bank_name" type="text" required
+                       placeholder="e.g. Commercial Bank of Ceylon"
+                       value="{{ old('bank_name', $payoutAccount?->bank_name) }}"
+                       class="mt-1 h-10 w-full rounded-lg border border-line bg-field px-3 text-[12.5px] text-ink outline-none focus:border-wine focus:bg-white">
+                @error('bank_name')
+                    <p class="mt-1 text-[11px] text-[#b3262f]">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="branch_name" class="block text-[11.5px] font-semibold text-ink">Branch</label>
+                <input id="branch_name" name="branch_name" type="text"
+                       placeholder="e.g. Colombo 07 — Cinnamon Gardens"
+                       value="{{ old('branch_name', $payoutAccount?->branch_name) }}"
+                       class="mt-1 h-10 w-full rounded-lg border border-line bg-field px-3 text-[12.5px] text-ink outline-none focus:border-wine focus:bg-white">
+                @error('branch_name')
+                    <p class="mt-1 text-[11px] text-[#b3262f]">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="account_holder_name" class="block text-[11.5px] font-semibold text-ink">Account Holder Name</label>
+                <input id="account_holder_name" name="account_holder_name" type="text" required
+                       placeholder="Business or legal account holder name"
+                       value="{{ old('account_holder_name', $payoutAccount?->account_holder_name ?: $vendor->business_name) }}"
+                       class="mt-1 h-10 w-full rounded-lg border border-line bg-field px-3 text-[12.5px] text-ink outline-none focus:border-wine focus:bg-white">
+                @error('account_holder_name')
+                    <p class="mt-1 text-[11px] text-[#b3262f]">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="account_number" class="block text-[11.5px] font-semibold text-ink">Account Number</label>
+                <input id="account_number" name="account_number" type="text" required
+                       placeholder="Enter full bank account number"
+                       value="{{ old('account_number', $payoutAccount?->account_number) }}"
+                       class="mt-1 h-10 w-full rounded-lg border border-line bg-field px-3 text-[12.5px] text-ink outline-none focus:border-wine focus:bg-white">
+                @error('account_number')
+                    <p class="mt-1 text-[11px] text-[#b3262f]">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-line pt-4">
+            <x-ws.btn type="button" variant="outline" size="sm" data-close-bank-modal>Cancel</x-ws.btn>
+            <x-ws.btn type="submit" variant="primary" size="sm" icon="check">Save Bank Account</x-ws.btn>
+        </div>
+    </form>
+</dialog>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        var dialog = document.getElementById('editBankDialog');
+        if (!dialog) return;
+
+        document.querySelectorAll('[data-open-bank-modal]').forEach(function (btn) {
+            btn.addEventListener('click', function () { dialog.showModal(); });
+        });
+        dialog.querySelectorAll('[data-close-bank-modal]').forEach(function (btn) {
+            btn.addEventListener('click', function () { dialog.close(); });
+        });
+        dialog.addEventListener('click', function (e) {
+            if (e.target === dialog) dialog.close();
+        });
+        if (dialog.dataset.autoOpen === 'true') {
+            dialog.showModal();
+        }
+    })();
+</script>
+@endpush

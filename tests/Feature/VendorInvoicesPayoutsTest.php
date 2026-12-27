@@ -146,4 +146,59 @@ class VendorInvoicesPayoutsTest extends TestCase
             ->assertHeader('Content-Type', 'text/csv; charset=utf-8');
         $this->assertStringContainsString('WS-INQ-2027-0101', $csv->streamedContent());
     }
+
+    public function test_vendor_can_save_bank_account_and_view_payout_transfer_history(): void
+    {
+        $owner = User::factory()->create(['role' => 'vendor']);
+        $vendor = Vendor::create([
+            'user_id' => $owner->id,
+            'business_name' => 'Kandy Heritage Brass',
+            'slug' => 'kandy-heritage-brass',
+            'vendor_type' => 'service',
+            'category' => 'music-bands',
+            'location' => 'kandy',
+            'starting_price' => 95000,
+        ]);
+
+        $this->actingAs($owner)
+            ->put(route('vendor.invoices.bank.update'), [
+                'bank_name' => 'Sampath Bank PLC',
+                'branch_name' => 'Kandy City Centre',
+                'account_holder_name' => 'Kandy Heritage Brass',
+                'account_number' => '001122334455',
+            ])
+            ->assertRedirect(route('vendor.invoices'))
+            ->assertSessionHas('status', 'Payout bank account updated successfully.');
+
+        $this->assertDatabaseHas('vendor_payout_accounts', [
+            'vendor_id' => $vendor->id,
+            'bank_name' => 'Sampath Bank PLC',
+            'branch_name' => 'Kandy City Centre',
+        ]);
+
+        VendorPayout::create([
+            'vendor_id' => $vendor->id,
+            'payout_reference' => 'WS-PAY-2027-0088',
+            'couple_name' => 'Nethmi & Ravindu',
+            'gross_amount' => 120000,
+            'platform_fee' => 6000,
+            'net_amount' => 114000,
+            'bank_name' => 'Sampath Bank PLC',
+            'account_mask' => '•••• •••• 4455',
+            'status' => VendorPayout::STATUS_PROCESSING,
+            'transferred_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('vendor.invoices'))
+            ->assertOk()
+            ->assertSee('Sampath Bank PLC')
+            ->assertSee('•••• •••• 4455')
+            ->assertSee('WS-PAY-2027-0088')
+            ->assertSee('Nethmi &amp; Ravindu', false)
+            ->assertSee('LKR 114,000')
+            ->assertSee('Gross LKR 120,000')
+            ->assertSee('Fee LKR 6,000')
+            ->assertSee('Processing');
+    }
 }

@@ -47,6 +47,9 @@ Route::get('/vendor/invoices', [VendorInvoicesController::class, 'index'])
 Route::get('/vendor/invoices/export', [VendorInvoicesController::class, 'exportLedger'])
     ->middleware('auth')
     ->name('vendor.invoices.export');
+Route::put('/vendor/invoices/bank-account', [VendorInvoicesController::class, 'updateBankAccount'])
+    ->middleware('auth')
+    ->name('vendor.invoices.bank.update');
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');

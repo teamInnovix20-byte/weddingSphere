@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Vendor;
 use App\Models\VendorInquiry;
 use App\Models\VendorPayout;
+use App\Models\VendorPayoutAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -49,8 +50,10 @@ class VendorInvoicesController extends Controller
         $payoutAccount = $vendor->payoutAccount;
         $commissionRate = (float) ($payoutAccount?->commission_rate ?? 5.00);
         $settledPayouts = VendorPayout::query()
+            ->with('inquiry:id,reference_code')
             ->whereIn('vendor_id', $ownedVendorIds)
             ->latest('transferred_at')
+            ->latest('id')
             ->limit(30)
             ->get();
 
@@ -165,6 +168,45 @@ class VendorInvoicesController extends Controller
         }, 'weddingsphere-vendor-invoices.csv', [
             'Content-Type' => 'text/csv; charset=utf-8',
         ]);
+    }
+
+    /**
+     * Save or update the vendor's linked settlement bank account.
+     */
+    public function updateBankAccount(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $validated = $request->validate([
+            'bank_name' => ['required', 'string', 'max:120'],
+            'branch_name' => ['nullable', 'string', 'max:120'],
+            'account_holder_name' => ['required', 'string', 'max:160'],
+            'account_number' => ['required', 'string', 'min:6', 'max:40'],
+        ], [
+            'bank_name.required' => 'Please enter your bank name.',
+            'account_holder_name.required' => 'Please enter the account holder name.',
+            'account_number.required' => 'Please enter your bank account number.',
+            'account_number.min' => 'Bank account number must be at least 6 characters.',
+        ]);
+
+        VendorPayoutAccount::updateOrCreate(
+            ['vendor_id' => $vendor->id],
+            [
+                'bank_name' => trim($validated['bank_name']),
+                'branch_name' => filled($validated['branch_name'] ?? null) ? trim((string) $validated['branch_name']) : null,
+                'account_holder_name' => trim($validated['account_holder_name']),
+                'account_number' => trim($validated['account_number']),
+            ]
+        );
+
+        return redirect()
+            ->route('vendor.invoices')
+            ->with('status', 'Payout bank account updated successfully.');
     }
 
     /**
