@@ -39,8 +39,6 @@
         $navItems[] = ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => $link('vendor.portfolio'), 'route' => 'vendor.portfolio*'];
     }
 
-    $navItems[] = ['name' => 'Client Inquiries & Chat', 'icon' => 'message', 'url' => $link('vendor.inquiries'), 'route' => 'vendor.inquiries*'];
-
     if ($isAuthorizedRentalVendor) {
         $navItems[] = ['name' => 'Equipment & Rental Inventory', 'icon' => 'package', 'url' => $link('vendor.rental'), 'route' => 'vendor.rental*'];
     }
