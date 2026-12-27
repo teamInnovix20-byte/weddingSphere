@@ -199,6 +199,10 @@
                                 </td>
                                 <td class="py-3.5 text-right align-top whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5">
+                                        <a href="{{ route('vendor.invoices.show', $inq) }}"
+                                           class="inline-flex items-center gap-1 rounded-lg border border-wine/25 bg-[#f8ece9] px-2.5 py-1.5 text-[11px] font-semibold text-wine transition hover:bg-wine hover:text-white">
+                                            <x-ws.icon name="printer" :size="12" /> View / Print
+                                        </a>
                                         <a href="{{ route('vendor.invoices.export', ['q' => $inq->reference_code ?? $inq->invoiceNumber()]) }}"
                                            class="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink transition hover:border-wine/40 hover:text-wine">
                                             <x-ws.icon name="download" :size="12" /> CSV

@@ -7,6 +7,8 @@ use App\Models\Vendor;
 use App\Models\VendorInquiry;
 use App\Models\VendorPayout;
 use App\Models\VendorPayoutAccount;
+use Database\Seeders\VendorPayoutSeeder;
+use Database\Seeders\VendorTypesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -200,5 +202,70 @@ class VendorInvoicesPayoutsTest extends TestCase
             ->assertSee('Gross LKR 120,000')
             ->assertSee('Fee LKR 6,000')
             ->assertSee('Processing');
+    }
+
+    public function test_vendor_can_view_own_printable_invoice_and_cannot_view_another_vendors_invoice(): void
+    {
+        $ownerA = User::factory()->create(['role' => 'vendor']);
+        $vendorA = Vendor::create([
+            'user_id' => $ownerA->id,
+            'business_name' => 'Studio Alpha',
+            'slug' => 'studio-alpha-inv',
+            'vendor_type' => 'portfolio',
+            'category' => 'photography',
+            'location' => 'colombo',
+        ]);
+
+        $ownerB = User::factory()->create(['role' => 'vendor']);
+        $vendorB = Vendor::create([
+            'user_id' => $ownerB->id,
+            'business_name' => 'Studio Beta',
+            'slug' => 'studio-beta-inv',
+            'vendor_type' => 'portfolio',
+            'category' => 'photography',
+            'location' => 'kandy',
+        ]);
+
+        $inquiryA = VendorInquiry::create([
+            'reference_code' => 'WS-INQ-2027-0701',
+            'vendor_id' => $vendorA->id,
+            'couple_name' => 'Malith & Dewmini',
+            'email' => 'malith@weddingsphere.lk',
+            'phone' => '+94 77 000 1122',
+            'package_name' => 'Classic Poruwa Package',
+            'package_price' => 200000,
+            'deposit_amount' => 100000,
+            'message' => 'Booking details.',
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($ownerA)
+            ->get(route('vendor.invoices.show', $inquiryA))
+            ->assertOk()
+            ->assertSee($inquiryA->invoiceNumber())
+            ->assertSee('Malith &amp; Dewmini', false)
+            ->assertSee('LKR 200,000.00')
+            ->assertSee('LKR 190,000.00')
+            ->assertSee('window.print()', false);
+
+        $this->actingAs($ownerB)
+            ->get(route('vendor.invoices.show', $inquiryA))
+            ->assertForbidden();
+    }
+
+    public function test_vendor_payout_seeder_populates_seeded_vendors_idempotently(): void
+    {
+        $this->seed(VendorTypesSeeder::class);
+        $this->seed(VendorPayoutSeeder::class);
+        $this->seed(VendorPayoutSeeder::class);
+
+        $portfolioVendor = User::where('email', 'portfolio.vendor@weddingsphere.lk')->firstOrFail();
+
+        $this->actingAs($portfolioVendor)
+            ->get(route('vendor.invoices'))
+            ->assertOk()
+            ->assertSee('Commercial Bank of Ceylon')
+            ->assertSee('WS-PAY-2026-0412')
+            ->assertSee('Roshan &amp; Kavindi', false);
     }
 }

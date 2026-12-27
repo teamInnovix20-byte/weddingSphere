@@ -210,6 +210,55 @@ class VendorInvoicesController extends Controller
     }
 
     /**
+     * Render a printable invoice & escrow receipt for a specific vendor booking inquiry.
+     */
+    public function showInvoice(Request $request, VendorInquiry $inquiry): View|RedirectResponse
+    {
+        $user = $request->user();
+        $vendor = $user?->vendor;
+
+        if (! $vendor) {
+            return redirect()->route('vendor.register');
+        }
+
+        $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
+        abort_unless($ownedVendorIds->contains($inquiry->vendor_id), 403);
+
+        $inquiry->loadMissing(['vendor', 'payouts']);
+        $bookingVendor = $inquiry->vendor ?? $vendor;
+        $payoutAccount = $bookingVendor->payoutAccount ?? $vendor->payoutAccount;
+        $commissionRate = (float) ($payoutAccount?->commission_rate ?? 5.00);
+
+        $contractTotal = $this->resolveContractTotal($inquiry);
+        $advancePaid = $this->resolveAdvancePaid($inquiry, $contractTotal);
+        $platformFee = round($contractTotal * ($commissionRate / 100), 2);
+        $netSettlement = max(0.0, round($contractTotal - $platformFee, 2));
+        $remainingBalance = max(0.0, round($contractTotal - $advancePaid, 2));
+
+        $ownedInquiries = VendorInquiry::query()->whereIn('vendor_id', $ownedVendorIds)->get(['status']);
+        $type = array_key_exists($vendor->vendor_type, Vendor::CLASSIFICATIONS)
+            ? $vendor->vendor_type
+            : 'portfolio';
+
+        return view('vendor.invoice-show', [
+            'user' => $user,
+            'vendor' => $vendor,
+            'bookingVendor' => $bookingVendor,
+            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
+            'inquiryStats' => $this->inquiryStats($ownedInquiries),
+            'inquiry' => $inquiry,
+            'payoutAccount' => $payoutAccount,
+            'commissionRate' => $commissionRate,
+            'contractTotal' => $contractTotal,
+            'advancePaid' => $advancePaid,
+            'platformFee' => $platformFee,
+            'netSettlement' => $netSettlement,
+            'remainingBalance' => $remainingBalance,
+            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
+        ]);
+    }
+
+    /**
      * Filter the vendor's inquiries by resolved escrow milestone status and search term.
      *
      * @param  Collection<int, VendorInquiry>  $inquiries

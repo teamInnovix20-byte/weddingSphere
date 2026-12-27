@@ -50,6 +50,10 @@ Route::get('/vendor/invoices/export', [VendorInvoicesController::class, 'exportL
 Route::put('/vendor/invoices/bank-account', [VendorInvoicesController::class, 'updateBankAccount'])
     ->middleware('auth')
     ->name('vendor.invoices.bank.update');
+Route::get('/vendor/invoices/{inquiry}', [VendorInvoicesController::class, 'showInvoice'])
+    ->middleware('auth')
+    ->whereNumber('inquiry')
+    ->name('vendor.invoices.show');
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');
