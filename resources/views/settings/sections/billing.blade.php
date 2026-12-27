@@ -130,7 +130,7 @@
             <p class="pp-note">No card numbers, CVV, or bank credentials are stored by WeddingSphere. Online payment options will unlock once a gateway is connected.</p>
         </div>
 
-        <div class="st-actions" style="margin-top: 12px;">
+        <div class="st-actions">
             <button type="button" class="pp-btn pp-btn--primary" disabled aria-disabled="true">
                 <x-pf-icon name="credit-card" :size="14" /> Make a Payment
             </button>

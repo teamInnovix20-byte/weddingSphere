@@ -49,14 +49,14 @@
 </div>
 
 @if (session('status'))
-    <div class="pp-chip pp-chip--green" role="status" style="margin-top: 12px;">
-        <x-pf-icon name="circle-check" :size="11" /> {{ session('status') }}
+    <div class="pp-alert pp-alert--green" role="status">
+        <x-pf-icon name="circle-check" :size="13" /> <span>{{ session('status') }}</span>
     </div>
 @endif
 
 @if ($profileError)
-    <div class="pp-chip pp-chip--red" role="alert" style="margin-top: 12px;">
-        <x-pf-icon name="circle-alert" :size="11" /> {{ $profileError }}
+    <div class="pp-alert pp-alert--red" role="alert">
+        <x-pf-icon name="circle-alert" :size="13" /> <span>{{ $profileError }}</span>
     </div>
 @endif
 
@@ -374,7 +374,7 @@
 </div>
 
 {{-- ============ "Edit Profile" pop-up window ============ --}}
-<dialog id="editProfileDialog" class="pp-dialog">
+<dialog id="editProfileDialog" class="pp-dialog pp-dialog--wide">
     <div class="pp-dialog-head">
         <div>
             <h2>Edit Profile</h2>
@@ -389,11 +389,11 @@
             <img id="photoPreview" src="{{ $userPhoto ?: '' }}" alt="Profile photo preview" class="{{ $userPhoto ? '' : 'pp-hidden' }}">
             <span id="photoPlaceholder" class="{{ $userPhoto ? 'pp-hidden' : '' }}"><x-pf-icon name="user" :size="26" /></span>
         </span>
-        <div>
+        <div class="pp-photo-body">
             <b>Profile photo</b>
             <p>JPG, PNG or WebP (max 2 MB).</p>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
-                <form method="POST" action="{{ route('profile.photo.update') }}" enctype="multipart/form-data" style="display:inline-flex; gap:6px; align-items:center;">
+            <div class="pp-photo-actions">
+                <form method="POST" action="{{ route('profile.photo.update') }}" enctype="multipart/form-data" class="pp-photo-form">
                     @csrf
                     <label class="pp-file">
                         <x-pf-icon name="camera" :size="13" /> Choose photo
@@ -403,7 +403,7 @@
                 </form>
 
                 @if ($userPhoto)
-                    <form method="POST" action="{{ route('profile.photo.destroy') }}" style="display:inline;">
+                    <form method="POST" action="{{ route('profile.photo.destroy') }}" class="pp-photo-form">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="pp-btn">Remove</button>
@@ -467,8 +467,8 @@
                 </div>
 
                 @foreach ($members as $member)
-                    <div class="pp-full" style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(91,34,52,0.08);">
-                        <b style="font-size:13px;">{{ $member->roleLabel() }} details</b>
+                    <div class="pp-full pp-dialog-section">
+                        {{ $member->roleLabel() }} details
                     </div>
                     <div>
                         <label for="m_{{ $member->id }}_pref">Preferred name</label>
