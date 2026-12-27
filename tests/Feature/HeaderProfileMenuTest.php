@@ -63,7 +63,8 @@ class HeaderProfileMenuTest extends TestCase
             ->assertDontSee('Profile of Serendib')
             ->assertSee('data-profile-menu', false)
             ->assertSee('Vendor Portal')
-            ->assertSee(route('profile.show'), false);
+            ->assertSee(route('profile.show'), false)
+            ->assertDontSee('title="Log out"', false);
     }
 
     public function test_directory_header_renders_avatar_dropdown_without_outer_anchor_wrapper(): void
@@ -90,7 +91,8 @@ class HeaderProfileMenuTest extends TestCase
             ->assertSee('Amaya &amp; Kasun', false)
             ->assertSee('Couple Workspace')
             ->assertSee('data-profile-menu', false)
-            ->assertDontSee('Bride / Workspace Lead');
+            ->assertDontSee('Bride / Workspace Lead')
+            ->assertDontSee('title="Log out"', false);
     }
 
     public function test_shared_guest_header_shows_dashboard_and_profile_dropdown_when_authenticated(): void
