@@ -216,6 +216,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Wishlist rows (with optional package bookmark and private notes) owned by this user.
+     */
+    public function savedWishlistItems(): HasMany
+    {
+        return $this->hasMany(SavedVendor::class);
+    }
+
+    /**
      * Quote/availability inquiries submitted by this user.
      */
     public function vendorInquiries(): HasMany
