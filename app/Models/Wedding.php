@@ -119,4 +119,12 @@ class Wedding extends Model
     {
         return $this->hasMany(BudgetExpense::class);
     }
+
+    /**
+     * Vendor booking requests linked to this wedding.
+     */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
 }

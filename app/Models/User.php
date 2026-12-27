@@ -319,4 +319,12 @@ class User extends Authenticatable
     {
         return $this->hasMany(Conversation::class, 'couple_id');
     }
+
+    /**
+     * Booking requests and confirmed reservations created by this couple.
+     */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
 }
