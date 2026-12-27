@@ -145,14 +145,14 @@
 </div>
 
 @if (session('status'))
-    <div id="settingsFlashStatus" class="pp-chip pp-chip--green" role="status" style="margin-top: 12px;">
-        <x-pf-icon name="circle-check" :size="11" /> {{ session('status') }}
+    <div id="settingsFlashStatus" class="pp-alert pp-alert--green" role="status">
+        <x-pf-icon name="circle-check" :size="13" /> <span>{{ session('status') }}</span>
     </div>
 @endif
 
 @if ($errors->any())
-    <div class="pp-chip pp-chip--red" role="alert" style="margin-top: 12px;">
-        <x-pf-icon name="circle-alert" :size="11" /> {{ $errors->first() }}
+    <div class="pp-alert pp-alert--red" role="alert">
+        <x-pf-icon name="circle-alert" :size="13" /> <span>{{ $errors->first() }}</span>
     </div>
 @endif
 

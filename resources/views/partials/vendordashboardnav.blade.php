@@ -49,7 +49,7 @@
         ['name' => 'Messages',                     'icon' => 'message',       'url' => $link('vendor.messages'), 'route' => 'vendor.messages*', 'chat_badge' => true],
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
-        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.dashboard').'#live-activity', 'route' => null],
+        ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.invoices'), 'route' => 'vendor.invoices*'],
         ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
     ]);
 @endphp
@@ -119,29 +119,20 @@
         @endforeach
     </nav>
 
-    {{-- Bottom Artisan Profile Card --}}
+    {{-- Bottom Artisan Profile Card (logout now lives in the top-right avatar menu) --}}
     <div class="border-t border-line/60 p-3 bg-[#f8edea]/60 transition-all duration-300">
-        <div class="sidebar-expanded-only flex items-center justify-between gap-2 rounded-lg p-1.5">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <span class="inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#dec3be] text-xs font-semibold text-wine-dark shadow-2xs">
-                    @if ($authUser?->profile_photo_url)
-                        <img src="{{ $authUser->profile_photo_url }}" alt="{{ $displayName }}" class="size-full object-cover">
-                    @else
-                        {{ $initials }}
-                    @endif
-                </span>
-                <div class="truncate">
-                    <p class="truncate text-[12px] font-semibold text-ink leading-tight">{{ $displayName }}</p>
-                    <p class="truncate text-[10.5px] text-muted leading-tight">{{ $roleTitle }}</p>
-                </div>
+        <div class="sidebar-expanded-only flex items-center gap-2.5 rounded-lg p-1.5">
+            <span class="inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#dec3be] text-xs font-semibold text-wine-dark shadow-2xs">
+                @if ($authUser?->profile_photo_url)
+                    <img src="{{ $authUser->profile_photo_url }}" alt="{{ $displayName }}" class="size-full object-cover">
+                @else
+                    {{ $initials }}
+                @endif
+            </span>
+            <div class="min-w-0 truncate">
+                <p class="truncate text-[12px] font-semibold text-ink leading-tight">{{ $displayName }}</p>
+                <p class="truncate text-[10.5px] text-muted leading-tight">{{ $roleTitle }}</p>
             </div>
-
-            <form method="POST" action="{{ route('logout') }}" class="shrink-0">
-                @csrf
-                <button type="submit" class="p-1.5 text-muted hover:text-wine hover:bg-chip rounded-md transition cursor-pointer" title="Log out" aria-label="Log out">
-                    <x-ws.icon name="log-out" :size="16" />
-                </button>
-            </form>
         </div>
 
         <div class="sidebar-collapsed-only hidden flex-col items-center gap-2">
@@ -151,13 +142,6 @@
                 </span>
                 <span class="sidebar-tooltip">{{ $displayName }} ({{ $roleTitle }})</span>
             </div>
-
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="p-1.5 text-muted hover:text-wine hover:bg-chip rounded-md transition cursor-pointer" title="Log out" aria-label="Log out">
-                    <x-ws.icon name="log-out" :size="16" />
-                </button>
-            </form>
         </div>
     </div>
 </aside>

@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 // Landing & public informational pages
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::redirect('/home', '/');
+Route::view('/how-it-works', 'how-it-works')->name('how-it-works');
 Route::view('/about', 'about')->name('about');
 Route::view('/faq', 'faq')->name('faq');
 Route::redirect('/help', '/faq');

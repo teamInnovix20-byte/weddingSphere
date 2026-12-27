@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\VendorRegistrationController;
 use App\Http\Controllers\ExploreVendorsController;
 use App\Http\Controllers\VendorChatController;
 use App\Http\Controllers\VendorDashboardController;
+use App\Http\Controllers\VendorInvoicesController;
 use App\Http\Controllers\VendorNotificationController;
 use App\Http\Controllers\VendorPackageController;
 use App\Http\Controllers\VendorRentalInventoryController;
@@ -40,6 +41,19 @@ Route::get('/vendor/inquiries', [VendorDashboardController::class, 'clientInquir
 Route::get('/vendor/reviews', [VendorDashboardController::class, 'reviews'])
     ->middleware('auth')
     ->name('vendor.reviews');
+Route::get('/vendor/invoices', [VendorInvoicesController::class, 'index'])
+    ->middleware('auth')
+    ->name('vendor.invoices');
+Route::get('/vendor/invoices/export', [VendorInvoicesController::class, 'exportLedger'])
+    ->middleware('auth')
+    ->name('vendor.invoices.export');
+Route::put('/vendor/invoices/bank-account', [VendorInvoicesController::class, 'updateBankAccount'])
+    ->middleware('auth')
+    ->name('vendor.invoices.bank.update');
+Route::get('/vendor/invoices/{inquiry}', [VendorInvoicesController::class, 'showInvoice'])
+    ->middleware('auth')
+    ->whereNumber('inquiry')
+    ->name('vendor.invoices.show');
 Route::get('/vendor/notifications', [VendorNotificationController::class, 'index'])
     ->middleware('auth')
     ->name('vendor.notifications');

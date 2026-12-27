@@ -104,7 +104,6 @@
                         <option value="{{ $value }}" @selected($quiet['from'] === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
-                <span class="st-select-arrow"><x-pf-icon name="chevron-right" :size="14" /></span>
             </div>
         </div>
 

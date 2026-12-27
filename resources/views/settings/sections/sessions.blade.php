@@ -130,7 +130,7 @@
                 </div>
             </div>
 
-            <div class="st-actions" style="margin-top: 12px;">
+            <div class="st-actions">
                 <button type="submit" class="pp-btn">Save Alert Preferences</button>
             </div>
         </x-st-card>
