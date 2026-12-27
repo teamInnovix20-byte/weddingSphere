@@ -103,4 +103,20 @@ class Wedding extends Model
     {
         return $this->hasMany(InvitationAsset::class);
     }
+
+    /**
+     * Budget category allocation caps for this wedding.
+     */
+    public function budgetCategories(): HasMany
+    {
+        return $this->hasMany(BudgetCategory::class);
+    }
+
+    /**
+     * Budget ledger expenses and milestones for this wedding.
+     */
+    public function budgetExpenses(): HasMany
+    {
+        return $this->hasMany(BudgetExpense::class);
+    }
 }
