@@ -17,6 +17,7 @@
 .st-list { display: flex; flex-direction: column; gap: 9px; margin-top: 18px; }
 .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 18px; }
 .st-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.st-row > form { flex-shrink: 0; }
 .st-row--inset { margin-top: 8px; }
 .st-grow { flex: 1; min-width: 0; }
 .st-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
@@ -57,24 +58,13 @@
 .pp-chip--blue { background: #e1ecf8; color: #25507a; }
 
 /* ---------- forms ---------- */
-.st-field-wrap > label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 600; }
-.pp-field select,
-.pp-field textarea {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    font: inherit;
-    font-size: 12.5px;
-    color: var(--pp-ink);
-}
-.pp-field select { appearance: none; cursor: pointer; padding-right: 14px; }
-.pp-field select:disabled { color: var(--pp-muted); cursor: not-allowed; }
-.pp-field textarea { resize: vertical; min-height: 64px; padding: 10px 0; line-height: 1.45; }
-.pp-field--textarea { height: auto; align-items: flex-start; padding: 10px 12px; }
-.pp-field--textarea > svg { margin-top: 2px; }
-.st-select-arrow { color: #8d7f83; pointer-events: none; }
+.st-field-wrap { min-width: 0; }
+.st-field-wrap > label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 600; line-height: 1.35; }
+.st-setup-panel { display: grid; gap: 14px; }
+.st-setup-key { display: inline-block; margin-top: 6px; font-size: 15px; letter-spacing: .08em; overflow-wrap: anywhere; }
+.st-uri { display: inline-block; margin-top: 4px; padding: 0; word-break: break-all; font-size: 10.5px; color: var(--pp-wine-dark); font-weight: 600; }
+.st-uri:hover { text-decoration: underline; }
+.st-inline-error { margin-top: 5px; font-size: 10.5px; color: #b3262f; }
 
 .pp-form-grid .pp-full { grid-column: 1 / -1; }
 
@@ -126,6 +116,8 @@
 .st-switch input:checked + i { background: var(--pp-wine); }
 .st-switch input:checked + i::after { transform: translateX(18px); }
 .st-switch input:focus-visible + i { box-shadow: 0 0 0 3px rgba(115, 47, 70, .22); }
+.st-switch input:disabled + i { opacity: .5; cursor: not-allowed; }
+.st-switch:has(input:disabled) { cursor: not-allowed; }
 
 /* ---------- notification channel matrix ---------- */
 .st-matrix-wrap { margin-top: 18px; overflow-x: auto; }

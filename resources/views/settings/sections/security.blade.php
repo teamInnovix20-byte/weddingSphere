@@ -23,7 +23,7 @@
                 <x-st-field id="pw_current" name="current_password" label="Current password" icon="lock" type="password"
                             placeholder="••••••••••••" autocomplete="current-password" reveal required />
                 @error('current_password')
-                    <p class="st-note" style="color: #b3262f;">{{ $message }}</p>
+                    <p class="st-inline-error">{{ $message }}</p>
                 @enderror
             </div>
 
@@ -31,7 +31,7 @@
                 <x-st-field id="pw_new" name="password" label="New password" icon="lock" type="password"
                             placeholder="••••••••••••" autocomplete="new-password" reveal required />
                 @error('password')
-                    <p class="st-note" style="color: #b3262f;">{{ $message }}</p>
+                    <p class="st-inline-error">{{ $message }}</p>
                 @enderror
             </div>
 
@@ -154,37 +154,37 @@
 
         {{-- Pending setup key + confirmation form --}}
         @if ($twoFactorSetup && ! $twoFactorOn)
-            <div class="pp-panel" style="display: grid; gap: 12px;">
+            <div class="pp-panel st-setup-panel">
                 <div>
                     <p class="pp-label">Manual Setup Key</p>
-                    <code class="st-code" style="display: inline-block; margin-top: 6px; font-size: 15px; letter-spacing: 0.08em;">{{ $twoFactorSetup['formatted_secret'] }}</code>
+                    <code class="st-code st-setup-key">{{ $twoFactorSetup['formatted_secret'] }}</code>
                     <p class="pp-note" style="margin-top: 6px;">
                         Add this key in your authenticator app (Time-based, 6 digits, 30 seconds).
                         You can also open the standard <code>otpauth://</code> URI directly on a device with an authenticator app.
                     </p>
-                    <p class="pp-note" style="margin-top: 4px; word-break: break-all;">
-                        <a href="{{ $twoFactorSetup['uri'] }}" class="st-link-btn">{{ $twoFactorSetup['uri'] }}</a>
+                    <p class="pp-note">
+                        <a href="{{ $twoFactorSetup['uri'] }}" class="st-uri">{{ $twoFactorSetup['uri'] }}</a>
                     </p>
                     <p class="pp-note" style="margin-top: 4px;">
                         QR image rendering is unavailable in this environment (no QR/image extension installed); use the manual key above.
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('settings.security.two-factor.confirm') }}" class="pp-form-grid">
+                <form method="POST" action="{{ route('settings.security.two-factor.confirm') }}" class="pp-form-grid" style="margin-top: 4px;">
                     @csrf
                     <div class="pp-full">
                         <x-st-field id="two_factor_code" name="code" label="6-digit verification code" icon="key"
                                     placeholder="123456" autocomplete="one-time-code" inputmode="numeric" required />
                     </div>
-                    <div class="pp-full st-actions">
+                    <div class="pp-full st-actions st-actions--split" style="margin-top: 4px;">
+                        <button type="submit" form="cancelTwoFactorForm" class="st-link-btn" formnovalidate>Cancel setup</button>
                         <button type="submit" class="pp-btn pp-btn--primary">Confirm &amp; Enable 2FA</button>
                     </div>
                 </form>
 
-                <form method="POST" action="{{ route('settings.security.two-factor.cancel') }}">
+                <form id="cancelTwoFactorForm" method="POST" action="{{ route('settings.security.two-factor.cancel') }}" class="pp-hidden">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="st-link-btn">Cancel setup</button>
                 </form>
             </div>
         @endif
