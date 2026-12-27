@@ -59,10 +59,8 @@
                 <a href="{{ route('portal.index') }}" class="btn-sm hidden lg:inline-flex">Start Planning</a>
             @endauth
 
-            {{-- Profile picture --}}
-            <a href="{{ auth()->check() ? route('profile.show') : route('login') }}" aria-label="Account profile">
-                <x-avatar />
-            </a>
+            {{-- Profile picture & account menu --}}
+            <x-avatar />
 
             {{-- Hamburger (below lg) --}}
             <button type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu"

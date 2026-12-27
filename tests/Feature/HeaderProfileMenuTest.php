@@ -65,4 +65,15 @@ class HeaderProfileMenuTest extends TestCase
             ->assertSee('Vendor Portal')
             ->assertSee(route('profile.show'), false);
     }
+
+    public function test_directory_header_renders_avatar_dropdown_without_outer_anchor_wrapper(): void
+    {
+        $user = User::factory()->create(['role' => 'couple']);
+
+        $this->actingAs($user)
+            ->get(route('vendors.explore'))
+            ->assertOk()
+            ->assertSee('data-profile-menu', false)
+            ->assertDontSee('aria-label="Account profile"', false);
+    }
 }
