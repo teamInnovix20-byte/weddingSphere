@@ -156,19 +156,20 @@
             @foreach ($coupleSteps as $step)
                 <article class="flex flex-col rounded-2xl border border-line/70 bg-white p-6 shadow-[0_10px_28px_rgba(92,19,46,.05)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(92,19,46,.1)]">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="inline-flex size-9 items-center justify-center rounded-lg bg-wine text-[12px] font-bold text-white shadow-xs">
-                            {{ $step['num'] }}
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex size-9 items-center justify-center rounded-lg bg-wine text-[12px] font-bold text-white shadow-xs">
+                                {{ $step['num'] }}
+                            </span>
+                            <span class="inline-flex size-9 items-center justify-center rounded-lg bg-bg-soft text-wine">
+                                <x-icon :name="$step['icon']" :size="17" />
+                            </span>
+                        </div>
                         <span class="rounded-full bg-chip px-2.5 py-1 text-[10px] font-semibold text-wine">
                             {{ $step['badge'] }}
                         </span>
                     </div>
 
-                    <div class="mt-5 inline-flex size-10 items-center justify-center rounded-lg bg-bg-soft text-wine">
-                        <x-icon :name="$step['icon']" :size="18" />
-                    </div>
-
-                    <h3 class="mt-4 text-[15px] font-bold text-ink">
+                    <h3 class="mt-5 text-[15px] font-bold text-ink">
                         {{ $step['title'] }}
                     </h3>
                     <p class="mt-2 flex-1 text-[12px] leading-[1.65] text-muted">
@@ -210,19 +211,20 @@
             @foreach ($vendorSteps as $step)
                 <article class="flex flex-col rounded-2xl border border-line/70 bg-bg-soft/65 p-6 transition duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_36px_rgba(92,19,46,.08)]">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="inline-flex size-9 items-center justify-center rounded-lg bg-wine-dark text-[12px] font-bold text-white shadow-xs">
-                            {{ $step['num'] }}
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex size-9 items-center justify-center rounded-lg bg-wine-dark text-[12px] font-bold text-white shadow-xs">
+                                {{ $step['num'] }}
+                            </span>
+                            <span class="inline-flex size-9 items-center justify-center rounded-lg bg-white text-wine shadow-2xs">
+                                <x-icon :name="$step['icon']" :size="17" />
+                            </span>
+                        </div>
                         <span class="rounded-full bg-gold-bg px-2.5 py-1 text-[10px] font-semibold text-gold-ink">
                             {{ $step['badge'] }}
                         </span>
                     </div>
 
-                    <div class="mt-5 inline-flex size-10 items-center justify-center rounded-lg bg-white text-wine shadow-2xs">
-                        <x-icon :name="$step['icon']" :size="18" />
-                    </div>
-
-                    <h3 class="mt-4 text-[15px] font-bold text-ink">
+                    <h3 class="mt-5 text-[15px] font-bold text-ink">
                         {{ $step['title'] }}
                     </h3>
                     <p class="mt-2 flex-1 text-[12px] leading-[1.65] text-muted">
