@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CoupleManagementController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\UserManagementController;
@@ -18,7 +19,26 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::redirect('/admin', '/admin/overview');
     Route::view('/admin/overview', 'admin.overview')->name('admin.overview');
     Route::view('/admin/analytics', 'admin.analytics')->name('admin.analytics');
-    Route::view('/admin/categories', 'admin.categories')->name('admin.categories');
+
+    // Categories registry: database-backed taxonomy management, status actions and CSV export.
+    Route::get('/admin/categories', [CategoryController::class, 'index'])
+        ->name('admin.categories');
+    Route::get('/admin/categories/export', [CategoryController::class, 'export'])
+        ->name('admin.categories.export');
+    Route::post('/admin/categories', [CategoryController::class, 'store'])
+        ->name('admin.categories.store');
+    Route::get('/admin/categories/{category}', [CategoryController::class, 'show'])
+        ->whereNumber('category')
+        ->name('admin.categories.show');
+    Route::put('/admin/categories/{category}', [CategoryController::class, 'update'])
+        ->whereNumber('category')
+        ->name('admin.categories.update');
+    Route::post('/admin/categories/{category}/status', [CategoryController::class, 'updateStatus'])
+        ->whereNumber('category')
+        ->name('admin.categories.status.update');
+    Route::post('/admin/categories/{category}/order', [CategoryController::class, 'updateOrder'])
+        ->whereNumber('category')
+        ->name('admin.categories.order.update');
 
     // Admin notifications: scoped to the signed-in administrator's database notifications.
     Route::get('/admin/notifications', [NotificationController::class, 'index'])

@@ -299,7 +299,7 @@
                                              onerror="this.remove()">
                                     @else
                                         <span class="pointer-events-none absolute inset-0 flex items-center justify-center text-white/25" aria-hidden="true">
-                                            <x-icon :name="\App\Models\Vendor::DIRECTORY_CATEGORIES[$vendor->canonical_category]['icon'] ?? 'store'" :size="44" />
+                                            <x-icon :name="\App\Models\VendorCategory::iconFor($vendor->canonical_category)" :size="44" />
                                         </span>
                                     @endif
                                 </a>

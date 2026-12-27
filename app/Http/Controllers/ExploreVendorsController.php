@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Vendor;
+use App\Models\VendorCategory;
 use App\Models\VendorInquiry;
 use App\Notifications\InquiryReceived;
 use Carbon\Carbon;
@@ -63,7 +64,8 @@ class ExploreVendorsController extends Controller
             ->groupBy('category')
             ->pluck('total', 'category');
 
-        $categoryCounts = array_fill_keys(array_keys(Vendor::DIRECTORY_CATEGORIES), 0);
+        $knownSlugs = VendorCategory::allSlugs();
+        $categoryCounts = array_fill_keys($knownSlugs, 0);
         $totalApproved = 0;
 
         foreach ($rawCategoryCounts as $rawSlug => $count) {
@@ -71,22 +73,56 @@ class ExploreVendorsController extends Controller
             $totalApproved += $countInt;
             $canonical = Vendor::normalizeCategory((string) $rawSlug);
             if ($canonical !== null) {
-                $categoryCounts[$canonical] += $countInt;
+                $categoryCounts[$canonical] = ($categoryCounts[$canonical] ?? 0) + $countInt;
             }
         }
 
-        // Build category tiles from canonical 22 categories + live DB counts
+        // Build category tiles from active registry categories (falling back to
+        // legacy canonical definitions if the table has not been seeded yet).
         $categories = [];
-        foreach (Vendor::DIRECTORY_CATEGORIES as $slug => $meta) {
-            $categories[] = [
-                'slug' => $slug,
-                'label' => $meta['label'],
-                'noun' => $meta['noun'],
-                'icon' => $meta['icon'],
-                'extra' => $meta['extra'],
-                'count' => $categoryCounts[$slug] ?? 0,
-                'active' => $filters['category'] === $slug,
-            ];
+        $activeRegistryRows = VendorCategory::activeRows();
+        $legacyMeta = Vendor::DIRECTORY_CATEGORIES;
+
+        if ($activeRegistryRows->isNotEmpty()) {
+            $registryBySlug = $activeRegistryRows->keyBy('slug');
+            $orderedSlugs = [];
+
+            foreach (array_keys($legacyMeta) as $legacySlug) {
+                if ($registryBySlug->has($legacySlug)) {
+                    $orderedSlugs[] = $legacySlug;
+                }
+            }
+            foreach ($activeRegistryRows as $row) {
+                if (! in_array($row->slug, $orderedSlugs, true)) {
+                    $orderedSlugs[] = $row->slug;
+                }
+            }
+
+            foreach ($orderedSlugs as $slug) {
+                $row = $registryBySlug->get($slug);
+                $meta = $legacyMeta[$slug] ?? null;
+                $categories[] = [
+                    'slug' => $slug,
+                    'label' => $row->name,
+                    'noun' => $meta['noun'] ?? 'vendors',
+                    'icon' => $row->icon ?: ($meta['icon'] ?? 'shapes'),
+                    'extra' => $meta['extra'] ?? true,
+                    'count' => $categoryCounts[$slug] ?? 0,
+                    'active' => $filters['category'] === $slug,
+                ];
+            }
+        } else {
+            foreach ($legacyMeta as $slug => $meta) {
+                $categories[] = [
+                    'slug' => $slug,
+                    'label' => $meta['label'],
+                    'noun' => $meta['noun'],
+                    'icon' => $meta['icon'],
+                    'extra' => $meta['extra'],
+                    'count' => $categoryCounts[$slug] ?? 0,
+                    'active' => $filters['category'] === $slug,
+                ];
+            }
         }
 
         // Dynamic specialty tags derived from real approved vendors in the active category
@@ -137,9 +173,16 @@ class ExploreVendorsController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
-        $activeCategoryMeta = $filters['category']
-            ? (Vendor::DIRECTORY_CATEGORIES[$filters['category']] ?? null)
-            : null;
+        $activeCategoryMeta = null;
+        if ($filters['category']) {
+            $legacyActiveMeta = Vendor::DIRECTORY_CATEGORIES[$filters['category']] ?? null;
+            $activeCategoryMeta = [
+                'label' => VendorCategory::labelFor($filters['category']),
+                'noun' => $legacyActiveMeta['noun'] ?? 'vendors',
+                'icon' => VendorCategory::iconFor($filters['category']),
+                'extra' => $legacyActiveMeta['extra'] ?? true,
+            ];
+        }
 
         $activeChips = $this->buildActiveChips($filters, $activeCategoryMeta);
         $hasActiveFilters = count($activeChips) > 0;
@@ -151,7 +194,7 @@ class ExploreVendorsController extends Controller
         $selectedCategoryLabel = $activeCategoryMeta['label'] ?? 'All Vendors';
 
         $expandExtraCategories = $filters['category'] !== null
-            && (Vendor::DIRECTORY_CATEGORIES[$filters['category']]['extra'] ?? false);
+            && ($activeCategoryMeta['extra'] ?? true);
 
         return view('vendors.explore', [
             'vendors' => $vendors,

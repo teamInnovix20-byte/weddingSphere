@@ -148,11 +148,12 @@ class Vendor extends Model
     ];
 
     /**
-     * Return a flat map of all category slugs => labels.
+     * Return the static legacy flat map of canonical category slugs => labels.
+     * Preserved as compatibility fallback for seeding and pre-migration contexts.
      *
      * @return array<string, string>
      */
-    public static function allCategoryLabels(): array
+    public static function legacyCategoryLabels(): array
     {
         $labels = [];
         foreach (self::CLASSIFICATIONS as $group) {
@@ -163,18 +164,22 @@ class Vendor extends Model
     }
 
     /**
+     * Return a flat map of all category slugs => labels from the central
+     * database-backed registry (falling back to legacy constants).
+     *
+     * @return array<string, string>
+     */
+    public static function allCategoryLabels(): array
+    {
+        return VendorCategory::allLabels();
+    }
+
+    /**
      * Normalize any shorthand/legacy slug to a canonical category slug (or null if invalid).
      */
     public static function normalizeCategory(?string $slug): ?string
     {
-        if (! $slug || $slug === 'all') {
-            return null;
-        }
-
-        $clean = strtolower(trim($slug));
-        $canonical = self::CATEGORY_ALIASES[$clean] ?? $clean;
-
-        return array_key_exists($canonical, self::DIRECTORY_CATEGORIES) ? $canonical : null;
+        return VendorCategory::normalizeSlug($slug);
     }
 
     /**
@@ -298,13 +303,7 @@ class Vendor extends Model
      */
     protected function categoryLabel(): Attribute
     {
-        return Attribute::get(function (): string {
-            $canonical = $this->canonical_category;
-
-            return self::DIRECTORY_CATEGORIES[$canonical]['label']
-                ?? self::allCategoryLabels()[$canonical]
-                ?? ucwords(str_replace('-', ' ', (string) $this->category));
-        });
+        return Attribute::get(fn (): string => VendorCategory::labelFor($this->canonical_category));
     }
 
     /**

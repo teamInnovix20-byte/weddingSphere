@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
+use App\Models\VendorCategory;
 use App\Notifications\VendorApplicationSubmitted;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
@@ -49,7 +50,7 @@ class VendorRegistrationController extends Controller
     public function create(): View
     {
         return view('vendor.register', [
-            'classifications' => Vendor::CLASSIFICATIONS,
+            'classifications' => VendorCategory::activeByClassification(),
             'locations' => self::LOCATIONS,
         ]);
     }
@@ -60,7 +61,9 @@ class VendorRegistrationController extends Controller
     public function store(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $vendorType = $request->input('vendor_type', 'portfolio');
-        $allowedCategories = array_keys(Vendor::CLASSIFICATIONS[$vendorType]['categories'] ?? []);
+        $allowedCategories = is_string($vendorType)
+            ? VendorCategory::activeSlugsForClassification($vendorType)
+            : [];
 
         $validated = $request->validate([
             'vendor_type' => ['required', Rule::in(array_keys(Vendor::CLASSIFICATIONS))],
@@ -171,8 +174,7 @@ class VendorRegistrationController extends Controller
                     'headline' => null,
                     'vendor_type' => $vendor->vendor_type,
                     'category' => $vendor->category,
-                    'category_label' => Vendor::allCategoryLabels()[$vendor->category]
-                        ?? ucfirst(str_replace('-', ' ', (string) $vendor->category)),
+                    'category_label' => VendorCategory::labelFor($vendor->category),
                     'location' => $vendor->location,
                     'location_label' => self::LOCATIONS[$vendor->location]
                         ?? ucfirst(str_replace('-', ' ', (string) $vendor->location)),

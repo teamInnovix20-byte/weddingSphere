@@ -200,20 +200,20 @@
 
     {{-- ============ Vendor profile header ============ --}}
     <section class="mt-3.5 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] sm:p-5" aria-label="Vendor profile header">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div class="flex min-w-0 items-center gap-3.5">
+        <div class="flex flex-col gap-4">
+            <div class="flex min-w-0 items-start gap-3.5 sm:items-center">
                 <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-chip text-[14px] font-extrabold text-wine-dark">
                     {{ $initials($account->name) }}
                 </span>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="text-[8.5px] font-bold uppercase tracking-[.08em] text-muted-2">Vendor Name</p>
-                    <h2 class="truncate font-serif text-[20px] font-semibold leading-tight text-wine-dark">{{ $account->name }}</h2>
-                    <p class="mt-1 break-all text-[11.5px] font-medium text-ink">{{ $account->email }}</p>
+                    <h2 class="break-words font-serif text-[20px] font-semibold leading-tight text-wine-dark sm:text-[22px]">{{ $account->name }}</h2>
+                    <p class="mt-1 break-words text-[11.5px] font-medium text-ink sm:whitespace-nowrap">{{ $account->email }}</p>
                     <p class="mt-0.5 text-[10.5px] text-muted">{{ $account->phone ?: 'No phone number' }}</p>
                 </div>
             </div>
 
-            <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line/60 pt-4 sm:grid-cols-3 xl:grid-cols-5">
                 <div>
                     <dt class="text-[8.5px] font-bold uppercase tracking-[.08em] text-muted-2">Vendor ID</dt>
                     <dd class="mt-1 font-mono text-[10.5px] font-bold text-wine-dark">Vendor #{{ $account->getKey() }}</dd>
