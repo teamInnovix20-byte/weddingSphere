@@ -174,11 +174,15 @@
                     empty-message="New guest RSVP replies will show up here."
                 />
 
-                {{-- Signed-in couple chip (matches the Figma top-right) --}}
+                {{-- Signed-in user chip + interactive account dropdown --}}
+                @php
+                    $dashboardUser = auth()->user();
+                    $dashboardRoleSubtitle = (\App\Models\User::ROLE_LABELS[$dashboardUser?->role ?? 'couple'] ?? 'Couple').' Workspace';
+                @endphp
                 <div class="hidden sm:flex items-center gap-2.5 border-l border-line pl-4">
                     <div class="text-right leading-tight">
-                        <p class="text-[11.5px] font-semibold text-ink">{{ auth()->user()->name ?? 'Claire' }}</p>
-                        <p class="text-[9.5px] text-muted">Bride / Workspace Lead</p>
+                        <p class="text-[11.5px] font-semibold text-ink">{{ $dashboardUser?->name ?? 'WeddingSphere Account' }}</p>
+                        <p class="text-[9.5px] text-muted">{{ $dashboardRoleSubtitle }}</p>
                     </div>
                     <x-avatar />
                 </div>

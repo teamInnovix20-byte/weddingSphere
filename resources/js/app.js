@@ -67,11 +67,15 @@ document.querySelectorAll('[data-notification-bell]').forEach((bell) => {
         e.preventDefault();
         const willOpen = popover.hidden;
 
-        // Close any other bell popovers before opening this one.
+        // Close any other bell popovers and open profile menus before opening this one.
         document.querySelectorAll('[data-notification-bell]').forEach((other) => {
             if (other === bell) return;
             other.querySelector('[data-notification-popover]')?.setAttribute('hidden', '');
             other.querySelector('[data-notification-toggle]')?.setAttribute('aria-expanded', 'false');
+        });
+        document.querySelectorAll('[data-profile-menu]').forEach((menuWrap) => {
+            menuWrap.querySelector('[data-profile-menu-popover]')?.setAttribute('hidden', '');
+            menuWrap.querySelector('[data-profile-menu-toggle]')?.setAttribute('aria-expanded', 'false');
         });
 
         setOpen(willOpen);
@@ -161,6 +165,51 @@ document.querySelectorAll('[data-notification-bell]').forEach((bell) => {
         window.addEventListener('focus', poll);
     }
 });
+// ---------------------------------------------------------
+// Header avatar profile dropdown (<x-avatar />)
+// ---------------------------------------------------------
+document.querySelectorAll('[data-profile-menu]').forEach((menuWrap) => {
+    const profileToggle = menuWrap.querySelector('[data-profile-menu-toggle]');
+    const popover = menuWrap.querySelector('[data-profile-menu-popover]');
+    if (!profileToggle || !popover) return;
+
+    const setOpen = (open) => {
+        popover.hidden = !open;
+        profileToggle.setAttribute('aria-expanded', String(open));
+    };
+
+    profileToggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const willOpen = popover.hidden;
+
+        // Close other profile dropdowns and notification bell popovers
+        document.querySelectorAll('[data-profile-menu]').forEach((other) => {
+            if (other === menuWrap) return;
+            other.querySelector('[data-profile-menu-popover]')?.setAttribute('hidden', '');
+            other.querySelector('[data-profile-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+        });
+        document.querySelectorAll('[data-notification-bell]').forEach((bell) => {
+            bell.querySelector('[data-notification-popover]')?.setAttribute('hidden', '');
+            bell.querySelector('[data-notification-toggle]')?.setAttribute('aria-expanded', 'false');
+        });
+
+        setOpen(willOpen);
+    });
+
+    document.addEventListener('click', (e) => {
+        if (popover.hidden || menuWrap.contains(e.target)) return;
+        setOpen(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !popover.hidden) {
+            setOpen(false);
+            profileToggle.focus();
+        }
+    });
+});
+
 // Booking & payment demo (shared localStorage workflow)
 // ---------------------------------------------------------
 if (document.querySelector('[data-bookings-app]')) {
