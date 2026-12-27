@@ -149,27 +149,17 @@
             ? strtoupper(mb_substr($filteredWords[0], 0, 1).mb_substr($filteredWords[1], 0, 1))
             : strtoupper(mb_substr($displayName, 0, 2));
     @endphp
+    {{-- Bottom User Profile Card (logout now lives in the top-right avatar menu) --}}
     <div class="border-t border-line/60 p-3 bg-[#f8edea]/60 transition-all duration-300">
         {{-- Expanded Profile View --}}
-        <div class="sidebar-expanded-only flex items-center justify-between gap-2 rounded-lg p-1.5">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#dec3be] text-xs font-semibold text-wine-dark shadow-2xs">
-                    {{ $initials }}
-                </span>
-                <div class="truncate">
-                    <p class="truncate text-[12px] font-semibold text-ink leading-tight">{{ $displayName }}</p>
-                    <p class="truncate text-[10.5px] text-muted leading-tight">{{ $roleLabel }}</p>
-                </div>
+        <div class="sidebar-expanded-only flex items-center gap-2.5 rounded-lg p-1.5">
+            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#dec3be] text-xs font-semibold text-wine-dark shadow-2xs">
+                {{ $initials }}
+            </span>
+            <div class="min-w-0 truncate">
+                <p class="truncate text-[12px] font-semibold text-ink leading-tight">{{ $displayName }}</p>
+                <p class="truncate text-[10.5px] text-muted leading-tight">{{ $roleLabel }}</p>
             </div>
-
-            <form method="POST" action="{{ route('logout') }}" class="shrink-0">
-                @csrf
-                <button type="submit" class="p-1.5 text-muted hover:text-wine hover:bg-chip rounded-md transition cursor-pointer" title="Log out" aria-label="Log out">
-                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                </button>
-            </form>
         </div>
 
         {{-- Collapsed Profile View (Icon only with Tooltip) --}}
@@ -182,15 +172,6 @@
                     {{ $displayName }} ({{ $roleLabel }})
                 </span>
             </div>
-
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="p-1.5 text-muted hover:text-wine hover:bg-chip rounded-md transition cursor-pointer" title="Log out" aria-label="Log out">
-                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                </button>
-            </form>
         </div>
     </div>
 </aside>
