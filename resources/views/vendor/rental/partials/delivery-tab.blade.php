@@ -145,7 +145,7 @@
                                     <div class="inline-flex items-center gap-1.5">
                                         <button
                                             type="button"
-                                            data-edit-zone='@json($zonePayload)'
+                                            data-edit-zone="{{ json_encode($zonePayload) }}"
                                             class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-[11.5px] font-semibold text-ink transition hover:border-wine/40 hover:bg-bg-soft hover:text-wine-dark"
                                         >
                                             <x-ws.icon name="edit" :size="12" /> Edit

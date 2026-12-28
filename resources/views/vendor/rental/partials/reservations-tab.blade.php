@@ -469,7 +469,7 @@
 
                     {{-- Edit & Status Transition Controls --}}
                     <div class="mt-4 flex flex-wrap items-center gap-2">
-                        <x-ws.btn variant="outline" size="sm" icon="edit" data-edit-reservation='@json($editResPayload)'>
+                        <x-ws.btn variant="outline" size="sm" icon="edit" :data-edit-reservation="json_encode($editResPayload)">
                             Edit reservation
                         </x-ws.btn>
                         @if ($selectedReservation->status !== 'confirmed')
@@ -648,7 +648,7 @@
                         <div class="border-t border-line/70 bg-[#fcf7f5] px-3.5 py-2.5">
                             <button
                                 type="button"
-                                data-manage-preparation='@json($prepPayload)'
+                                data-manage-preparation="{{ json_encode($prepPayload) }}"
                                 class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-wine/40 hover:bg-bg-soft hover:text-wine-dark"
                             >
                                 <x-ws.icon name="list-checks" :size="13" />

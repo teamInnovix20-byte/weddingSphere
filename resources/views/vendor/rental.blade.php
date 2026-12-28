@@ -661,6 +661,21 @@
             if (resMethod) resMethod.value = 'POST';
             if (resTitle) resTitle.textContent = 'Reserve equipment';
             if (resSubmit) resSubmit.textContent = 'Save reservation';
+
+            var rowContainer = document.getElementById('reserveItemRows');
+            if (rowContainer) {
+                var rows = rowContainer.querySelectorAll('[data-reserve-row]');
+                rows.forEach(function (row, idx) {
+                    if (idx > 0) row.remove();
+                });
+                var firstRow = rowContainer.querySelector('[data-reserve-row]');
+                if (firstRow) {
+                    var sel = firstRow.querySelector('select');
+                    var inp = firstRow.querySelector('input[type="number"]');
+                    if (sel) sel.name = 'items[0][equipment_id]';
+                    if (inp) { inp.name = 'items[0][quantity]'; inp.value = '1'; }
+                }
+            }
             toggleHoldExpiryVisibility();
         }
 
@@ -677,7 +692,12 @@
 
         document.querySelectorAll('[data-edit-reservation]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                var r = JSON.parse(btn.getAttribute('data-edit-reservation') || '{}');
+                var r = {};
+                try {
+                    r = JSON.parse(btn.getAttribute('data-edit-reservation') || '{}');
+                } catch (err) {
+                    return;
+                }
                 if (!resForm || !r.update_url) return;
 
                 resForm.setAttribute('action', r.update_url);
@@ -685,6 +705,7 @@
                 if (resTitle) resTitle.textContent = 'Edit reservation';
                 if (resSubmit) resSubmit.textContent = 'Update reservation';
 
+                var editableStatus = (r.status === 'confirmed' || r.status === 'pending') ? r.status : 'pending';
                 var map = {
                     'res-event-name': r.event_name,
                     'res-client-name': r.client_name,
@@ -692,7 +713,7 @@
                     'res-inquiry-select': r.vendor_inquiry_id || '',
                     'res-modal-start': r.start_date,
                     'res-modal-end': r.end_date,
-                    'res-modal-status': r.status,
+                    'res-modal-status': editableStatus,
                     'res-hold-expires': r.hold_expires_at || '',
                     'res-notes': r.notes
                 };
@@ -701,7 +722,9 @@
                     if (input) input.value = map[id] != null ? map[id] : '';
                 });
 
-                populateRepeaterRows('reserveItemRows', 'data-reserve-row', r.items || []);
+                if (Array.isArray(r.items) && r.items.length > 0) {
+                    populateRepeaterRows('reserveItemRows', 'data-reserve-row', r.items);
+                }
                 toggleHoldExpiryVisibility();
                 openModal('reserveEquipmentModal');
             });

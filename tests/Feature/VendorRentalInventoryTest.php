@@ -1075,7 +1075,7 @@ class VendorRentalInventoryTest extends TestCase
             ->assertOk()
             ->assertSee('data-equipment-calendar', false)
             ->assertSee('viewEqCalGrid', false)
-            ->assertSee(route('vendor.rental.equipment.calendar', $equipment), false);
+            ->assertSee(json_encode(route('vendor.rental.equipment.calendar', $equipment)), false);
 
         // Calendar JSON payload accuracy
         $response = $this->actingAs($user)

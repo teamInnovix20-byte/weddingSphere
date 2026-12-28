@@ -468,7 +468,7 @@
                                         <div class="min-w-0">
                                             <button
                                                 type="button"
-                                                data-view-equipment='@json($payload)'
+                                                data-view-equipment="{{ json_encode($payload) }}"
                                                 class="text-left font-semibold text-ink transition hover:text-wine-dark hover:underline"
                                             >
                                                 {{ $eq->name }}
@@ -520,7 +520,7 @@
                                         <div class="inline-flex items-center gap-1">
                                             <button
                                                 type="button"
-                                                data-view-equipment='@json($payload)'
+                                                data-view-equipment="{{ json_encode($payload) }}"
                                                 title="View details"
                                                 aria-label="View details for {{ $eq->name }}"
                                                 class="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-white text-muted transition hover:border-wine/35 hover:bg-bg-soft hover:text-wine-dark"
@@ -529,7 +529,7 @@
                                             </button>
                                             <button
                                                 type="button"
-                                                data-edit-equipment='@json($payload)'
+                                                data-edit-equipment="{{ json_encode($payload) }}"
                                                 title="Edit equipment"
                                                 aria-label="Edit {{ $eq->name }}"
                                                 class="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-white text-muted transition hover:border-wine/35 hover:bg-bg-soft hover:text-wine-dark"
@@ -547,7 +547,7 @@
                                             </button>
                                             <button
                                                 type="button"
-                                                data-delete-equipment='@json(['name' => $eq->name, 'url' => route('vendor.rental.equipment.destroy', $eq)])'
+                                                data-delete-equipment="{{ json_encode(['name' => $eq->name, 'url' => route('vendor.rental.equipment.destroy', $eq)]) }}"
                                                 title="Archive or delete"
                                                 aria-label="Archive or delete {{ $eq->name }}"
                                                 class="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-white text-muted transition hover:border-[#b3262f]/40 hover:bg-[#fde3e3]/60 hover:text-[#b3262f]"
@@ -651,8 +651,8 @@
                                 <strong class="font-serif text-[16px] font-semibold text-wine-dark">LKR {{ number_format((float) $eq->daily_rate) }}</strong>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <x-ws.btn variant="outline" size="sm" data-view-equipment='@json($payload)'>Details</x-ws.btn>
-                                <x-ws.btn variant="soft" size="sm" data-edit-equipment='@json($payload)'>Edit</x-ws.btn>
+                                <x-ws.btn variant="outline" size="sm" :data-view-equipment="json_encode($payload)">Details</x-ws.btn>
+                                <x-ws.btn variant="soft" size="sm" :data-edit-equipment="json_encode($payload)">Edit</x-ws.btn>
                             </div>
                         </div>
                     </article>
@@ -816,7 +816,7 @@
                                 <div class="shrink-0 text-right">
                                     <p class="font-serif text-[15px] font-semibold text-wine-dark">LKR {{ number_format((float) $pkg->package_rate) }}</p>
                                     <div class="mt-1 flex items-center justify-end gap-2">
-                                        <button type="button" data-edit-package='@json($pkgPayload)' class="text-[11px] font-semibold text-wine-dark hover:underline">Edit</button>
+                                        <button type="button" data-edit-package="{{ json_encode($pkgPayload) }}" class="text-[11px] font-semibold text-wine-dark hover:underline">Edit</button>
                                         <form method="POST" action="{{ route('vendor.rental.packages.destroy', $pkg) }}" onsubmit="return confirm('Delete this rental package?');">
                                             @csrf
                                             @method('DELETE')
