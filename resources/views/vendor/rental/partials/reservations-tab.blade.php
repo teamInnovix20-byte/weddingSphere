@@ -548,31 +548,84 @@
     </div>
 
     {{-- ================================================================
-         EQUIPMENT PREPARATION MANAGEMENT (100% Real Stored Checklist Data)
+         EQUIPMENT PREPARATION MANAGEMENT (Scoped to Selected Reservation)
          ================================================================ --}}
     <x-ws.card class="p-5" aria-labelledby="equipment-preparation-heading">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <x-ws.icon name="wrench" :size="16" class="text-wine" />
-                <h2 id="equipment-preparation-heading" class="font-serif text-[19px] font-semibold text-ink">
-                    Equipment preparation
-                </h2>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-ws.icon name="wrench" :size="16" class="text-wine" />
+                    <h2 id="equipment-preparation-heading" class="font-serif text-[19px] font-semibold text-ink">
+                        Equipment preparation
+                    </h2>
+                    @if ($prepScope === 'selected' && $selectedReservation)
+                        <span class="rounded-md border border-line bg-bg-soft px-2 py-0.5 font-mono text-[10.5px] font-semibold text-wine-dark">
+                            {{ $selectedReservation->booking_reference }}
+                        </span>
+                    @endif
+                </div>
+                <p class="mt-0.5 text-[11.5px] text-muted">
+                    @if ($prepScope === 'selected' && $selectedReservation)
+                        Showing checklists for <strong class="font-semibold text-ink">{{ $selectedReservation->event_name }}</strong>
+                        ({{ $preparationItems->count() }} {{ $preparationItems->count() === 1 ? 'allocated item' : 'allocated items' }})
+                    @else
+                        Showing checklists across all active reservations ({{ $preparationItems->count() }} {{ $preparationItems->count() === 1 ? 'allocation' : 'allocations' }})
+                    @endif
+                </p>
             </div>
-            <span class="text-[11.5px] text-muted">
-                {{ $preparationItems->count() }} active {{ $preparationItems->count() === 1 ? 'allocation' : 'allocations' }} tracked
-            </span>
+
+            @if ($selectedReservation || $allPreparationCount > 0)
+                <div class="inline-flex overflow-hidden rounded-lg border border-line bg-white text-[11.5px] font-semibold" role="group" aria-label="Preparation scope">
+                    <a
+                        href="{{ $buildResUrl(['prep_scope' => null]) }}"
+                        aria-current="{{ $prepScope === 'selected' ? 'true' : 'false' }}"
+                        class="px-3 py-1.5 transition {{ $prepScope === 'selected' ? 'bg-wine-dark text-white' : 'text-muted hover:bg-bg-soft hover:text-wine-dark' }}"
+                    >
+                        Selected reservation ({{ $selectedPreparationCount }})
+                    </a>
+                    <a
+                        href="{{ $buildResUrl(['prep_scope' => 'all']) }}"
+                        aria-current="{{ $prepScope === 'all' ? 'true' : 'false' }}"
+                        class="border-l border-line px-3 py-1.5 transition {{ $prepScope === 'all' ? 'bg-wine-dark text-white' : 'text-muted hover:bg-bg-soft hover:text-wine-dark' }}"
+                    >
+                        All active ({{ $allPreparationCount }})
+                    </a>
+                </div>
+            @endif
         </div>
 
         @if ($preparationItems->isEmpty())
-            <p class="mt-4 rounded-xl border border-dashed border-line bg-bg-soft/45 px-5 py-7 text-center text-[12px] text-muted">
-                No active reservations currently require equipment preparation. Create or confirm a reservation above to manage packing checklists and QA status.
-            </p>
+            <div class="mt-4 rounded-xl border border-dashed border-line bg-bg-soft/45 px-5 py-7 text-center text-[12px] text-muted">
+                @if ($prepScope === 'selected' && $selectedReservation && $selectedReservation->status === 'cancelled')
+                    <p>
+                        <strong class="text-ink">{{ $selectedReservation->event_name }}</strong> ({{ $selectedReservation->booking_reference }}) is cancelled &mdash; equipment preparation is not required.
+                    </p>
+                @elseif ($prepScope === 'selected' && $selectedReservation && $selectedReservation->isExpiredHold())
+                    <p>
+                        The tentative hold for <strong class="text-ink">{{ $selectedReservation->event_name }}</strong> has expired &mdash; confirm or renew the booking to manage preparation checklists.
+                    </p>
+                @elseif ($prepScope === 'selected' && $selectedReservation)
+                    <p>No equipment items are allocated to <strong class="text-ink">{{ $selectedReservation->event_name }}</strong> yet.</p>
+                @else
+                    <p>No active reservations currently require equipment preparation. Create or confirm a reservation above to manage packing checklists and QA status.</p>
+                @endif
+                @if ($prepScope === 'selected' && $allPreparationCount > 0)
+                    <div class="mt-3">
+                        <a href="{{ $buildResUrl(['prep_scope' => 'all']) }}" class="text-[11.5px] font-semibold text-wine-dark hover:underline">
+                            View all {{ $allPreparationCount }} active allocations &rarr;
+                        </a>
+                    </div>
+                @endif
+            </div>
         @else
             <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 @foreach ($preparationItems as $prepItem)
                     @php
                         $eq = $prepItem->equipment;
                         $res = $prepItem->reservation;
+                        $checklistSteps = is_array($prepItem->checklist) && count($prepItem->checklist) > 0
+                            ? $prepItem->checklist
+                            : \App\Models\RentalReservationItem::defaultChecklist();
                         $progress = $prepItem->checklistProgress();
                         $prepTone = match ($prepItem->preparation_status) {
                             'ready_for_dispatch', 'dispatched', 'qa_completed' => 'green',
@@ -594,65 +647,87 @@
                             'preparation_status' => $prepItem->preparation_status,
                             'inspection_status' => $prepItem->inspection_status,
                             'dispatch_notes' => $prepItem->dispatch_notes ?? '',
-                            'checklist' => is_array($prepItem->checklist) && count($prepItem->checklist) > 0
-                                ? $prepItem->checklist
-                                : \App\Models\RentalReservationItem::defaultChecklist(),
+                            'checklist' => $checklistSteps,
                             'update_url' => route('vendor.rental.preparation.update', $prepItem),
                         ];
                     @endphp
-                    <article class="group flex flex-col justify-between overflow-hidden rounded-xl border border-line/80 bg-[#fffdfb] shadow-2xs transition hover:border-wine/35">
-                        <div class="flex flex-col gap-3.5 p-3.5 sm:flex-row sm:items-stretch">
-                            <div class="aspect-[4/3] w-full shrink-0 overflow-hidden rounded-lg border border-line/70 bg-bg-soft sm:w-[132px]">
-                                <img
-                                    src="{{ $eq?->image_url ?? asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}"
-                                    alt="{{ $eq?->name ?? 'Equipment staging' }}"
-                                    onerror="this.onerror=null;this.src='{{ asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}';"
-                                    class="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                                    loading="lazy"
-                                    decoding="async"
-                                >
-                            </div>
-
-                            <div class="min-w-0">
-                                <h3 class="truncate text-[13.5px] font-semibold text-ink">{{ $eq?->name ?? 'Equipment' }}</h3>
-                                <p class="truncate text-[10.5px] text-muted">
-                                    {{ $res?->booking_reference }} &bull; {{ $res?->event_name }} ({{ $prepItem->quantity }} {{ $eq?->unit_label ?? 'units' }})
-                                </p>
-
-                                <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                                    <x-ws.badge :tone="$prepTone" class="normal-case text-[10px]">
-                                        {{ $prepItem->preparationStatusLabel() }}
-                                    </x-ws.badge>
-                                    @if ($prepItem->inspection_status === 'issue_flagged')
-                                        <x-ws.badge tone="red" class="normal-case text-[10px]">Issue flagged</x-ws.badge>
-                                    @elseif ($prepItem->inspection_status === 'passed')
-                                        <span class="text-[10px] font-semibold text-[#2f7544]">QA passed</span>
-                                    @endif
+                    <article data-prep-card data-prep-reservation-id="{{ $res?->id }}" class="group flex flex-col justify-between overflow-hidden rounded-xl border border-line/80 bg-[#fffdfb] shadow-2xs transition hover:border-wine/35">
+                        <div class="space-y-3 p-3.5">
+                            <div class="flex flex-col gap-3.5 sm:flex-row sm:items-stretch">
+                                <div class="aspect-[4/3] w-full shrink-0 overflow-hidden rounded-lg border border-line/70 bg-bg-soft sm:w-[120px]">
+                                    <img
+                                        src="{{ $eq?->image_url ?? asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}"
+                                        alt="{{ $eq?->name ?? 'Equipment staging' }}"
+                                        onerror="this.onerror=null;this.src='{{ asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}';"
+                                        class="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                                        loading="lazy"
+                                        decoding="async"
+                                    >
                                 </div>
 
-                                <div class="mt-2.5">
-                                    <div class="flex items-center justify-between text-[10.5px]">
-                                        <span class="font-medium text-muted">Checklist {{ $progress['completed'] }}/{{ $progress['total'] }}</span>
-                                        <span class="font-semibold text-ink">{{ $progress['percent'] }}%</span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="truncate text-[13.5px] font-semibold text-ink">{{ $eq?->name ?? 'Equipment' }}</h3>
+                                    <p class="truncate text-[10.5px] text-muted">
+                                        {{ $prepItem->quantity }} {{ $eq?->unit_label ?? 'units' }}
+                                        @if ($prepScope === 'all')
+                                            &bull; {{ $res?->booking_reference }} &bull; {{ $res?->event_name }}
+                                        @else
+                                            &bull; {{ $eq?->sku ?? $res?->booking_reference }}
+                                        @endif
+                                    </p>
+
+                                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                                        <x-ws.badge :tone="$prepTone" class="normal-case text-[10px]">
+                                            {{ $prepItem->preparationStatusLabel() }}
+                                        </x-ws.badge>
+                                        @if ($prepItem->inspection_status === 'issue_flagged')
+                                            <x-ws.badge tone="red" class="normal-case text-[10px]">Issue flagged</x-ws.badge>
+                                        @elseif ($prepItem->inspection_status === 'passed')
+                                            <span class="text-[10px] font-semibold text-[#2f7544]">QA passed</span>
+                                        @endif
                                     </div>
-                                    <x-ws.progress :value="$progress['percent']" :tone="$barTone" class="mt-1" />
-                                    @if ($prepItem->dispatched_at)
-                                        <p class="mt-1 text-[10px] text-[#2f7544]">Dispatched {{ $prepItem->dispatched_at->format('d M, H:i') }}</p>
-                                    @elseif ($prepItem->completed_at)
-                                        <p class="mt-1 text-[10px] text-muted">Completed {{ $prepItem->completed_at->format('d M, H:i') }}</p>
-                                    @endif
+
+                                    <div class="mt-2.5">
+                                        <div class="flex items-center justify-between text-[10.5px]">
+                                            <span class="font-medium text-muted">Checklist {{ $progress['completed'] }}/{{ $progress['total'] }}</span>
+                                            <span class="font-semibold text-ink">{{ $progress['percent'] }}%</span>
+                                        </div>
+                                        <x-ws.progress :value="$progress['percent']" :tone="$barTone" class="mt-1" />
+                                        @if ($prepItem->dispatched_at)
+                                            <p class="mt-1 text-[10px] text-[#2f7544]">Dispatched {{ $prepItem->dispatched_at->format('d M, H:i') }}</p>
+                                        @elseif ($prepItem->completed_at)
+                                            <p class="mt-1 text-[10px] text-muted">Completed {{ $prepItem->completed_at->format('d M, H:i') }}</p>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
+
+                            {{-- Per-equipment checklist steps preview --}}
+                            <ul class="space-y-1 border-t border-line/60 pt-2.5 text-[11px]">
+                                @foreach ($checklistSteps as $step)
+                                    @php $isStepDone = ! empty($step['done']); @endphp
+                                    <li class="flex items-center gap-2 {{ $isStepDone ? 'text-muted line-through' : 'text-ink' }}">
+                                        @if ($isStepDone)
+                                            <span class="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[#e0efe2] text-[#2f7544]">
+                                                <x-ws.icon name="check" :size="10" />
+                                            </span>
+                                        @else
+                                            <span class="inline-flex size-4 shrink-0 rounded-full border border-line bg-white" aria-hidden="true"></span>
+                                        @endif
+                                        <span class="truncate">{{ $step['label'] ?? '' }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
                         </div>
 
                         <div class="border-t border-line/70 bg-[#fcf7f5] px-3.5 py-2.5">
                             <button
                                 type="button"
                                 data-manage-preparation="{{ json_encode($prepPayload) }}"
-                                class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-wine/40 hover:bg-bg-soft hover:text-wine-dark"
+                                class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-wine/40 hover:bg-bg-soft hover:text-wine-dark cursor-pointer"
                             >
                                 <x-ws.icon name="list-checks" :size="13" />
-                                View checklist
+                                View &amp; update checklist
                             </button>
                         </div>
                     </article>

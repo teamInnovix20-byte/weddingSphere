@@ -1127,6 +1127,124 @@ class VendorRentalInventoryTest extends TestCase
         $this->assertSame(12, $daysByDate[$expiredDay]['available']);
     }
 
+    public function test_equipment_preparation_shows_only_checklists_relevant_to_selected_reservation_with_optional_all_active_scope(): void
+    {
+        [$user, $vendor] = $this->makeVendor('rental.vendor@weddingsphere.lk', 'rental', 'Lanka Royal Marquee & Lighting Hire');
+
+        $speaker = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Line Array Speaker',
+            'sku' => 'PREP-SND-01',
+            'category' => 'sound-systems',
+            'unit_label' => 'sets',
+            'total_quantity' => 8,
+            'daily_rate' => 45000,
+        ]);
+
+        $marquee = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Clear-Span Marquee Tent',
+            'sku' => 'PREP-TNT-02',
+            'category' => 'marquees',
+            'unit_label' => 'sets',
+            'total_quantity' => 4,
+            'daily_rate' => 75000,
+        ]);
+
+        $start = now()->addDays(12)->toDateString();
+        $end = now()->addDays(13)->toDateString();
+
+        $resA = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-PREP-A',
+            'event_name' => 'Nuwara Eliya Hill Club Gala',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'confirmed',
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $resA->id,
+            'rental_equipment_id' => $speaker->id,
+            'quantity' => 3,
+            'unit_rate' => 45000,
+            'line_total' => 270000,
+            'preparation_status' => 'preparing',
+            'checklist' => [
+                ['key' => 'qa_audio', 'label' => 'Soundcheck amp racks', 'done' => true],
+                ['key' => 'pack_cases', 'label' => 'Pack line array rigging', 'done' => false],
+            ],
+        ]);
+
+        $resB = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-PREP-B',
+            'event_name' => 'Colombo Wedding Reception',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'pending',
+            'hold_expires_at' => now()->addHours(24),
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $resB->id,
+            'rental_equipment_id' => $marquee->id,
+            'quantity' => 2,
+            'unit_rate' => 75000,
+            'line_total' => 300000,
+            'preparation_status' => 'not_started',
+            'checklist' => [
+                ['key' => 'canopy_wash', 'label' => 'Inspect marquee roof sheets', 'done' => false],
+            ],
+        ]);
+
+        $resCancelled = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-PREP-CXL',
+            'event_name' => 'Cancelled Reception',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'cancelled',
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $resCancelled->id,
+            'rental_equipment_id' => $speaker->id,
+            'quantity' => 1,
+            'unit_rate' => 45000,
+            'line_total' => 90000,
+        ]);
+
+        // 1. Selecting Res A shows ONLY Res A's equipment checklist (not Res B's)
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resA->id]))
+            ->assertOk()
+            ->assertSee('Soundcheck amp racks')
+            ->assertSee('Pack line array rigging')
+            ->assertDontSee('Inspect marquee roof sheets')
+            ->assertViewHas('preparationItems', fn ($items) => $items->count() === 1 && $items->first()->rental_reservation_id === $resA->id);
+
+        // 2. Selecting Res B switches to ONLY Res B's equipment checklist
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resB->id]))
+            ->assertOk()
+            ->assertSee('Inspect marquee roof sheets')
+            ->assertDontSee('Soundcheck amp racks')
+            ->assertViewHas('preparationItems', fn ($items) => $items->count() === 1 && $items->first()->rental_reservation_id === $resB->id);
+
+        // 3. Selecting a cancelled reservation shows empty preparation notice (0 items)
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resCancelled->id]))
+            ->assertOk()
+            ->assertSee('equipment preparation is not required')
+            ->assertViewHas('preparationItems', fn ($items) => $items->isEmpty());
+
+        // 4. Switching to All active scope shows both active allocations
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resA->id, 'prep_scope' => 'all']))
+            ->assertOk()
+            ->assertSee('Soundcheck amp racks')
+            ->assertSee('Inspect marquee roof sheets')
+            ->assertViewHas('preparationItems', fn ($items) => $items->count() === 2);
+    }
+
     /**
      * @return array{0: User, 1: Vendor}
      */

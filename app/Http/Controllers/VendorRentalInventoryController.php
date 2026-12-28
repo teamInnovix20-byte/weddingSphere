@@ -318,16 +318,13 @@ class VendorRentalInventoryController extends Controller
             }
         }
 
-        $preparationItems = $allReservations
-            ->filter(fn (RentalReservation $r) => $r->status === 'confirmed' || ($r->status === 'pending' && ! $r->isExpiredHold()))
-            ->flatMap(function (RentalReservation $res) {
-                return $res->items->map(function (RentalReservationItem $item) use ($res) {
-                    $item->setRelation('reservation', $res);
+        $prepScope = (string) $request->query('prep_scope', 'selected');
+        if (! in_array($prepScope, ['selected', 'all'], true)) {
+            $prepScope = 'selected';
+        }
 
-                    return $item;
-                });
-            })
-            ->sortBy(function (RentalReservationItem $item): array {
+        $sortPrepItems = function (Collection $items): Collection {
+            return $items->sortBy(function (RentalReservationItem $item): array {
                 $priority = match ($item->preparation_status) {
                     'not_started' => 0,
                     'preparing' => 1,
@@ -337,9 +334,36 @@ class VendorRentalInventoryController extends Controller
                     default => 5,
                 };
 
-                return [$priority, $item->reservation?->start_date?->timestamp ?? PHP_INT_MAX];
-            })
-            ->values();
+                return [$priority, $item->reservation?->start_date?->timestamp ?? PHP_INT_MAX, $item->id];
+            })->values();
+        };
+
+        $allActivePreparationItems = $sortPrepItems(
+            $allReservations
+                ->filter(fn (RentalReservation $r) => $r->status === 'confirmed' || ($r->status === 'pending' && ! $r->isExpiredHold()))
+                ->flatMap(function (RentalReservation $res) {
+                    return $res->items->map(function (RentalReservationItem $item) use ($res) {
+                        $item->setRelation('reservation', $res);
+
+                        return $item;
+                    });
+                })
+        );
+
+        $selectedReservationPreparationItems = ($selectedReservation
+            && ($selectedReservation->status === 'confirmed' || ($selectedReservation->status === 'pending' && ! $selectedReservation->isExpiredHold())))
+            ? $sortPrepItems(
+                $selectedReservation->items->map(function (RentalReservationItem $item) use ($selectedReservation) {
+                    $item->setRelation('reservation', $selectedReservation);
+
+                    return $item;
+                })
+            )
+            : collect();
+
+        $preparationItems = $prepScope === 'all'
+            ? $allActivePreparationItems
+            : $selectedReservationPreparationItems;
 
         $calendarMonthParam = $this->parseDate($request->query('cal_month') ? $request->query('cal_month').'-01' : null);
         $calendarMonth = $calendarMonthParam
@@ -425,6 +449,9 @@ class VendorRentalInventoryController extends Controller
             'selectedReservationWarnings' => $selectedReservationWarnings,
             'selectedUtilization' => $selectedUtilization,
             'preparationItems' => $preparationItems,
+            'prepScope' => $prepScope,
+            'selectedPreparationCount' => $selectedReservationPreparationItems->count(),
+            'allPreparationCount' => $allActivePreparationItems->count(),
             'preparationStatuses' => RentalReservationItem::PREPARATION_STATUSES,
             'inspectionStatuses' => RentalReservationItem::INSPECTION_STATUSES,
             'resFilters' => [
