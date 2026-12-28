@@ -653,6 +653,54 @@ class Vendor extends Model
     }
 
     /**
+     * Custom performance service categories defined by this vendor.
+     */
+    public function serviceCategories(): HasMany
+    {
+        return $this->hasMany(ServiceCategory::class);
+    }
+
+    /**
+     * Lead artistes and technical crew members in this vendor's roster.
+     */
+    public function serviceRosterMembers(): HasMany
+    {
+        return $this->hasMany(ServiceRosterMember::class);
+    }
+
+    /**
+     * Event performance assignments belonging to this vendor.
+     */
+    public function serviceEventAssignments(): HasMany
+    {
+        return $this->hasMany(ServiceEventAssignment::class);
+    }
+
+    /**
+     * Stage and green room technical requirements for this vendor.
+     */
+    public function serviceTechnicalRequirements(): HasMany
+    {
+        return $this->hasMany(ServiceTechnicalRequirement::class);
+    }
+
+    /**
+     * Audio patch and RF channel entries for this vendor.
+     */
+    public function serviceAudioChannels(): HasMany
+    {
+        return $this->hasMany(ServiceAudioChannel::class);
+    }
+
+    /**
+     * Poruwa & Nekath performance schedule cues for this vendor.
+     */
+    public function servicePerformanceSchedules(): HasMany
+    {
+        return $this->hasMany(ServicePerformanceSchedule::class);
+    }
+
+    /**
      * Linked settlement bank account and escrow commission configuration.
      */
     public function payoutAccount(): HasOne
