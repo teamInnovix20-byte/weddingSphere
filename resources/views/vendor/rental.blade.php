@@ -61,10 +61,6 @@
                 <x-ws.btn variant="outline" size="md" icon="download" href="{{ route('vendor.rental.export', $exportParams) }}">
                     Export inventory
                 </x-ws.btn>
-            @else
-                <x-ws.btn variant="outline" size="md" icon="edit" data-open-modal="additionalChargesModal">
-                    Edit charges
-                </x-ws.btn>
             @endif
         </div>
     </header>
@@ -203,7 +199,322 @@
             });
         });
 
-        // ---------- View Equipment Details ----------
+        // ---------- View Equipment Details + Interactive Reservation Calendar ----------
+        var calState = {
+            equipmentId: null,
+            calendarUrl: '',
+            unitLabel: 'units',
+            currentMonth: '{{ \Carbon\Carbon::parse($startDate)->format('Y-m') }}',
+            todayMonth: '{{ now()->format('Y-m') }}',
+            prevMonth: '',
+            nextMonth: '',
+            selectedDate: null,
+            data: null,
+            requestSeq: 0
+        };
+
+        var calMonthLabel = document.getElementById('viewEqCalMonthLabel');
+        var calGrid = document.getElementById('viewEqCalGrid');
+        var calBody = document.getElementById('viewEqCalBody');
+        var calLoading = document.getElementById('viewEqCalLoading');
+        var calError = document.getElementById('viewEqCalError');
+        var calDayPanel = document.getElementById('viewEqCalDayPanel');
+        var calDayTitle = document.getElementById('viewEqCalDayTitle');
+        var calDayStock = document.getElementById('viewEqCalDayStock');
+        var calDayEvents = document.getElementById('viewEqCalDayEvents');
+        var calReserveDayBtn = document.getElementById('viewEqCalReserveDayBtn');
+        var calReserveFooterBtn = document.getElementById('viewEqReserveFooterBtn');
+
+        function openReserveForEquipment(eqId, dateStr) {
+            closeAllModals();
+            resetReservationFormForCreate();
+            var firstSelect = document.querySelector('#reserveItemRows select');
+            if (firstSelect && eqId) firstSelect.value = String(eqId);
+            if (dateStr) {
+                var startInp = document.getElementById('res-modal-start');
+                var endInp = document.getElementById('res-modal-end');
+                if (startInp) startInp.value = dateStr;
+                if (endInp) endInp.value = dateStr;
+            }
+            openModal('reserveEquipmentModal');
+        }
+
+        function renderSelectedDayPanel(dayObj) {
+            if (!calDayPanel || !dayObj) {
+                if (calDayPanel) calDayPanel.classList.add('hidden');
+                return;
+            }
+
+            calState.selectedDate = dayObj.date;
+            calDayPanel.classList.remove('hidden');
+
+            if (calDayTitle) calDayTitle.textContent = dayObj.formatted_date || dayObj.date;
+            if (calDayStock) {
+                calDayStock.textContent =
+                    'Total: ' + dayObj.total + ' ' + calState.unitLabel +
+                    ' • Reserved: ' + dayObj.reserved +
+                    ' • Maint: ' + dayObj.maintenance +
+                    ' • Available: ' + dayObj.available;
+            }
+
+            if (calReserveDayBtn) {
+                if (!dayObj.is_past && dayObj.available > 0 && calState.equipmentId) {
+                    calReserveDayBtn.classList.remove('hidden');
+                    calReserveDayBtn.classList.add('inline-flex');
+                    calReserveDayBtn.setAttribute('data-reserve-date', dayObj.date);
+                } else {
+                    calReserveDayBtn.classList.add('hidden');
+                    calReserveDayBtn.classList.remove('inline-flex');
+                }
+            }
+
+            if (calDayEvents) {
+                calDayEvents.innerHTML = '';
+                var events = Array.isArray(dayObj.events) ? dayObj.events : [];
+                if (events.length === 0) {
+                    var emptyP = document.createElement('p');
+                    emptyP.className = 'text-[11.5px] text-muted';
+                    emptyP.textContent = dayObj.is_past
+                        ? 'No bookings or maintenance logged for this past date.'
+                        : 'Open slot — full available stock can be reserved on this date.';
+                    calDayEvents.appendChild(emptyP);
+                } else {
+                    events.forEach(function (ev) {
+                        var row = document.createElement('div');
+                        var badgeClass = ev.type === 'confirmed'
+                            ? 'bg-[#e0efe2] text-[#2f7544]'
+                            : (ev.type === 'pending' ? 'bg-[#fdebc9] text-[#8a6410]' : 'bg-[#fde3e3] text-[#b3262f]');
+
+                        row.className = 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/70 bg-white px-3 py-2 text-[11.5px]';
+
+                        var left = document.createElement('div');
+                        left.className = 'min-w-0';
+
+                        var titleLine = document.createElement('div');
+                        titleLine.className = 'flex flex-wrap items-center gap-1.5';
+
+                        var badge = document.createElement('span');
+                        badge.className = 'inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ' + badgeClass;
+                        badge.textContent = ev.status_label || '';
+
+                        var title = document.createElement('strong');
+                        title.className = 'text-ink';
+                        title.textContent = ev.title || '';
+
+                        var qtySpan = document.createElement('span');
+                        qtySpan.className = 'font-medium text-wine-dark';
+                        qtySpan.textContent = '• ' + ev.quantity + ' ' + calState.unitLabel;
+
+                        titleLine.appendChild(badge);
+                        titleLine.appendChild(title);
+                        titleLine.appendChild(qtySpan);
+
+                        var sub = document.createElement('p');
+                        sub.className = 'mt-0.5 text-[11px] text-muted';
+                        sub.textContent = [ev.subtitle, ev.date_range].filter(Boolean).join(' • ');
+
+                        left.appendChild(titleLine);
+                        left.appendChild(sub);
+                        row.appendChild(left);
+
+                        if (ev.url) {
+                            var link = document.createElement('a');
+                            link.href = ev.url;
+                            link.className = 'shrink-0 text-[11px] font-semibold text-wine-dark hover:underline';
+                            link.textContent = 'View booking →';
+                            row.appendChild(link);
+                        }
+
+                        calDayEvents.appendChild(row);
+                    });
+                }
+            }
+        }
+
+        function renderEquipmentCalendar(payload) {
+            calState.data = payload;
+            calState.currentMonth = payload.month;
+            calState.prevMonth = payload.prev_month;
+            calState.nextMonth = payload.next_month;
+            calState.todayMonth = payload.today_month || calState.todayMonth;
+            if (payload.equipment && payload.equipment.unit_label) {
+                calState.unitLabel = payload.equipment.unit_label;
+            }
+
+            if (calMonthLabel) calMonthLabel.textContent = payload.month_label || payload.month;
+            if (!calGrid) return;
+
+            calGrid.innerHTML = '';
+
+            var offset = Number(payload.start_offset || 0);
+            for (var i = 0; i < offset; i++) {
+                var blank = document.createElement('div');
+                blank.className = 'min-h-[68px] rounded-xl bg-bg-soft/40';
+                blank.setAttribute('aria-hidden', 'true');
+                calGrid.appendChild(blank);
+            }
+
+            var days = Array.isArray(payload.days) ? payload.days : [];
+            var autoSelectDay = null;
+
+            days.forEach(function (d) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('data-cal-date', d.date);
+
+                var baseClass = 'group relative flex min-h-[68px] flex-col justify-between rounded-xl border p-2 text-left transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wine';
+                var toneClass = 'border-line/70 bg-white hover:border-wine/40 hover:bg-bg-soft/40';
+                var dotClass = '';
+
+                if (d.state === 'blocked' || d.state === 'maintenance') {
+                    toneClass = 'border-[#e4b8c2] bg-[#faeef0] hover:border-wine';
+                    dotClass = 'bg-wine-dark';
+                } else if (d.state === 'confirmed') {
+                    toneClass = 'border-[#b7d6be] bg-[#edf5ef] hover:border-[#2f7544]';
+                    dotClass = 'bg-[#2f7544]';
+                } else if (d.state === 'pending') {
+                    toneClass = 'border-[#ebd6a7] bg-[#fef7e6] hover:border-[#8a6410]';
+                    dotClass = 'bg-[#8a6410]';
+                } else if (d.is_past) {
+                    toneClass = 'border-line/50 bg-[#fcfaf9] text-muted-2 hover:border-line';
+                }
+
+                if (d.is_today) {
+                    toneClass += ' border-2 border-wine-dark';
+                }
+
+                btn.className = baseClass + ' ' + toneClass;
+
+                // Top row: day number + status dot
+                var topRow = document.createElement('div');
+                topRow.className = 'flex items-center justify-between gap-1';
+
+                var dayNum = document.createElement('span');
+                dayNum.className = d.is_today
+                    ? 'text-[12px] font-bold text-ink underline decoration-wine-dark underline-offset-2'
+                    : (d.is_past && d.state === 'open' ? 'text-[12px] font-medium text-muted-2' : 'text-[12px] font-semibold text-ink');
+                dayNum.textContent = String(d.day);
+                topRow.appendChild(dayNum);
+
+                if (dotClass) {
+                    var dot = document.createElement('span');
+                    dot.className = 'size-2 shrink-0 rounded-full ' + dotClass;
+                    dot.setAttribute('aria-hidden', 'true');
+                    topRow.appendChild(dot);
+                }
+                btn.appendChild(topRow);
+
+                // Bottom info: primary event title + status/qty OR Past
+                var bottom = document.createElement('div');
+                bottom.className = 'mt-1.5 min-w-0';
+
+                if (d.events && d.events.length > 0) {
+                    var firstEv = d.events[0];
+                    var evTitle = document.createElement('p');
+                    evTitle.className = 'truncate text-[10.5px] font-semibold leading-tight text-ink';
+                    evTitle.textContent = firstEv.title || firstEv.status_label;
+                    bottom.appendChild(evTitle);
+
+                    var evSub = document.createElement('p');
+                    evSub.className = 'mt-0.5 truncate text-[9.5px] text-muted';
+                    if (d.state === 'blocked') {
+                        evSub.textContent = d.maintenance > 0 && d.reserved === 0
+                            ? d.maintenance + ' in maint.'
+                            : 'Booked out';
+                    } else if (d.events.length > 1) {
+                        evSub.textContent = d.reserved + ' booked • +' + (d.events.length - 1) + ' more';
+                    } else if (firstEv.type === 'maintenance') {
+                        evSub.textContent = d.maintenance + ' maint. • ' + d.available + ' free';
+                    } else {
+                        evSub.textContent = firstEv.status_label + ' (' + firstEv.quantity + ')';
+                    }
+                    bottom.appendChild(evSub);
+                } else if (d.is_past) {
+                    var pastSpan = document.createElement('span');
+                    pastSpan.className = 'text-[10px] text-muted-2';
+                    pastSpan.textContent = 'Past';
+                    bottom.appendChild(pastSpan);
+                }
+                btn.appendChild(bottom);
+
+                btn.addEventListener('click', function () {
+                    calGrid.querySelectorAll('[data-cal-date]').forEach(function (el) {
+                        el.classList.remove('ring-2', 'ring-wine', 'ring-offset-1');
+                    });
+                    btn.classList.add('ring-2', 'ring-wine', 'ring-offset-1');
+                    renderSelectedDayPanel(d);
+                });
+
+                calGrid.appendChild(btn);
+
+                if (calState.selectedDate && d.date === calState.selectedDate) {
+                    autoSelectDay = { btn: btn, day: d };
+                } else if (!autoSelectDay && d.is_today) {
+                    autoSelectDay = { btn: btn, day: d };
+                }
+            });
+
+            if (autoSelectDay) {
+                autoSelectDay.btn.classList.add('ring-2', 'ring-wine', 'ring-offset-1');
+                renderSelectedDayPanel(autoSelectDay.day);
+            } else {
+                renderSelectedDayPanel(null);
+            }
+        }
+
+        function loadEquipmentCalendar(monthStr) {
+            if (!calState.calendarUrl) return;
+            var seq = ++calState.requestSeq;
+
+            if (calLoading) calLoading.classList.remove('hidden');
+            if (calError) calError.classList.add('hidden');
+            if (calBody) calBody.classList.add('opacity-40');
+
+            var url = calState.calendarUrl + (monthStr ? ('?month=' + encodeURIComponent(monthStr)) : '');
+            fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (resp) {
+                    if (!resp.ok) throw new Error('Calendar fetch failed');
+                    return resp.json();
+                })
+                .then(function (payload) {
+                    if (seq !== calState.requestSeq) return;
+                    if (calLoading) calLoading.classList.add('hidden');
+                    if (calBody) calBody.classList.remove('opacity-40');
+                    renderEquipmentCalendar(payload);
+                })
+                .catch(function () {
+                    if (seq !== calState.requestSeq) return;
+                    if (calLoading) calLoading.classList.add('hidden');
+                    if (calBody) calBody.classList.remove('opacity-40');
+                    if (calError) calError.classList.remove('hidden');
+                });
+        }
+
+        var prevBtn = document.getElementById('viewEqCalPrev');
+        var todayBtn = document.getElementById('viewEqCalToday');
+        var nextBtn = document.getElementById('viewEqCalNext');
+        if (prevBtn) prevBtn.addEventListener('click', function () {
+            if (calState.prevMonth) { calState.selectedDate = null; loadEquipmentCalendar(calState.prevMonth); }
+        });
+        if (todayBtn) todayBtn.addEventListener('click', function () {
+            calState.selectedDate = null;
+            loadEquipmentCalendar(calState.todayMonth);
+        });
+        if (nextBtn) nextBtn.addEventListener('click', function () {
+            if (calState.nextMonth) { calState.selectedDate = null; loadEquipmentCalendar(calState.nextMonth); }
+        });
+
+        if (calReserveDayBtn) {
+            calReserveDayBtn.addEventListener('click', function () {
+                openReserveForEquipment(calState.equipmentId, calReserveDayBtn.getAttribute('data-reserve-date'));
+            });
+        }
+        if (calReserveFooterBtn) {
+            calReserveFooterBtn.addEventListener('click', function () {
+                openReserveForEquipment(calState.equipmentId, calState.selectedDate);
+            });
+        }
+
         document.querySelectorAll('[data-view-equipment]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var d = JSON.parse(btn.getAttribute('data-view-equipment') || '{}');
@@ -224,7 +535,16 @@
                 setText('viewEqAvail', String(d.available || 0));
                 setText('viewEqPower', d.power_spec || 'Not specified');
                 setText('viewEqSpecs', d.technical_specs || 'No additional technical notes recorded.');
+
+                calState.equipmentId = d.id || null;
+                calState.calendarUrl = d.calendar_url || '';
+                calState.unitLabel = d.unit_label || 'units';
+                calState.selectedDate = null;
+                if (calGrid) calGrid.innerHTML = '';
+                if (calDayPanel) calDayPanel.classList.add('hidden');
+
                 openModal('viewEquipmentModal');
+                loadEquipmentCalendar('{{ \Carbon\Carbon::parse($startDate)->format('Y-m') }}');
             });
         });
 
@@ -330,6 +650,26 @@
             toggleHoldExpiryVisibility();
         }
 
+        var resCreateDelWrap = document.getElementById('resCreateDeliveryWrap');
+        var resCreateZoneSel = document.getElementById('res-create-zone-select');
+        var resCreateNewZoneFields = document.getElementById('resCreateNewZoneFields');
+        var resCreateNewArea = document.getElementById('res-create-new-area');
+        var resCreateNewRate = document.getElementById('res-create-new-rate');
+        var resCreateNewService = document.getElementById('res-create-new-service');
+
+        function toggleCreateNewZoneFields() {
+            if (!resCreateZoneSel || !resCreateNewZoneFields) return;
+            var isNew = resCreateZoneSel.value === '__new__';
+            resCreateNewZoneFields.classList.toggle('hidden', !isNew);
+            [resCreateNewArea, resCreateNewRate, resCreateNewService].forEach(function (inp) {
+                if (inp) inp.required = isNew;
+            });
+        }
+        if (resCreateZoneSel) {
+            resCreateZoneSel.addEventListener('change', toggleCreateNewZoneFields);
+            toggleCreateNewZoneFields();
+        }
+
         function resetReservationFormForCreate() {
             if (!resForm) return;
             resForm.reset();
@@ -337,6 +677,23 @@
             if (resMethod) resMethod.value = 'POST';
             if (resTitle) resTitle.textContent = 'Reserve equipment';
             if (resSubmit) resSubmit.textContent = 'Save reservation';
+            if (resCreateDelWrap) resCreateDelWrap.classList.remove('hidden');
+            toggleCreateNewZoneFields();
+
+            var rowContainer = document.getElementById('reserveItemRows');
+            if (rowContainer) {
+                var rows = rowContainer.querySelectorAll('[data-reserve-row]');
+                rows.forEach(function (row, idx) {
+                    if (idx > 0) row.remove();
+                });
+                var firstRow = rowContainer.querySelector('[data-reserve-row]');
+                if (firstRow) {
+                    var sel = firstRow.querySelector('select');
+                    var inp = firstRow.querySelector('input[type="number"]');
+                    if (sel) sel.name = 'items[0][equipment_id]';
+                    if (inp) { inp.name = 'items[0][quantity]'; inp.value = '1'; }
+                }
+            }
             toggleHoldExpiryVisibility();
         }
 
@@ -353,14 +710,24 @@
 
         document.querySelectorAll('[data-edit-reservation]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                var r = JSON.parse(btn.getAttribute('data-edit-reservation') || '{}');
+                var r = {};
+                try {
+                    r = JSON.parse(btn.getAttribute('data-edit-reservation') || '{}');
+                } catch (err) {
+                    return;
+                }
                 if (!resForm || !r.update_url) return;
 
                 resForm.setAttribute('action', r.update_url);
                 if (resMethod) resMethod.value = 'PUT';
                 if (resTitle) resTitle.textContent = 'Edit reservation';
                 if (resSubmit) resSubmit.textContent = 'Update reservation';
+                if (resCreateDelWrap) resCreateDelWrap.classList.add('hidden');
+                [resCreateNewArea, resCreateNewRate, resCreateNewService].forEach(function (inp) {
+                    if (inp) inp.required = false;
+                });
 
+                var editableStatus = (r.status === 'confirmed' || r.status === 'pending') ? r.status : 'pending';
                 var map = {
                     'res-event-name': r.event_name,
                     'res-client-name': r.client_name,
@@ -368,7 +735,7 @@
                     'res-inquiry-select': r.vendor_inquiry_id || '',
                     'res-modal-start': r.start_date,
                     'res-modal-end': r.end_date,
-                    'res-modal-status': r.status,
+                    'res-modal-status': editableStatus,
                     'res-hold-expires': r.hold_expires_at || '',
                     'res-notes': r.notes
                 };
@@ -377,7 +744,9 @@
                     if (input) input.value = map[id] != null ? map[id] : '';
                 });
 
-                populateRepeaterRows('reserveItemRows', 'data-reserve-row', r.items || []);
+                if (Array.isArray(r.items) && r.items.length > 0) {
+                    populateRepeaterRows('reserveItemRows', 'data-reserve-row', r.items);
+                }
                 toggleHoldExpiryVisibility();
                 openModal('reserveEquipmentModal');
             });
@@ -505,6 +874,174 @@
                 openModal('deliveryZoneModal');
             });
         });
+
+        // ---------- Per-Reservation Delivery Charges Toggle & Live Preview ----------
+        var resDelCard = document.querySelector('[data-reservation-delivery-card]');
+        if (resDelCard) {
+            var resDelConfig = {};
+            try {
+                resDelConfig = JSON.parse(resDelCard.getAttribute('data-delivery-config') || '{}');
+            } catch (err) {}
+
+            var resDelReadView = document.getElementById('resDeliveryReadView');
+            var resDelForm = document.getElementById('resDeliveryForm');
+            var toggleDelBtn = document.getElementById('toggleDeliveryEditBtn');
+            var cancelDelBtn = document.getElementById('cancelDeliveryEditBtn');
+
+            var delZoneSel = document.getElementById('res-del-zone');
+            var delExistingRateWrap = document.getElementById('resDelExistingRateWrap');
+            var delBaseOverrideInp = document.getElementById('res-del-base-override');
+            var delNewZoneFields = document.getElementById('resDelNewZoneFields');
+            var delNewAreaInp = document.getElementById('res-new-zone-area');
+            var delNewRateInp = document.getElementById('res-new-zone-rate');
+            var delNewServiceInp = document.getElementById('res-new-zone-service');
+
+            var delFuelCb = document.getElementById('res-del-fuel');
+            var delFuelRateInp = document.getElementById('res-del-fuel-rate');
+            var delKmInp = document.getElementById('res-del-km');
+            var delKmRateInp = document.getElementById('res-del-km-rate');
+            var delTripsInp = document.getElementById('res-del-trips');
+            var delTripRateInp = document.getElementById('res-del-trip-rate');
+            var delCrewReqSel = document.getElementById('res-del-crew-req');
+            var delCrewQtyInp = document.getElementById('res-del-crew-qty');
+            var delCrewEnabledCb = document.getElementById('res-del-crew-enabled');
+            var delCrewRateInp = document.getElementById('res-del-crew-rate');
+
+            var liveBaseOut = document.getElementById('resDelLiveBase');
+            var liveDistOut = document.getElementById('resDelLiveDist');
+            var liveTripsOut = document.getElementById('resDelLiveTrips');
+            var liveDelTotalOut = document.getElementById('resDelLiveTotal');
+            var sumDelOut = document.getElementById('resSummaryDeliveryTotal');
+            var sumGrandOut = document.getElementById('resSummaryGrandTotal');
+
+            var origSumDelText = sumDelOut ? sumDelOut.textContent : '';
+            var origSumGrandText = sumGrandOut ? sumGrandOut.textContent : '';
+
+            function fmtLkr(val) {
+                return 'LKR ' + Math.round(Number(val || 0)).toLocaleString('en-US');
+            }
+
+            function syncZoneMode(fromZoneChange) {
+                if (!delZoneSel) return;
+                var isNew = delZoneSel.value === '__new__';
+                if (delNewZoneFields) delNewZoneFields.classList.toggle('hidden', !isNew);
+                if (delExistingRateWrap) delExistingRateWrap.classList.toggle('hidden', isNew);
+                [delNewAreaInp, delNewRateInp, delNewServiceInp].forEach(function (inp) {
+                    if (inp) inp.required = isNew;
+                });
+
+                if (fromZoneChange && !isNew && delBaseOverrideInp) {
+                    var zones = resDelConfig.zones || {};
+                    var zObj = zones[String(delZoneSel.value)];
+                    delBaseOverrideInp.value = zObj ? String(zObj.base_rate) : '';
+                }
+            }
+
+            function recalcReservationDelivery() {
+                var zones = resDelConfig.zones || {};
+                var eqTotal = Number(resDelConfig.equipment_total || 0);
+                var isNew = delZoneSel && delZoneSel.value === '__new__';
+
+                var baseRate = 0;
+                var hasBase = false;
+                if (isNew) {
+                    if (delNewRateInp && delNewRateInp.value !== '') {
+                        baseRate = Math.max(0, Number(delNewRateInp.value || 0));
+                        hasBase = true;
+                    }
+                } else {
+                    var zoneObj = delZoneSel ? zones[String(delZoneSel.value)] : null;
+                    if (delBaseOverrideInp && delBaseOverrideInp.value !== '') {
+                        baseRate = Math.max(0, Number(delBaseOverrideInp.value || 0));
+                        hasBase = true;
+                    } else if (zoneObj) {
+                        baseRate = Number(zoneObj.base_rate || 0);
+                        hasBase = true;
+                    }
+                }
+
+                var applyFuel = delFuelCb ? delFuelCb.checked : false;
+                var fuelRate = delFuelRateInp && delFuelRateInp.value !== '' ? Math.max(0, Number(delFuelRateInp.value || 0)) : 0;
+                var appliedFuel = applyFuel ? fuelRate : 0;
+
+                var extraKm = delKmInp ? Math.max(0, Number(delKmInp.value || 0)) : 0;
+                var distRate = delKmRateInp && delKmRateInp.value !== '' ? Math.max(0, Number(delKmRateInp.value || 0)) : 0;
+                var appliedDist = extraKm > 0 ? (extraKm * distRate) : 0;
+
+                var extraTrips = delTripsInp ? Math.max(0, parseInt(delTripsInp.value || '0', 10) || 0) : 0;
+                var tripRate = delTripRateInp && delTripRateInp.value !== '' ? Math.max(0, Number(delTripRateInp.value || 0)) : 0;
+                var appliedTrips = extraTrips > 0 ? (extraTrips * tripRate) : 0;
+
+                var crewReq = delCrewReqSel ? delCrewReqSel.value : 'technical_crew_selected';
+                var crewEnabled = (delCrewEnabledCb ? delCrewEnabledCb.checked : false) && crewReq !== 'self_pickup_none';
+                var crewRate = delCrewRateInp && delCrewRateInp.value !== '' ? Math.max(0, Number(delCrewRateInp.value || 0)) : 0;
+                var appliedCrew = crewEnabled ? crewRate : 0;
+
+                if (delCrewQtyInp && (!crewEnabled || crewReq === 'self_pickup_none')) {
+                    delCrewQtyInp.value = '0';
+                }
+
+                var deliveryTotal = baseRate + appliedFuel + appliedDist + appliedTrips + appliedCrew;
+                var grandTotal = eqTotal + deliveryTotal;
+
+                if (liveBaseOut) liveBaseOut.textContent = hasBase ? fmtLkr(baseRate) : 'Select location';
+                if (liveDistOut) liveDistOut.textContent = fmtLkr(appliedDist);
+                if (liveTripsOut) liveTripsOut.textContent = fmtLkr(appliedTrips);
+                if (liveDelTotalOut) liveDelTotalOut.textContent = fmtLkr(deliveryTotal);
+
+                if (resDelForm && !resDelForm.classList.contains('hidden')) {
+                    if (sumDelOut) sumDelOut.textContent = fmtLkr(deliveryTotal);
+                    if (sumGrandOut) sumGrandOut.textContent = fmtLkr(grandTotal);
+                }
+            }
+
+            function setDelEditMode(editing) {
+                if (!resDelForm || !resDelReadView) return;
+                resDelForm.classList.toggle('hidden', !editing);
+                resDelReadView.classList.toggle('hidden', editing);
+                if (editing) {
+                    syncZoneMode(false);
+                    recalcReservationDelivery();
+                } else {
+                    if (sumDelOut) sumDelOut.textContent = origSumDelText;
+                    if (sumGrandOut) sumGrandOut.textContent = origSumGrandText;
+                }
+            }
+
+            if (toggleDelBtn) {
+                toggleDelBtn.addEventListener('click', function () {
+                    var isHidden = resDelForm && resDelForm.classList.contains('hidden');
+                    setDelEditMode(isHidden);
+                });
+            }
+            if (cancelDelBtn) {
+                cancelDelBtn.addEventListener('click', function () {
+                    setDelEditMode(false);
+                });
+            }
+
+            if (delZoneSel) {
+                delZoneSel.addEventListener('change', function () {
+                    syncZoneMode(true);
+                    recalcReservationDelivery();
+                });
+            }
+
+            [
+                delBaseOverrideInp, delNewRateInp, delFuelCb, delFuelRateInp,
+                delKmInp, delKmRateInp, delTripsInp, delTripRateInp,
+                delCrewReqSel, delCrewQtyInp, delCrewEnabledCb, delCrewRateInp
+            ].forEach(function (el) {
+                if (!el) return;
+                el.addEventListener('change', recalcReservationDelivery);
+                el.addEventListener('input', recalcReservationDelivery);
+            });
+
+            if (resDelForm && !resDelForm.classList.contains('hidden')) {
+                syncZoneMode(false);
+                recalcReservationDelivery();
+            }
+        }
 
         // ---------- Transparent Delivery Cost Estimator ----------
         var estCard = document.getElementById('deliveryEstimatorCard');

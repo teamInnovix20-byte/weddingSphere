@@ -411,4 +411,342 @@ class RentalAvailabilityService
             'unconfigured_labels' => $unconfigured,
         ];
     }
+
+    /**
+     * Normalize a delivery service area name by trimming and collapsing repeated whitespace.
+     */
+    public function normalizeServiceAreaName(string $name): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $name));
+    }
+
+    /**
+     * Find an existing delivery zone for this vendor using case-insensitive, whitespace-normalized matching.
+     */
+    public function findMatchingDeliveryZone(int $vendorId, string $serviceArea, ?int $ignoreZoneId = null): ?RentalDeliveryZone
+    {
+        $normalized = mb_strtolower($this->normalizeServiceAreaName($serviceArea));
+        if ($normalized === '') {
+            return null;
+        }
+
+        return RentalDeliveryZone::query()
+            ->where('vendor_id', $vendorId)
+            ->when($ignoreZoneId !== null, fn ($q) => $q->where('id', '!=', $ignoreZoneId))
+            ->get()
+            ->first(fn (RentalDeliveryZone $zone): bool => mb_strtolower($this->normalizeServiceAreaName($zone->service_area)) === $normalized);
+    }
+
+    /**
+     * Resolve an existing active delivery zone or create a new active zone for the vendor
+     * without duplicating existing locations (case-insensitive, whitespace-normalized)
+     * and while handling inactive zones explicitly.
+     *
+     * @return array{zone: RentalDeliveryZone, created: bool, reused_existing: bool}
+     *
+     * @throws ValidationException
+     */
+    public function resolveOrCreateReservationDeliveryZone(
+        int $vendorId,
+        mixed $zoneSelection,
+        ?string $newServiceArea = null,
+        ?float $newBaseRate = null,
+        ?string $newIncludedService = null,
+        ?int $currentlyBookedZoneId = null
+    ): array {
+        if ((string) $zoneSelection === '__new__') {
+            $normalizedArea = $this->normalizeServiceAreaName((string) $newServiceArea);
+            $included = trim((string) $newIncludedService);
+
+            if ($normalizedArea === '') {
+                throw ValidationException::withMessages([
+                    'new_zone_service_area' => 'Please enter a service area name for the new delivery location.',
+                ]);
+            }
+            if ($newBaseRate === null || $newBaseRate < 0) {
+                throw ValidationException::withMessages([
+                    'new_zone_base_rate' => 'Please enter a valid basic delivery rate in LKR (0 or higher).',
+                ]);
+            }
+            if ($included === '') {
+                throw ValidationException::withMessages([
+                    'new_zone_included_service' => 'Please specify the included service for the new delivery location.',
+                ]);
+            }
+
+            $existing = $this->findMatchingDeliveryZone($vendorId, $normalizedArea);
+            if ($existing) {
+                if (! $existing->is_active) {
+                    throw ValidationException::withMessages([
+                        'new_zone_service_area' => "Delivery zone \"{$existing->service_area}\" already exists for your account but is currently inactive. Reactivate it in the Delivery Rates tab or choose another delivery zone.",
+                    ]);
+                }
+
+                // Reuse the existing active zone without overwriting its standard catalog rate
+                return [
+                    'zone' => $existing,
+                    'created' => false,
+                    'reused_existing' => true,
+                ];
+            }
+
+            $created = RentalDeliveryZone::create([
+                'vendor_id' => $vendorId,
+                'service_area' => $normalizedArea,
+                'base_rate' => round($newBaseRate, 2),
+                'included_service' => $included,
+                'is_active' => true,
+            ]);
+
+            return [
+                'zone' => $created,
+                'created' => true,
+                'reused_existing' => false,
+            ];
+        }
+
+        $zoneId = (int) $zoneSelection;
+        $zone = $zoneId > 0
+            ? RentalDeliveryZone::query()->where('vendor_id', $vendorId)->find($zoneId)
+            : null;
+
+        if (! $zone) {
+            throw ValidationException::withMessages([
+                'rental_delivery_zone_id' => 'Selected delivery zone must be an active zone belonging to your vendor account.',
+            ]);
+        }
+
+        if (! $zone->is_active && $currentlyBookedZoneId !== (int) $zone->id) {
+            throw ValidationException::withMessages([
+                'rental_delivery_zone_id' => "Delivery zone \"{$zone->service_area}\" is currently inactive. Reactivate it in the Delivery Rates tab or select an active zone.",
+            ]);
+        }
+
+        return [
+            'zone' => $zone,
+            'created' => false,
+            'reused_existing' => false,
+        ];
+    }
+
+    /**
+     * Attempt to reliably match an event venue string to one of the vendor's active delivery zones.
+     * Returns null when no confident match exists rather than guessing an arbitrary zone.
+     *
+     * @param  Collection<int, RentalDeliveryZone>  $activeZones
+     */
+    public function matchDeliveryZoneForVenue(?string $venue, Collection $activeZones): ?RentalDeliveryZone
+    {
+        $needle = mb_strtolower(trim((string) $venue));
+        if ($needle === '' || $activeZones->isEmpty()) {
+            return null;
+        }
+
+        // 1. Direct service area name match (exact substring or significant tokens)
+        foreach ($activeZones as $zone) {
+            $area = mb_strtolower(trim($zone->service_area));
+            if ($area !== '' && str_contains($needle, $area)) {
+                return $zone;
+            }
+        }
+
+        // 2. Sri Lankan regional & city synonym map -> zone service area keywords
+        $regionMap = [
+            'colombo' => ['colombo', 'mount lavinia', 'dehiwala', 'nugegoda', 'maharagama', 'nawala', 'rajagiriya', 'battaramulla', 'kotte', 'negombo', 'gampaha', 'ja-ela', 'wattala', 'panadura', 'moratuwa', 'kalutara', 'wadduwa', 'western', 'shangri-la', 'cinnamon grand', 'galle face hotel', 'kingsbury', 'hilton colombo', 'taj samudra'],
+            'central' => ['central', 'kandy', 'nuwara eliya', 'hill club', 'hill country', 'hill circuit', 'hatton', 'peradeniya', 'matale', 'dambulla', 'kandalama', 'sigiriya', 'ella', 'bandarawela', 'haputale', 'gampola'],
+            'southern' => ['southern', 'galle', 'galle fort', 'bentota', 'beruwala', 'ahungalla', 'hikkaduwa', 'unawatuna', 'weligama', 'mirissa', 'matara', 'tangalle', 'hambantota', 'yala', 'amangalla'],
+            'north_west' => ['kurunegala', 'puttalam', 'chilaw', 'wayamba', 'north western'],
+            'sabaragamuwa' => ['ratnapura', 'kegalle', 'sabaragamuwa'],
+            'eastern' => ['trincomalee', 'batticaloa', 'pasikudah', 'arugam', 'eastern'],
+            'northern' => ['jaffna', 'vavuniya', 'mannar', 'kilinochchi', 'northern'],
+            'north_central' => ['anuradhapura', 'polonnaruwa', 'north central'],
+        ];
+
+        $matchedRegions = [];
+        foreach ($regionMap as $region => $keywords) {
+            foreach ($keywords as $kw) {
+                if (str_contains($needle, $kw)) {
+                    $matchedRegions[] = $region;
+                    break;
+                }
+            }
+        }
+
+        if ($matchedRegions !== []) {
+            foreach ($activeZones as $zone) {
+                $zoneHaystack = mb_strtolower($zone->service_area.' '.($zone->included_service ?? '').' '.($zone->notes ?? ''));
+                foreach ($matchedRegions as $region) {
+                    foreach ($regionMap[$region] as $kw) {
+                        if (str_contains($zoneHaystack, $kw)) {
+                            return $zone;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback token overlap on non-generic words (>= 4 chars) in zone service_area
+        $ignoreWords = ['greater', 'metro', 'province', 'district', 'circuit', 'express', 'highway', 'zone', 'area', 'region', 'island', 'wide', 'delivery'];
+        foreach ($activeZones as $zone) {
+            $tokens = preg_split('/[\s\-\/(),]+/', mb_strtolower($zone->service_area)) ?: [];
+            foreach ($tokens as $tok) {
+                if (mb_strlen($tok) >= 4 && ! in_array($tok, $ignoreWords, true) && str_contains($needle, $tok)) {
+                    return $zone;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Authoritatively calculate reservation-specific delivery charges & grand total on the server,
+     * reusing the vendor's configured delivery settings without duplicating crew or optional charges.
+     *
+     * @param  array{
+     *     apply_fuel_surcharge?: bool,
+     *     extra_distance_km?: float|int,
+     *     additional_trips?: int,
+     *     crew_requirement?: string,
+     *     crew_quantity?: int,
+     *     crew_dispatch_enabled?: bool,
+     *     base_rate_override?: float|null,
+     *     fuel_rate_override?: float|null,
+     *     distance_rate_override?: float|null,
+     *     trip_rate_override?: float|null,
+     *     crew_rate_override?: float|null
+     * }  $input
+     * @return array{
+     *     delivery_zone_name: string|null,
+     *     delivery_base_rate: float|null,
+     *     apply_fuel_surcharge: bool,
+     *     fuel_surcharge_rate: float|null,
+     *     applied_fuel_surcharge: float,
+     *     extra_distance_km: float,
+     *     extra_distance_rate: float|null,
+     *     applied_extra_distance_cost: float,
+     *     additional_trips: int,
+     *     additional_trip_rate: float|null,
+     *     applied_additional_trip_cost: float,
+     *     crew_requirement: string,
+     *     crew_quantity: int,
+     *     crew_dispatch_enabled: bool,
+     *     crew_charge_rate: float|null,
+     *     applied_crew_charge: float,
+     *     delivery_total: float,
+     *     equipment_total: float,
+     *     grand_total: float,
+     *     unconfigured_warnings: list<string>
+     * }
+     */
+    public function calculateReservationDeliveryPricing(
+        ?RentalDeliveryZone $zone,
+        RentalDeliverySetting $settings,
+        float $equipmentTotal,
+        array $input = []
+    ): array {
+        $equipmentTotal = round(max(0.0, $equipmentTotal), 2);
+        $warnings = [];
+
+        $baseRate = array_key_exists('base_rate_override', $input) && $input['base_rate_override'] !== null
+            ? round(max(0.0, (float) $input['base_rate_override']), 2)
+            : ($zone ? round(max(0.0, (float) $zone->base_rate), 2) : null);
+
+        if ($baseRate === null) {
+            $warnings[] = 'No delivery zone selected. Select a configured delivery zone to apply a base delivery rate.';
+        }
+
+        $fuelRate = array_key_exists('fuel_rate_override', $input)
+            ? ($input['fuel_rate_override'] !== null ? round(max(0.0, (float) $input['fuel_rate_override']), 2) : null)
+            : ($settings->fuel_surcharge !== null ? round(max(0.0, (float) $settings->fuel_surcharge), 2) : null);
+
+        $distanceRate = array_key_exists('distance_rate_override', $input)
+            ? ($input['distance_rate_override'] !== null ? round(max(0.0, (float) $input['distance_rate_override']), 2) : null)
+            : ($settings->extra_distance_rate !== null ? round(max(0.0, (float) $settings->extra_distance_rate), 2) : null);
+
+        $tripRate = array_key_exists('trip_rate_override', $input)
+            ? ($input['trip_rate_override'] !== null ? round(max(0.0, (float) $input['trip_rate_override']), 2) : null)
+            : ($settings->additional_trip_fee !== null ? round(max(0.0, (float) $settings->additional_trip_fee), 2) : null);
+
+        $crewRate = array_key_exists('crew_rate_override', $input)
+            ? ($input['crew_rate_override'] !== null ? round(max(0.0, (float) $input['crew_rate_override']), 2) : null)
+            : ($settings->crew_charge !== null ? round(max(0.0, (float) $settings->crew_charge), 2) : null);
+
+        $applyFuel = (bool) ($input['apply_fuel_surcharge'] ?? false);
+        $extraKm = round(max(0.0, (float) ($input['extra_distance_km'] ?? 0)), 2);
+        $extraTrips = max(0, (int) ($input['additional_trips'] ?? 0));
+
+        $crewRequirement = (string) ($input['crew_requirement'] ?? ($settings->crew_requirement ?: 'technical_crew_selected'));
+        if (! array_key_exists($crewRequirement, RentalDeliverySetting::CREW_REQUIREMENTS)) {
+            $crewRequirement = 'technical_crew_selected';
+        }
+        $crewDispatchEnabled = (bool) ($input['crew_dispatch_enabled'] ?? false);
+        $crewQuantity = $crewDispatchEnabled && $crewRequirement !== 'self_pickup_none'
+            ? max(0, (int) ($input['crew_quantity'] ?? ($settings->min_crew_quantity ?? 1)))
+            : 0;
+
+        // Apply optional charges ONLY when enabled/positive and rate is configured
+        $appliedFuel = 0.0;
+        if ($applyFuel) {
+            if ($fuelRate !== null) {
+                $appliedFuel = $fuelRate;
+            } else {
+                $warnings[] = 'Fuel surcharge default rate is not configured in Delivery Rates.';
+            }
+        }
+
+        $appliedDistance = 0.0;
+        if ($extraKm > 0) {
+            if ($distanceRate !== null) {
+                $appliedDistance = round($extraKm * $distanceRate, 2);
+            } else {
+                $warnings[] = 'Extra distance per-km rate is not configured in Delivery Rates.';
+            }
+        }
+
+        $appliedTrips = 0.0;
+        if ($extraTrips > 0) {
+            if ($tripRate !== null) {
+                $appliedTrips = round($extraTrips * $tripRate, 2);
+            } else {
+                $warnings[] = 'Additional trip fee is not configured in Delivery Rates.';
+            }
+        }
+
+        // Apply crew setup/breakdown charge ONCE when crew dispatch is enabled & requirement needs crew
+        $appliedCrew = 0.0;
+        if ($crewDispatchEnabled && $crewRequirement !== 'self_pickup_none') {
+            if ($crewRate !== null) {
+                $appliedCrew = $crewRate;
+            } else {
+                $warnings[] = 'Crew setup & breakdown charge is not configured in Delivery Rates.';
+            }
+        }
+
+        $deliveryTotal = round(($baseRate ?? 0.0) + $appliedFuel + $appliedDistance + $appliedTrips + $appliedCrew, 2);
+        $grandTotal = round($equipmentTotal + $deliveryTotal, 2);
+
+        return [
+            'delivery_zone_name' => $zone?->service_area,
+            'delivery_base_rate' => $baseRate,
+            'apply_fuel_surcharge' => $applyFuel,
+            'fuel_surcharge_rate' => $fuelRate,
+            'applied_fuel_surcharge' => $appliedFuel,
+            'extra_distance_km' => $extraKm,
+            'extra_distance_rate' => $distanceRate,
+            'applied_extra_distance_cost' => $appliedDistance,
+            'additional_trips' => $extraTrips,
+            'additional_trip_rate' => $tripRate,
+            'applied_additional_trip_cost' => $appliedTrips,
+            'crew_requirement' => $crewRequirement,
+            'crew_quantity' => $crewQuantity,
+            'crew_dispatch_enabled' => $crewDispatchEnabled && $crewRequirement !== 'self_pickup_none',
+            'crew_charge_rate' => $crewRate,
+            'applied_crew_charge' => $appliedCrew,
+            'delivery_total' => $deliveryTotal,
+            'equipment_total' => $equipmentTotal,
+            'grand_total' => $grandTotal,
+            'unconfigured_warnings' => $warnings,
+        ];
+    }
 }

@@ -28,6 +28,28 @@ class RentalReservation extends Model
         'event_name',
         'client_name',
         'venue',
+        'rental_delivery_zone_id',
+        'delivery_zone_name',
+        'delivery_configured',
+        'delivery_base_rate',
+        'apply_fuel_surcharge',
+        'fuel_surcharge_rate',
+        'applied_fuel_surcharge',
+        'extra_distance_km',
+        'extra_distance_rate',
+        'applied_extra_distance_cost',
+        'additional_trips',
+        'additional_trip_rate',
+        'applied_additional_trip_cost',
+        'crew_requirement',
+        'crew_quantity',
+        'crew_dispatch_enabled',
+        'crew_charge_rate',
+        'applied_crew_charge',
+        'crew_notes',
+        'delivery_total',
+        'grand_total',
+        'delivery_saved_at',
         'start_date',
         'end_date',
         'status',
@@ -44,6 +66,24 @@ class RentalReservation extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'hold_expires_at' => 'datetime',
+            'delivery_saved_at' => 'datetime',
+            'delivery_configured' => 'boolean',
+            'delivery_base_rate' => 'decimal:2',
+            'apply_fuel_surcharge' => 'boolean',
+            'fuel_surcharge_rate' => 'decimal:2',
+            'applied_fuel_surcharge' => 'decimal:2',
+            'extra_distance_km' => 'decimal:2',
+            'extra_distance_rate' => 'decimal:2',
+            'applied_extra_distance_cost' => 'decimal:2',
+            'additional_trips' => 'integer',
+            'additional_trip_rate' => 'decimal:2',
+            'applied_additional_trip_cost' => 'decimal:2',
+            'crew_quantity' => 'integer',
+            'crew_dispatch_enabled' => 'boolean',
+            'crew_charge_rate' => 'decimal:2',
+            'applied_crew_charge' => 'decimal:2',
+            'delivery_total' => 'decimal:2',
+            'grand_total' => 'decimal:2',
         ];
     }
 
@@ -62,6 +102,11 @@ class RentalReservation extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function deliveryZone(): BelongsTo
+    {
+        return $this->belongsTo(RentalDeliveryZone::class, 'rental_delivery_zone_id');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(RentalReservationItem::class, 'rental_reservation_id');
@@ -76,7 +121,28 @@ class RentalReservation extends Model
 
     public function totalValue(): float
     {
-        return (float) $this->items->sum('line_total');
+        return round((float) $this->items->sum('line_total'), 2);
+    }
+
+    public function deliveryTotalValue(): float
+    {
+        return $this->delivery_configured ? round((float) $this->delivery_total, 2) : 0.0;
+    }
+
+    public function grandTotalValue(): float
+    {
+        if (! $this->delivery_configured) {
+            return $this->totalValue();
+        }
+
+        return round($this->totalValue() + $this->deliveryTotalValue(), 2);
+    }
+
+    public function crewRequirementLabel(): string
+    {
+        $key = $this->crew_requirement ?: 'technical_crew_selected';
+
+        return RentalDeliverySetting::CREW_REQUIREMENTS[$key] ?? ucfirst(str_replace('_', ' ', $key));
     }
 
     public function durationDays(): int
