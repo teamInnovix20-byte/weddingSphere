@@ -70,7 +70,7 @@
         : [];
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ============ Page header ============ --}}
     <x-admin.page-header
@@ -83,6 +83,7 @@
         </button>
         <a href="{{ route('admin.vendor-applications.export', $exportQuery) }}"
            data-export-link
+           data-async-sync="export"
            data-export-base="{{ route('admin.vendor-applications.export') }}"
            data-export-has-status="{{ request()->has('status') ? '1' : '0' }}"
            data-export-initial-q="{{ $filters['q'] }}"
@@ -92,19 +93,19 @@
     </x-admin.page-header>
 
     @if (session('status'))
-        <div role="status" class="mt-4 rounded-xl border border-[#cfe3d4] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
+        <div role="status" data-async-flash class="mt-4 rounded-xl border border-[#cfe3d4] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
             {{ session('status') }}
         </div>
     @endif
 
     @if ($errors->any())
-        <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
+        <div role="alert" data-async-flash class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
             {{ $errors->first() }}
         </div>
     @endif
 
     {{-- ============ Stat cards ============ --}}
-    <section class="mt-5 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Queue statistics">
+    <section data-async-region="stats" class="mt-5 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Queue statistics">
 
         {{-- Pending applications --}}
         <article class="relative min-h-[112px] overflow-hidden rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
@@ -151,7 +152,7 @@
     </section>
 
     {{-- ============ Tabs (server-side status links) ============ --}}
-    <div class="mt-5 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Application status">
+    <div data-async-region="tabs" data-async-links class="mt-5 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Application status">
         @foreach ($statusTabs as [$key, $label, $count])
             @php
                 $tabQuery = array_filter([
@@ -173,12 +174,12 @@
     </div>
 
     {{-- ============ Search + filters ============ --}}
-    <form id="appFilters" method="GET" action="{{ route('admin.vendor-applications') }}"
+    <form id="appFilters" method="GET" action="{{ route('admin.vendor-applications') }}" data-async-form data-async-autosubmit
           class="mt-4 flex flex-col gap-2.5 rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(92,19,46,.06)] lg:flex-row lg:items-center">
-        <input type="hidden" name="status" value="{{ $filters['status'] }}">
+        <input type="hidden" name="status" value="{{ $filters['status'] }}" data-async-sync="status-input">
         <label class="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-[#f6f3ec] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10">
             <x-admin.icon name="search" :size="15" class="text-muted" />
-            <input id="appSearch" name="q" value="{{ $filters['q'] }}" type="search" placeholder="Search by business name, owner, category, or location..."
+            <input id="appSearch" name="q" value="{{ $filters['q'] }}" type="search" data-async-debounce="500" placeholder="Search by business name, owner, category, or location..."
                    class="min-w-0 flex-1 border-0 bg-transparent text-[12px] text-ink outline-none placeholder:text-muted-2">
         </label>
 
@@ -212,7 +213,7 @@
                 </select>
                 <x-admin.icon name="list-filter" :size="14" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
             </div>
-            <a href="{{ route('admin.vendor-applications') }}" id="appReset" aria-label="Reset filters"
+            <a href="{{ route('admin.vendor-applications') }}" id="appReset" data-async-link data-async-reset aria-label="Reset filters"
                title="Reset filters and return to Pending Review"
                class="inline-flex size-10 items-center justify-center justify-self-start rounded-lg bg-[#f6f3ec] text-[#4a3a3f] transition hover:bg-[#f1ece3] hover:text-wine sm:justify-self-auto">
                 <x-admin.icon name="rotate" :size="15" />
@@ -222,7 +223,7 @@
     </form>
 
     {{-- ============ Applications table ============ --}}
-    <section class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Vendor applications">
+    <section data-async-region="results" data-async-links class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Vendor applications">
 
         {{-- batch bar --}}
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
@@ -582,20 +583,12 @@
 
     if (form) {
         form.querySelectorAll('select').forEach(function (select) {
-            select.addEventListener('change', function () {
-                syncExportLink();
-                form.submit();
-            });
+            select.addEventListener('change', syncExportLink);
         });
 
         var search = document.getElementById('appSearch');
-        var searchTimer;
         if (search) {
-            search.addEventListener('input', function () {
-                syncExportLink();
-                clearTimeout(searchTimer);
-                searchTimer = setTimeout(function () { form.submit(); }, 500);
-            });
+            search.addEventListener('input', syncExportLink);
             search.addEventListener('search', syncExportLink);
         }
     }
@@ -610,10 +603,11 @@
         toastTimer = setTimeout(function () { toast.classList.add('opacity-0', 'translate-y-3'); }, 2800);
     }
 
-    document.querySelectorAll('[data-toast]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            showToast(button.dataset.toast);
-        });
+    document.addEventListener('click', function (event) {
+        var toastBtn = event.target.closest('[data-toast]');
+        if (toastBtn) {
+            showToast(toastBtn.dataset.toast);
+        }
     });
 
     var guidelinesDialog = document.getElementById('applicationGuidelinesDialog');
@@ -629,37 +623,49 @@
         });
     }
 
-    var list = document.getElementById('appRows');
-    var selectAll = document.getElementById('selectAll');
-    if (!list || !selectAll) return;
-
-    var rows = Array.prototype.slice.call(list.querySelectorAll('[data-row]'));
-    var picks = rows.map(function (row) { return row.querySelector('[data-pick]'); }).filter(Boolean);
+    function getPicks() {
+        var list = document.getElementById('appRows');
+        return list ? Array.prototype.slice.call(list.querySelectorAll('[data-pick]')) : [];
+    }
 
     function syncSelectAll() {
+        var selectAll = document.getElementById('selectAll');
+        if (!selectAll) return;
+        var picks = getPicks();
         var checked = picks.filter(function (pick) { return pick.checked; }).length;
         selectAll.checked = picks.length > 0 && checked === picks.length;
         selectAll.indeterminate = checked > 0 && checked < picks.length;
     }
 
-    selectAll.addEventListener('change', function () {
-        picks.forEach(function (pick) { pick.checked = selectAll.checked; });
+    document.addEventListener('change', function (event) {
+        if (event.target && event.target.id === 'selectAll') {
+            var checked = event.target.checked;
+            getPicks().forEach(function (pick) { pick.checked = checked; });
+            syncSelectAll();
+            return;
+        }
+        if (event.target && event.target.matches && event.target.matches('#appRows [data-pick]')) {
+            syncSelectAll();
+        }
+    });
+
+    document.addEventListener('click', function (event) {
+        var batchBtn = event.target.closest('[data-batch]');
+        if (!batchBtn) return;
+        var count = getPicks().filter(function (pick) { return pick.checked; }).length;
+        if (!count) {
+            showToast('Select at least one application first.');
+            return;
+        }
+        showToast('Select one application and use its Request Additional Documents action.');
+    });
+
+    document.addEventListener('admin:async:updated', function () {
+        if (exportLink) {
+            initialExportHref = exportLink.getAttribute('href');
+        }
+        syncExportLink();
         syncSelectAll();
-    });
-
-    picks.forEach(function (pick) {
-        pick.addEventListener('change', syncSelectAll);
-    });
-
-    document.querySelectorAll('[data-batch]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            var count = picks.filter(function (pick) { return pick.checked; }).length;
-            if (!count) {
-                showToast('Select at least one application first.');
-                return;
-            }
-            showToast('Select one application and use its Request Additional Documents action.');
-        });
     });
 })();
 </script>

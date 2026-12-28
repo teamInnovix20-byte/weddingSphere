@@ -24,6 +24,13 @@ class CategoryManagementTest extends TestCase
         VendorCategory::clearCache();
     }
 
+    protected function tearDown(): void
+    {
+        VendorCategory::clearCache();
+
+        parent::tearDown();
+    }
+
     private function makeAdmin(): User
     {
         return User::factory()->create([
@@ -520,5 +527,250 @@ class CategoryManagementTest extends TestCase
         $this->get(route('vendors.explore', ['category' => 'live-wedding-painting']))
             ->assertOk()
             ->assertSee('Ceylon Canvas Live Art');
+    }
+
+    private function asyncOrderHeaders(): array
+    {
+        return [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'Accept' => 'application/json',
+            'X-Admin-Async-Order' => '1',
+        ];
+    }
+
+    public function test_async_order_update_returns_structured_json_swaps_adjacent_categories_and_records_audit(): void
+    {
+        $this->seed(VendorCategorySeeder::class);
+        $admin = $this->makeAdmin();
+
+        $ordered = VendorCategory::query()->ordered()->get()->values();
+        /** @var VendorCategory $neighbor */
+        $neighbor = $ordered[0];
+        /** @var VendorCategory $moved */
+        $moved = $ordered[1];
+
+        $neighborOld = $neighbor->sort_order;
+        $movedOld = $moved->sort_order;
+        $auditCountBefore = AuditLog::count();
+
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $moved->getKey()), ['direction' => 'up']);
+
+        $response->assertOk();
+        $this->assertStringContainsString('application/json', (string) $response->headers->get('Content-Type'));
+
+        $payload = $response->json();
+        $this->assertIsArray($payload);
+        $this->assertTrue($payload['ok']);
+        $this->assertTrue($payload['changed']);
+        $this->assertSame(sprintf('Display order updated for "%s".', $moved->name), $payload['message']);
+        $this->assertSame((int) $moved->getKey(), $payload['moved_id']);
+        $this->assertSame((int) $neighbor->getKey(), $payload['neighbor_id']);
+        $this->assertSame((int) $moved->getKey(), $payload['category']['id']);
+        $this->assertSame($moved->name, $payload['category']['name']);
+        $this->assertSame((int) $movedOld, $payload['category']['previous_sort_order']);
+        $this->assertSame((int) $neighborOld, $payload['category']['sort_order']);
+
+        $changes = collect($payload['changes'])->keyBy('id');
+        $this->assertCount(2, $changes);
+        $this->assertSame((int) $neighborOld, $changes[(int) $moved->getKey()]['sort_order']);
+        $this->assertSame((int) $movedOld, $changes[(int) $neighbor->getKey()]['sort_order']);
+
+        $this->assertSame((int) $neighborOld, $moved->fresh()->sort_order);
+        $this->assertSame((int) $movedOld, $neighbor->fresh()->sort_order);
+        $this->assertSame(
+            [(int) $moved->getKey(), (int) $neighbor->getKey()],
+            VendorCategory::query()->ordered()->limit(2)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+        );
+
+        $this->assertSame($auditCountBefore + 1, AuditLog::count());
+        $latestAudit = AuditLog::query()->latest('id')->firstOrFail();
+        $this->assertSame('vendor.category.reordered', $latestAudit->action);
+        $this->assertSame((string) $moved->getKey(), $latestAudit->subject_id);
+        $this->assertSame((int) $movedOld, $latestAudit->metadata['previous_sort_order']);
+        $this->assertSame((int) $neighborOld, $latestAudit->metadata['new_sort_order']);
+        $this->assertTrue(app(AuditLogger::class)->verifyChain()['valid']);
+
+        // Moving the new first item up is an honest async boundary no-op.
+        $first = VendorCategory::query()->ordered()->firstOrFail();
+        $auditCountAtBoundary = AuditLog::count();
+        $boundary = $this->actingAs($admin)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $first->getKey()), ['direction' => 'up']);
+
+        $boundary->assertOk();
+        $boundaryPayload = $boundary->json();
+        $this->assertTrue($boundaryPayload['ok']);
+        $this->assertFalse($boundaryPayload['changed']);
+        $this->assertSame('Display order is already at the boundary.', $boundaryPayload['message']);
+        $this->assertNull($boundaryPayload['neighbor_id']);
+        $this->assertSame([], $boundaryPayload['changes']);
+        $this->assertNull($boundaryPayload['category']);
+        $this->assertSame($auditCountAtBoundary, AuditLog::count());
+        $this->assertSame((int) $first->sort_order, (int) $first->fresh()->sort_order);
+    }
+
+    public function test_order_update_keeps_laravel_redirect_and_flash_fallback_for_non_async_requests(): void
+    {
+        $this->seed(VendorCategorySeeder::class);
+        $admin = $this->makeAdmin();
+
+        $ordered = VendorCategory::query()->ordered()->get()->values();
+        /** @var VendorCategory $neighbor */
+        $neighbor = $ordered[0];
+        /** @var VendorCategory $moved */
+        $moved = $ordered[1];
+
+        $plain = $this->actingAs($admin)
+            ->from(route('admin.categories'))
+            ->post(route('admin.categories.order.update', $moved->getKey()), ['direction' => 'up']);
+
+        $plain->assertRedirect(route('admin.categories'));
+        $plain->assertSessionHas('status', sprintf('Display order updated for "%s".', $moved->name));
+        $this->assertSame((int) $neighbor->sort_order, (int) $moved->fresh()->sort_order);
+
+        // Accept: application/json alone is not an async ordering opt-in.
+        $jsonWithoutOptIn = $this->actingAs($admin)
+            ->from(route('admin.categories'))
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'application/json',
+            ])
+            ->post(route('admin.categories.order.update', $moved->getKey()), ['direction' => 'down']);
+
+        $jsonWithoutOptIn->assertRedirect(route('admin.categories'));
+        $jsonWithoutOptIn->assertSessionHas('status', sprintf('Display order updated for "%s".', $moved->name));
+        $this->assertSame((int) $moved->sort_order, (int) $moved->fresh()->sort_order);
+    }
+
+    public function test_async_order_update_validates_payload_and_handles_explicit_sort_order(): void
+    {
+        $this->seed(VendorCategorySeeder::class);
+        $admin = $this->makeAdmin();
+        $category = VendorCategory::query()->where('slug', 'photography')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $category->getKey()), [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('sort_order');
+
+        $this->actingAs($admin)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $category->getKey()), ['direction' => 'sideways'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('direction');
+
+        $previous = $category->sort_order;
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $category->getKey()), ['sort_order' => 777]);
+
+        $response->assertOk();
+        $payload = $response->json();
+        $this->assertTrue($payload['ok']);
+        $this->assertTrue($payload['changed']);
+        $this->assertNull($payload['neighbor_id']);
+        $this->assertSame(777, $payload['category']['sort_order']);
+        $this->assertSame((int) $previous, $payload['category']['previous_sort_order']);
+        $this->assertSame(
+            [['id' => (int) $category->getKey(), 'sort_order' => 777]],
+            $payload['changes'],
+        );
+        $this->assertSame(777, $category->fresh()->sort_order);
+    }
+
+    public function test_async_order_update_normalizes_tied_orders_and_returns_all_changed_rows(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $alpha = VendorCategory::query()->create(['name' => 'Alpha Cat', 'slug' => 'alpha-cat', 'classification' => 'portfolio', 'is_active' => true, 'sort_order' => 0]);
+        $beta = VendorCategory::query()->create(['name' => 'Beta Cat', 'slug' => 'beta-cat', 'classification' => 'portfolio', 'is_active' => true, 'sort_order' => 0]);
+        $gamma = VendorCategory::query()->create(['name' => 'Gamma Cat', 'slug' => 'gamma-cat', 'classification' => 'portfolio', 'is_active' => true, 'sort_order' => 0]);
+
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $beta->getKey()), ['direction' => 'up']);
+
+        $response->assertOk();
+        $payload = $response->json();
+        $this->assertTrue($payload['changed']);
+        $this->assertSame((int) $beta->getKey(), $payload['moved_id']);
+        $this->assertSame((int) $alpha->getKey(), $payload['neighbor_id']);
+
+        $changes = collect($payload['changes'])->keyBy('id');
+        $this->assertCount(3, $changes);
+        $this->assertSame(10, $changes[(int) $beta->getKey()]['sort_order']);
+        $this->assertSame(20, $changes[(int) $alpha->getKey()]['sort_order']);
+        $this->assertSame(30, $changes[(int) $gamma->getKey()]['sort_order']);
+
+        $this->assertSame(['beta-cat', 'alpha-cat', 'gamma-cat'], VendorCategory::query()->ordered()->pluck('slug')->all());
+        $this->assertSame(10, $beta->fresh()->sort_order);
+        $this->assertSame(20, $alpha->fresh()->sort_order);
+        $this->assertSame(30, $gamma->fresh()->sort_order);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'vendor.category.reordered',
+            'subject_id' => (string) $beta->getKey(),
+        ]);
+        $this->assertTrue(app(AuditLogger::class)->verifyChain()['valid']);
+    }
+
+    public function test_async_order_update_uses_global_order_when_filtered_view_hides_the_neighbor(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $alpha = VendorCategory::query()->create(['name' => 'Alpha Cat', 'slug' => 'alpha-cat', 'classification' => 'portfolio', 'is_active' => true, 'sort_order' => 10]);
+        $beta = VendorCategory::query()->create(['name' => 'Beta Cat', 'slug' => 'beta-cat', 'classification' => 'service', 'is_active' => true, 'sort_order' => 20]);
+        $gamma = VendorCategory::query()->create(['name' => 'Gamma Cat', 'slug' => 'gamma-cat', 'classification' => 'portfolio', 'is_active' => true, 'sort_order' => 30]);
+
+        // On a portfolio-filtered page Alpha is followed by Gamma, but the
+        // backend swaps with the global neighbor Beta from the service tab.
+        $response = $this->actingAs($admin)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $alpha->getKey()), ['direction' => 'down']);
+
+        $response->assertOk();
+        $payload = $response->json();
+        $this->assertTrue($payload['changed']);
+        $this->assertSame((int) $alpha->getKey(), $payload['moved_id']);
+        $this->assertSame((int) $beta->getKey(), $payload['neighbor_id']);
+
+        $changes = collect($payload['changes'])->keyBy('id');
+        $this->assertCount(2, $changes);
+        $this->assertSame(20, $changes[(int) $alpha->getKey()]['sort_order']);
+        $this->assertSame(10, $changes[(int) $beta->getKey()]['sort_order']);
+        $this->assertSame(20, $alpha->fresh()->sort_order);
+        $this->assertSame(10, $beta->fresh()->sort_order);
+        $this->assertSame(30, $gamma->fresh()->sort_order);
+
+        $this->assertSame(
+            ['beta-cat', 'alpha-cat', 'gamma-cat'],
+            VendorCategory::query()->ordered()->pluck('slug')->all(),
+        );
+        $this->assertSame(
+            ['alpha-cat', 'gamma-cat'],
+            VendorCategory::query()->where('classification', 'portfolio')->ordered()->pluck('slug')->all(),
+        );
+    }
+
+    public function test_async_order_update_rejects_guests_and_non_admins(): void
+    {
+        $this->seed(VendorCategorySeeder::class);
+        $category = VendorCategory::query()->firstOrFail();
+
+        $this->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $category->getKey()), ['direction' => 'down'])
+            ->assertUnauthorized();
+
+        $vendorUser = User::factory()->create([
+            'role' => 'vendor',
+            'account_status' => User::ACCOUNT_STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($vendorUser)
+            ->withHeaders($this->asyncOrderHeaders())
+            ->post(route('admin.categories.order.update', $category->getKey()), ['direction' => 'down'])
+            ->assertForbidden();
     }
 }

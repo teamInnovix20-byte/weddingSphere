@@ -132,7 +132,7 @@
     ];
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ============ Breadcrumb + title + actions ============ --}}
     <x-admin.page-header
@@ -181,14 +181,14 @@
     </x-admin.page-header>
 
     @if (session('status'))
-        <div role="status" class="mt-3.5 flex items-start gap-2 rounded-xl bg-[#e4efe6] px-4 py-3 text-[11.5px] font-medium text-[#2f7544] ring-1 ring-[#c6dfcc]">
+        <div role="status" data-async-flash class="mt-3.5 flex items-start gap-2 rounded-xl bg-[#e4efe6] px-4 py-3 text-[11.5px] font-medium text-[#2f7544] ring-1 ring-[#c6dfcc]">
             <x-admin.icon name="circle-check" :size="15" class="mt-px shrink-0" />
             <span>{{ session('status') }}</span>
         </div>
     @endif
 
     @if ($errors->any())
-        <div role="alert" class="mt-3.5 rounded-xl bg-[#fde0e0] px-4 py-3 text-[11.5px] font-medium text-[#b3303f] ring-1 ring-[#f4c2c2]">
+        <div role="alert" data-async-flash class="mt-3.5 rounded-xl bg-[#fde0e0] px-4 py-3 text-[11.5px] font-medium text-[#b3303f] ring-1 ring-[#f4c2c2]">
             <p class="font-bold">The account status could not be changed.</p>
             <ul class="mt-1 list-disc space-y-0.5 pl-4">
                 @foreach ($errors->all() as $error)
@@ -247,7 +247,7 @@
     </section>
 
     {{-- ============ Profile tabs ============ --}}
-    <nav class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    <nav data-async-region="tabs" data-async-links class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
          role="tablist" aria-label="Vendor profile sections">
         @foreach ($tabs as $key => $meta)
             <a href="{{ route('admin.vendors.show', ['user' => $account->getKey(), 'tab' => $key]) }}"
@@ -261,6 +261,7 @@
         @endforeach
     </nav>
 
+    <div data-async-region="panel">
     {{-- ============================================================
          TAB: OVERVIEW
          ============================================================ --}}
@@ -891,6 +892,7 @@
             </p>
         </div>
     @endif
+    </div>
 
 </div>
 

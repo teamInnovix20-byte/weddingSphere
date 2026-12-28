@@ -108,7 +108,7 @@
     };
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ============ Breadcrumb + title ============ --}}
     <x-admin.page-header
@@ -126,20 +126,21 @@
             <x-admin.icon name="book-open" :size="14" class="text-muted" /> Vendor Management Guidelines
         </button>
         <a href="{{ route('admin.vendors.export', $exportQuery) }}"
+           data-async-sync="export"
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="download" :size="14" class="text-muted" /> CSV Export
         </a>
     </x-admin.page-header>
 
     @if (session('status'))
-        <div role="status" class="mt-3.5 flex items-start gap-2 rounded-xl bg-[#e4efe6] px-4 py-3 text-[11.5px] font-medium text-[#2f7544] ring-1 ring-[#c6dfcc]">
+        <div role="status" data-async-flash class="mt-3.5 flex items-start gap-2 rounded-xl bg-[#e4efe6] px-4 py-3 text-[11.5px] font-medium text-[#2f7544] ring-1 ring-[#c6dfcc]">
             <x-admin.icon name="circle-check" :size="15" class="mt-px shrink-0" />
             <span>{{ session('status') }}</span>
         </div>
     @endif
 
     @if ($errors->any())
-        <div role="alert" class="mt-3.5 rounded-xl bg-[#fde0e0] px-4 py-3 text-[11.5px] font-medium text-[#b3303f] ring-1 ring-[#f4c2c2]">
+        <div role="alert" data-async-flash class="mt-3.5 rounded-xl bg-[#fde0e0] px-4 py-3 text-[11.5px] font-medium text-[#b3303f] ring-1 ring-[#f4c2c2]">
             <p class="font-bold">The action could not be completed.</p>
             <ul class="mt-1 list-disc space-y-0.5 pl-4">
                 @foreach ($errors->all() as $error)
@@ -150,7 +151,7 @@
     @endif
 
     {{-- ============ Live summary cards ============ --}}
-    <section class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6" aria-label="Vendor summary">
+    <section data-async-region="summary" data-async-links class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6" aria-label="Vendor summary">
         @foreach ($summaryCards as $card)
             @php
                 $summaryQuery = match ($card['key']) {
@@ -174,7 +175,7 @@
     </section>
 
     {{-- ============ Tabs (server-side account status links) ============ --}}
-    <div class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Vendor account status">
+    <div data-async-region="tabs" data-async-links class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Vendor account status">
         @foreach ($statusTabs as [$key, $label, $count])
             @php
                 $tabQuery = array_filter([
@@ -198,7 +199,7 @@
     </div>
 
     {{-- ============ Search + filters ============ --}}
-    <form id="vendorFilters" method="GET" action="{{ route('admin.vendors') }}"
+    <form id="vendorFilters" method="GET" action="{{ route('admin.vendors') }}" data-async-form data-async-autosubmit
           class="mt-4 flex flex-col gap-2.5 rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(92,19,46,.06)]">
         <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center">
             <label class="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-[#f6f3ec] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10 lg:min-w-[220px]">
@@ -272,7 +273,7 @@
                         class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-wine-dark px-4 text-[11px] font-semibold text-white transition hover:bg-wine">
                     <x-admin.icon name="list-filter" :size="13" /> Apply Filters
                 </button>
-                <a href="{{ route('admin.vendors') }}"
+                <a href="{{ route('admin.vendors') }}" data-async-link data-async-reset
                    class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#f2ede5] px-4 text-[11px] font-semibold text-ink transition hover:bg-[#ebe4d9]">
                     <x-admin.icon name="rotate" :size="13" /> Clear Filters
                 </a>
@@ -281,13 +282,13 @@
     </form>
 
     {{-- ============ Vendor accounts table ============ --}}
-    <section class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Vendor accounts">
+    <section data-async-region="results" data-async-links class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Vendor accounts">
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
             <p class="text-[11px] font-semibold text-ink">
                 {{ $vendors->total() }} {{ $vendors->total() === 1 ? 'vendor account' : 'vendor accounts' }} found
             </p>
             @if ($hasActiveFilters)
-                <a href="{{ route('admin.vendors') }}" class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-wine transition hover:text-wine-dark">
+                <a href="{{ route('admin.vendors') }}" data-async-reset class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-wine transition hover:text-wine-dark">
                     <x-admin.icon name="rotate" :size="12" /> Clear filters
                 </a>
             @endif
@@ -411,7 +412,7 @@
                         {{ $hasActiveFilters ? 'Try a different search or reset the filters.' : 'Registered vendor accounts will appear here.' }}
                     </p>
                     @if ($hasActiveFilters)
-                        <a href="{{ route('admin.vendors') }}" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:bg-wine">
+                        <a href="{{ route('admin.vendors') }}" data-async-reset class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:bg-wine">
                             <x-admin.icon name="rotate" :size="12" /> Reset filters
                         </a>
                     @endif
@@ -548,10 +549,9 @@
 (function () {
     var guidelinesDialog = document.getElementById('vendorGuidelinesDialog');
     if (guidelinesDialog) {
-        document.querySelectorAll('[data-vendor-guidelines-open]').forEach(function (button) {
-            button.addEventListener('click', function () {
-                if (!guidelinesDialog.open) guidelinesDialog.showModal();
-            });
+        document.addEventListener('click', function (event) {
+            var opener = event.target.closest && event.target.closest('[data-vendor-guidelines-open]');
+            if (opener && !guidelinesDialog.open) guidelinesDialog.showModal();
         });
 
         guidelinesDialog.addEventListener('click', function (event) {
@@ -564,13 +564,6 @@
             if (closer && guidelinesDialog.contains(closer)) {
                 guidelinesDialog.close();
             }
-        });
-    }
-
-    var form = document.getElementById('vendorFilters');
-    if (form) {
-        form.querySelectorAll('select').forEach(function (control) {
-            control.addEventListener('change', function () { form.submit(); });
         });
     }
 })();

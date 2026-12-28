@@ -8,6 +8,7 @@ use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorCategory;
 use App\Services\AuditLogger;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -464,7 +465,7 @@ class CategoryController extends Controller
     /**
      * Adjust display order for a single category (explicit integer or step up/down).
      */
-    public function updateOrder(Request $request, int $category, AuditLogger $auditLogger): RedirectResponse
+    public function updateOrder(Request $request, int $category, AuditLogger $auditLogger): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:99999'],
@@ -478,10 +479,20 @@ class CategoryController extends Controller
         }
 
         $actor = $request->user();
+        $changes = [];
+        $neighborId = null;
+        $movedId = $category;
 
-        $updated = DB::transaction(function () use ($category, $validated, $actor, $auditLogger): ?VendorCategory {
+        $result = DB::transaction(function () use ($category, $validated, $actor, $auditLogger, &$changes, &$neighborId, &$movedId): array {
             $locked = VendorCategory::query()->whereKey($category)->lockForUpdate()->firstOrFail();
             $previousOrder = $locked->sort_order;
+
+            $recordChange = static function (VendorCategory $row) use (&$changes): void {
+                $changes[(int) $row->getKey()] = [
+                    'id' => (int) $row->getKey(),
+                    'sort_order' => (int) $row->sort_order,
+                ];
+            };
 
             if (isset($validated['direction'])) {
                 $direction = (string) $validated['direction'];
@@ -500,16 +511,18 @@ class CategoryController extends Controller
                 $neighborIndex = $currentIndex === false ? -1 : ($direction === 'up' ? $currentIndex - 1 : $currentIndex + 1);
 
                 if ($currentIndex === false || $neighborIndex < 0 || $neighborIndex >= $ordered->count()) {
-                    return null;
+                    return ['updated' => null, 'previous' => (int) $previousOrder];
                 }
 
                 /** @var VendorCategory $neighbor */
                 $neighbor = $ordered->get($neighborIndex);
+                $neighborId = (int) $neighbor->getKey();
 
                 if ($neighbor->sort_order !== $locked->sort_order) {
                     $targetOrder = $neighbor->sort_order;
                     $neighbor->sort_order = $previousOrder;
                     $neighbor->save();
+                    $recordChange($neighbor);
                     $locked->sort_order = $targetOrder;
                 } else {
                     // When adjacent rows share the same sort_order, swap their
@@ -524,6 +537,7 @@ class CategoryController extends Controller
                             $item->sort_order = $newOrder;
                             if ((int) $item->getKey() !== (int) $locked->getKey()) {
                                 $item->save();
+                                $recordChange($item);
                             }
                         }
                     }
@@ -533,10 +547,12 @@ class CategoryController extends Controller
             }
 
             if ($locked->sort_order === $previousOrder) {
-                return null;
+                return ['updated' => null, 'previous' => (int) $previousOrder];
             }
 
             $locked->save();
+            $recordChange($locked);
+            $movedId = (int) $locked->getKey();
 
             $auditLogger->record([
                 'domain' => 'ven',
@@ -562,14 +578,38 @@ class CategoryController extends Controller
                 ],
             ], $actor instanceof User ? $actor : null);
 
-            return $locked;
+            return ['updated' => $locked, 'previous' => (int) $previousOrder];
         });
+
+        /** @var VendorCategory|null $updated */
+        $updated = $result['updated'];
+        $message = $updated !== null
+            ? sprintf('Display order updated for "%s".', $updated->name)
+            : 'Display order is already at the boundary.';
+
+        $isExplicitAsyncOrderRequest = $request->expectsJson()
+            && $request->headers->get('X-Admin-Async-Order') === '1';
+
+        if ($isExplicitAsyncOrderRequest) {
+            return response()->json([
+                'ok' => true,
+                'changed' => $updated !== null || count($changes) > 0,
+                'message' => $message,
+                'moved_id' => (int) $movedId,
+                'neighbor_id' => $neighborId,
+                'category' => $updated !== null ? [
+                    'id' => (int) $updated->getKey(),
+                    'name' => $updated->name,
+                    'previous_sort_order' => $result['previous'],
+                    'sort_order' => (int) $updated->sort_order,
+                ] : null,
+                'changes' => array_values($changes),
+            ]);
+        }
 
         return redirect()
             ->back(fallback: route('admin.categories'))
-            ->with('status', $updated !== null
-                ? sprintf('Display order updated for "%s".', $updated->name)
-                : 'Display order is already at the boundary.');
+            ->with('status', $message);
     }
 
     /**
