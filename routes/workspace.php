@@ -146,7 +146,7 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
     Route::post('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
 
-    // Reports (frontend only)
+    // Reports (database-backed, read-only aggregates + CSV export)
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [ReportsController::class, 'overview'])->name('index');
         Route::get('/wedding-summary', [ReportsController::class, 'weddingSummary'])->name('wedding-summary');
@@ -155,6 +155,9 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
         Route::get('/vendor-performance', [ReportsController::class, 'vendorPerformance'])->name('vendors');
         Route::get('/venue-search', [ReportsController::class, 'venueSearch'])->name('venues');
         Route::get('/guests-rsvp', [ReportsController::class, 'guests'])->name('guests');
+        Route::get('/{report}/export', [ReportsController::class, 'export'])
+            ->whereIn('report', ['overview', 'wedding-summary', 'bookings', 'budget', 'vendors', 'venues', 'guests'])
+            ->name('export');
     });
 
     Route::get('/guests/dispatch', [WorkspaceController::class, 'guestDispatch'])->name('guests.dispatch');

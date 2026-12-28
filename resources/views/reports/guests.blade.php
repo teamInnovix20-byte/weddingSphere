@@ -5,52 +5,25 @@
 
 @section('content')
 @php
+    // Database-backed: data comes from ReportService via ReportsController.
     $link = fn (string $r) => \Illuminate\Support\Facades\Route::has($r) ? route($r) : '#';
-
-    $replies = [
-        ['Attending', 215, 77, 'green'],
-        ['Awaiting reply', 42, 15, 'gold'],
-        ['Declined', 23, 8, 'red'],
-    ];
-
-    $diet = [
-        ['Vegetarian', 38, 18, 'green'],
-        ['No red meat', 21, 10, 'gray'],
-        ['Gluten free', 9, 4, 'gold'],
-        ['Nut allergy', 4, 2, 'red'],
-    ];
-
-    $groups = [
-        ['Family & relatives', 96, 74],
-        ['Friends', 112, 89],
-        ['Colleagues', 48, 36],
-        ['Neighbours & others', 24, 16],
-    ];
-
-    $latest = [
-        ['Nuwan & Ayesha Fernando', 'Family', 'Attending', '2 guests', 'green', 'Today, 9:14 AM'],
-        ['Kasun Perera', 'Colleagues', 'Attending', '1 guest', 'green', 'Today, 8:02 AM'],
-        ['Dilani Wickramasinghe', 'Friends', 'Declined', '—', 'red', 'Yesterday'],
-        ['Rohan & family', 'Family', 'Attending', '4 guests', 'green', 'Yesterday'],
-        ['Sachini Silva', 'Friends', 'Awaiting reply', '—', 'gold', '2 days ago'],
-    ];
 @endphp
 
 <div class="mx-auto max-w-[1400px] space-y-5">
 
     <x-ws.page-header eyebrow="Reports · Guest & RSVP Reports" title="Guest & RSVP Report"
         subtitle="Who is coming, who has not replied yet and what meals your guests need.">
-        <x-ws.btn icon="download" onclick="showToast('Preparing your guest report…', 'info')">Download Report</x-ws.btn>
+        <x-ws.btn icon="download" href="{{ route('workspace.reports.export', 'guests') }}">Download Report</x-ws.btn>
         <x-ws.btn variant="primary" icon="users" href="{{ $link('workspace.guests') }}">Open Guest List</x-ws.btn>
     </x-ws.page-header>
 
     <x-ws.report-tabs active="guests" />
 
     <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <x-ws.stat-card label="Invited" value="280" icon="mail" iconTone="rose" sub="Invitations sent" />
-        <x-ws.stat-card label="Attending" value="215" icon="circle-check" iconTone="green" sub="77% of guests" subTone="green" progress="77" />
-        <x-ws.stat-card label="Declined" value="23" icon="x" iconTone="red" sub="8% of guests" subTone="red" />
-        <x-ws.stat-card label="Awaiting Reply" value="42" icon="clock" iconTone="gold" sub="Follow up this week" subTone="gold" />
+        <x-ws.stat-card label="Invited" :value="number_format($stats['invited'])" icon="mail" iconTone="rose" sub="Guests on your list" />
+        <x-ws.stat-card label="Attending" :value="number_format($stats['attending'])" icon="circle-check" iconTone="green" :sub="$stats['attending_pct'].'% of guests'" subTone="green" :progress="$stats['attending_pct']" />
+        <x-ws.stat-card label="Declined" :value="number_format($stats['declined'])" icon="x" iconTone="red" :sub="$stats['declined_pct'].'% of guests'" subTone="red" />
+        <x-ws.stat-card label="Awaiting Reply" :value="number_format($stats['pending'])" icon="clock" iconTone="gold" sub="Follow up this week" subTone="gold" />
     </div>
 
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
@@ -58,32 +31,32 @@
         {{-- Reply breakdown --}}
         <x-ws.card class="p-5 sm:p-6">
             <x-ws.card-header icon="users" tone="rose" title="Reply Breakdown"
-                              sub="Where your 280 invitations stand today">
-                <x-ws.badge tone="gray" class="normal-case">215 coming</x-ws.badge>
+                              :sub="'Where your '.number_format($stats['invited']).' invitations stand today'">
+                <x-ws.badge tone="gray" class="normal-case">{{ number_format($stats['attending']) }} coming</x-ws.badge>
             </x-ws.card-header>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-[150px_1fr] sm:items-center">
                 <div class="flex items-center justify-center">
-                    <x-ws.ring :value="77" :size="120" :stroke="10" tone="green" />
+                    <x-ws.ring :value="$stats['attending_pct']" :size="120" :stroke="10" tone="green" />
                 </div>
                 <div class="space-y-3">
-                    @foreach ($replies as [$label, $count, $pct, $tone])
+                    @foreach ($replies as $reply)
                         <div>
                             <div class="flex items-center justify-between gap-2 text-[11px]">
-                                <span class="font-medium text-ink">{{ $label }}</span>
-                                <span class="text-muted">{{ $count }} guests · {{ $pct }}%</span>
+                                <span class="font-medium text-ink">{{ $reply['label'] }}</span>
+                                <span class="text-muted">{{ number_format($reply['count']) }} guests · {{ $reply['pct'] }}%</span>
                             </div>
-                            <x-ws.progress :value="$pct" :tone="$tone" class="mt-1.5" />
+                            <x-ws.progress :value="$reply['pct']" :tone="$reply['tone']" class="mt-1.5" />
                         </div>
                     @endforeach
                 </div>
             </div>
 
             <div class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                @foreach ([['Seats needed', '215'], ['Children coming', '18'], ['High chairs', '4'], ['Tables planned', '24']] as [$label, $value])
+                @foreach ($tiles as $tile)
                     <div class="rounded-lg bg-[#fbf3f1] px-3 py-2">
-                        <p class="text-[9.5px] font-bold uppercase tracking-[.08em] text-muted">{{ $label }}</p>
-                        <p class="mt-0.5 text-[12px] font-semibold text-ink">{{ $value }}</p>
+                        <p class="text-[9.5px] font-bold uppercase tracking-[.08em] text-muted">{{ $tile['label'] }}</p>
+                        <p class="mt-0.5 text-[12px] font-semibold text-ink">{{ $tile['value'] }}</p>
                     </div>
                 @endforeach
             </div>
@@ -95,30 +68,34 @@
                 <x-ws.card-header icon="utensils" tone="gold" title="Meal Requests"
                                   sub="Tell the caterer before the tasting" />
                 <div class="mt-4 space-y-2">
-                    @foreach ($diet as [$label, $count, $pct, $tone])
+                    @forelse ($diet as $row)
                         <div class="flex items-center justify-between gap-3 rounded-lg border border-line/60 bg-[#fff9f8] px-3 py-2">
                             <div class="min-w-0">
-                                <p class="text-[11.5px] font-semibold text-ink">{{ $label }}</p>
-                                <p class="text-[10px] text-muted">{{ $pct }}% of attending guests</p>
+                                <p class="text-[11.5px] font-semibold text-ink">{{ $row['label'] }}</p>
+                                <p class="text-[10px] text-muted">{{ $row['pct'] }}% of attending guests</p>
                             </div>
-                            <x-ws.badge :tone="$tone" class="normal-case">{{ $count }}</x-ws.badge>
+                            <x-ws.badge :tone="$row['tone']" class="normal-case">{{ number_format($row['count']) }}</x-ws.badge>
                         </div>
-                    @endforeach
+                    @empty
+                        <p class="rounded-lg bg-[#fbf3f1] px-3 py-3 text-[11px] text-muted">No dietary requirements recorded for attending guests yet.</p>
+                    @endforelse
                 </div>
             </x-ws.card>
 
             <x-ws.card class="p-5">
                 <x-ws.card-header icon="users" tone="rose" title="Guest Groups" sub="Invited against confirmed" />
                 <div class="mt-4 space-y-3">
-                    @foreach ($groups as [$label, $invited, $coming])
+                    @forelse ($groups as $group)
                         <div>
                             <div class="flex items-center justify-between gap-2 text-[11px]">
-                                <span class="font-medium text-ink">{{ $label }}</span>
-                                <span class="text-muted">{{ $coming }} of {{ $invited }}</span>
+                                <span class="font-medium text-ink">{{ $group['label'] }}</span>
+                                <span class="text-muted">{{ number_format($group['coming']) }} of {{ number_format($group['invited']) }}</span>
                             </div>
-                            <x-ws.progress :value="round($coming / $invited * 100)" class="mt-1.5" />
+                            <x-ws.progress :value="$group['invited'] > 0 ? round($group['coming'] / $group['invited'] * 100) : 0" class="mt-1.5" />
                         </div>
-                    @endforeach
+                    @empty
+                        <p class="text-[11px] text-muted">No guest groups yet.</p>
+                    @endforelse
                 </div>
             </x-ws.card>
         </div>
@@ -144,16 +121,18 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line/50">
-                    @foreach ($latest as [$name, $group, $reply, $party, $tone, $when])
+                    @forelse ($latest as $reply)
                         <tr class="transition hover:bg-[#fff8f6]">
-                            <td class="px-3 py-3 font-semibold text-ink">{{ $name }}</td>
-                            <td class="px-3 text-ink">{{ $group }}</td>
-                            <td class="px-3 text-muted">{{ $reply }}</td>
-                            <td class="px-3 whitespace-nowrap text-muted">{{ $party }}</td>
-                            <td class="px-3 whitespace-nowrap text-muted">{{ $when }}</td>
-                            <td class="px-3 text-right"><x-ws.badge :tone="$tone" class="normal-case">{{ $reply }}</x-ws.badge></td>
+                            <td class="px-3 py-3 font-semibold text-ink">{{ $reply['name'] }}</td>
+                            <td class="px-3 text-ink">{{ $reply['group'] }}</td>
+                            <td class="px-3 text-muted">{{ $reply['status'] }}</td>
+                            <td class="px-3 whitespace-nowrap text-muted">{{ $reply['count'] }}</td>
+                            <td class="px-3 whitespace-nowrap text-muted">{{ $reply['when'] }}</td>
+                            <td class="px-3 text-right"><x-ws.badge :tone="$reply['tone']" class="normal-case">{{ $reply['status'] }}</x-ws.badge></td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="6" class="px-3 py-6 text-center text-muted">No RSVP replies recorded yet.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
