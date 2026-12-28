@@ -16,62 +16,131 @@
     ], $overrides));
 
     $nextSort = fn (string $asc, string $desc) => $invFilters['sort'] === $asc ? $desc : $asc;
+
+    $isArchivedView = ! empty($invFilters['show_archived']);
+    $activeKpi = $isArchivedView ? null : $invFilters['status'];
+    $dateRangeFormatted = \Carbon\Carbon::parse($startDate)->format('d M').'–'.\Carbon\Carbon::parse($endDate)->format('d M Y');
+
+    $kpiCards = [
+        [
+            'key' => 'all',
+            'label' => 'Total units',
+            'count' => $inventoryKpis['total_units'],
+            'sublabel' => $inventoryKpis['total_types'].' '.($inventoryKpis['total_types'] === 1 ? 'type' : 'types'),
+            'icon' => 'package',
+            'icon_bg' => 'bg-[#f6e3e0] text-wine',
+            'count_class' => 'text-ink',
+            'url' => $buildInvUrl(['status' => null, 'show_archived' => null, 'page' => null]),
+            'aria' => 'Show all active equipment ('.$inventoryKpis['total_units'].' total units)',
+        ],
+        [
+            'key' => 'on_rent',
+            'label' => 'On rent',
+            'count' => $inventoryKpis['on_rent_units'],
+            'sublabel' => 'in range',
+            'icon' => 'calendar-check',
+            'icon_bg' => 'bg-[#fdebc9] text-[#8a6410]',
+            'count_class' => 'text-ink',
+            'url' => $buildInvUrl(['status' => 'on_rent', 'show_archived' => null, 'page' => null]),
+            'aria' => 'Filter equipment currently on rent ('.$inventoryKpis['on_rent_units'].' units in range)',
+        ],
+        [
+            'key' => 'maintenance',
+            'label' => 'Maintenance',
+            'count' => $inventoryKpis['maintenance_units'],
+            'sublabel' => 'unavailable',
+            'icon' => 'wrench',
+            'icon_bg' => 'bg-[#fde3e3] text-[#b3262f]',
+            'count_class' => 'text-ink',
+            'url' => $buildInvUrl(['status' => 'maintenance', 'show_archived' => null, 'page' => null]),
+            'aria' => 'Filter equipment under maintenance ('.$inventoryKpis['maintenance_units'].' units unavailable)',
+        ],
+        [
+            'key' => 'available',
+            'label' => 'Available',
+            'count' => $inventoryKpis['available_units'],
+            'sublabel' => 'ready to book',
+            'icon' => 'circle-check',
+            'icon_bg' => 'bg-[#e0efe2] text-[#2f7544]',
+            'count_class' => 'text-[#2f7544]',
+            'url' => $buildInvUrl(['status' => 'available', 'show_archived' => null, 'page' => null]),
+            'aria' => 'Filter available equipment ('.$inventoryKpis['available_units'].' units ready to book)',
+        ],
+    ];
+
+    $activeStatusMeta = match ($invFilters['status']) {
+        'on_rent' => [
+            'label' => 'On rent',
+            'detail' => 'Active equipment with reserved quantities in '.$dateRangeFormatted,
+            'empty_title' => 'No equipment currently on rent',
+            'empty_body' => 'No active equipment has reserved or rented units between '.$dateRangeFormatted.' matching your current filters.',
+        ],
+        'maintenance' => [
+            'label' => 'Maintenance',
+            'detail' => 'Active equipment with units under maintenance in '.$dateRangeFormatted,
+            'empty_title' => 'No equipment under maintenance',
+            'empty_body' => 'No active equipment has units scheduled or under maintenance between '.$dateRangeFormatted.' matching your current filters.',
+        ],
+        'available' => [
+            'label' => 'Available',
+            'detail' => 'Active equipment with available units ready to book in '.$dateRangeFormatted,
+            'empty_title' => 'No equipment available in this range',
+            'empty_body' => 'No active equipment has available quantities ready to book between '.$dateRangeFormatted.' matching your current filters.',
+        ],
+        'low_stock' => [
+            'label' => 'Low stock',
+            'detail' => 'Active equipment at or below its low-stock threshold in '.$dateRangeFormatted,
+            'empty_title' => 'No low-stock equipment found',
+            'empty_body' => 'No active equipment is currently flagged as low stock for '.$dateRangeFormatted.' with your current filters.',
+        ],
+        'unavailable' => [
+            'label' => 'Unavailable',
+            'detail' => 'Active equipment with zero available units in '.$dateRangeFormatted,
+            'empty_title' => 'No unavailable equipment found',
+            'empty_body' => 'All matching active equipment still has available stock between '.$dateRangeFormatted.'.',
+        ],
+        'attention' => [
+            'label' => 'Needs attention',
+            'detail' => 'Low-stock and unavailable equipment in '.$dateRangeFormatted,
+            'empty_title' => 'No equipment needs attention',
+            'empty_body' => 'All matching active equipment has healthy availability above low-stock thresholds for '.$dateRangeFormatted.'.',
+        ],
+        default => null,
+    };
 @endphp
 
 <div class="space-y-5">
-    {{-- 4 Compact KPI Stat Cards (Real DB-computed over selected date range) --}}
+    {{-- 4 Compact Interactive KPI Stat Cards (Real DB-computed over selected date range) --}}
     <section aria-label="Equipment inventory statistics" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <x-ws.card class="flex items-center gap-3.5 p-4">
-            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f6e3e0] text-wine">
-                <x-ws.icon name="package" :size="18" />
-            </span>
-            <div class="min-w-0">
-                <p class="text-[11px] font-medium text-muted">Total units</p>
-                <div class="mt-0.5 flex items-baseline gap-2">
-                    <span class="font-serif text-[26px] font-semibold leading-none text-ink">{{ number_format($inventoryKpis['total_units']) }}</span>
-                    <span class="text-[10.5px] text-muted-2">{{ $inventoryKpis['total_types'] }} {{ $inventoryKpis['total_types'] === 1 ? 'type' : 'types' }}</span>
+        @foreach ($kpiCards as $kpi)
+            @php $isSelected = $activeKpi === $kpi['key']; @endphp
+            <a
+                href="{{ $kpi['url'] }}"
+                data-kpi-card="{{ $kpi['key'] }}"
+                data-kpi-active="{{ $isSelected ? 'true' : 'false' }}"
+                aria-label="{{ $kpi['aria'] }}"
+                @if ($isSelected) aria-current="true" @endif
+                class="group flex items-center gap-3.5 rounded-xl border p-4 cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wine focus-visible:ring-offset-2 focus-visible:ring-offset-bg {{ $isSelected
+                    ? 'border-wine bg-bg-soft shadow-xs ring-1 ring-wine/20'
+                    : 'border-line/80 bg-white shadow-2xs hover:-translate-y-0.5 hover:border-wine/40 hover:bg-[#fffbfa] hover:shadow-sm' }}"
+            >
+                <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 {{ $kpi['icon_bg'] }}">
+                    <x-ws.icon :name="$kpi['icon']" :size="18" />
+                </span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-[11px] font-medium {{ $isSelected ? 'text-wine-dark font-semibold' : 'text-muted' }}">{{ $kpi['label'] }}</p>
+                        @if ($isSelected)
+                            <span class="inline-block size-1.5 shrink-0 rounded-full bg-wine" aria-hidden="true"></span>
+                        @endif
+                    </div>
+                    <div class="mt-0.5 flex items-baseline gap-2">
+                        <span class="font-serif text-[26px] font-semibold leading-none {{ $kpi['count_class'] }}">{{ number_format($kpi['count']) }}</span>
+                        <span class="truncate text-[10.5px] text-muted-2">{{ $kpi['sublabel'] }}</span>
+                    </div>
                 </div>
-            </div>
-        </x-ws.card>
-
-        <x-ws.card class="flex items-center gap-3.5 p-4">
-            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#fdebc9] text-[#8a6410]">
-                <x-ws.icon name="calendar-check" :size="18" />
-            </span>
-            <div class="min-w-0">
-                <p class="text-[11px] font-medium text-muted">On rent</p>
-                <div class="mt-0.5 flex items-baseline gap-2">
-                    <span class="font-serif text-[26px] font-semibold leading-none text-ink">{{ number_format($inventoryKpis['on_rent_units']) }}</span>
-                    <span class="text-[10.5px] text-muted-2">in range</span>
-                </div>
-            </div>
-        </x-ws.card>
-
-        <x-ws.card class="flex items-center gap-3.5 p-4">
-            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#fde3e3] text-[#b3262f]">
-                <x-ws.icon name="wrench" :size="18" />
-            </span>
-            <div class="min-w-0">
-                <p class="text-[11px] font-medium text-muted">Maintenance</p>
-                <div class="mt-0.5 flex items-baseline gap-2">
-                    <span class="font-serif text-[26px] font-semibold leading-none text-ink">{{ number_format($inventoryKpis['maintenance_units']) }}</span>
-                    <span class="text-[10.5px] text-muted-2">unavailable</span>
-                </div>
-            </div>
-        </x-ws.card>
-
-        <x-ws.card class="flex items-center gap-3.5 p-4">
-            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#e0efe2] text-[#2f7544]">
-                <x-ws.icon name="circle-check" :size="18" />
-            </span>
-            <div class="min-w-0">
-                <p class="text-[11px] font-medium text-muted">Available</p>
-                <div class="mt-0.5 flex items-baseline gap-2">
-                    <span class="font-serif text-[26px] font-semibold leading-none text-[#2f7544]">{{ number_format($inventoryKpis['available_units']) }}</span>
-                    <span class="text-[10.5px] text-muted-2">ready to book</span>
-                </div>
-            </div>
-        </x-ws.card>
+            </a>
+        @endforeach
     </section>
 
     {{-- Equipment Stock Filter Bar + Alert + Table / Grid --}}
@@ -168,7 +237,9 @@
                             onchange="this.form.submit()"
                             class="h-9 w-full cursor-pointer appearance-none rounded-lg border border-line bg-white pl-3 pr-7 text-[12px] font-medium text-ink outline-none focus:border-wine/45"
                         >
-                            <option value="all">All stock status</option>
+                            <option value="all" @selected($invFilters['status'] === 'all')>All stock status</option>
+                            <option value="on_rent" @selected($invFilters['status'] === 'on_rent')>On rent</option>
+                            <option value="maintenance" @selected($invFilters['status'] === 'maintenance')>Maintenance</option>
                             <option value="available" @selected($invFilters['status'] === 'available')>Available</option>
                             <option value="low_stock" @selected($invFilters['status'] === 'low_stock')>Low stock</option>
                             <option value="unavailable" @selected($invFilters['status'] === 'unavailable')>Unavailable</option>
@@ -205,6 +276,28 @@
             </div>
         </form>
 
+        {{-- Active KPI / Stock Filter Indicator Bar --}}
+        @if (! $isArchivedView && $activeStatusMeta !== null)
+            <div data-active-kpi-indicator role="status" class="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-bg-soft/80 px-4 py-2.5 text-[12px] sm:px-5">
+                <div class="flex flex-wrap items-center gap-2 text-ink">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-wine/25 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-wine-dark">
+                        <span class="size-1.5 rounded-full bg-wine" aria-hidden="true"></span>
+                        Filtered by: {{ $activeStatusMeta['label'] }}
+                    </span>
+                    <span class="text-muted">
+                        {{ $activeStatusMeta['detail'] }}
+                        <span class="font-medium text-ink">({{ $equipmentPaginator->total() }} {{ $equipmentPaginator->total() === 1 ? 'type' : 'types' }})</span>
+                    </span>
+                </div>
+                <a
+                    href="{{ $buildInvUrl(['status' => null, 'page' => null]) }}"
+                    class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-wine-dark hover:underline"
+                >
+                    Clear filter
+                </a>
+            </div>
+        @endif
+
         {{-- Real Low-Stock & Unavailable Stock Alert Banner --}}
         @if ($inventoryKpis['attention_types'] > 0)
             <div role="status" class="flex flex-wrap items-center justify-between gap-2 border-b border-[#efd7a8] bg-[#fef7e6] px-5 py-2.5 text-[12px] text-[#7a5a14]">
@@ -236,15 +329,30 @@
                     <x-ws.icon name="package" :size="20" />
                 </span>
                 <h3 class="mt-3 font-serif text-[18px] font-semibold text-ink">
-                    {{ $allEquipment->isEmpty() ? 'No equipment in your inventory yet' : 'No equipment matches your filters' }}
+                    @if ($allEquipment->isEmpty())
+                        No equipment in your inventory yet
+                    @elseif (! $isArchivedView && $activeStatusMeta !== null)
+                        {{ $activeStatusMeta['empty_title'] }}
+                    @else
+                        No equipment matches your filters
+                    @endif
                 </h3>
-                <p class="mx-auto mt-1 max-w-[420px] text-[12px] text-muted">
-                    {{ $allEquipment->isEmpty()
-                        ? 'Add your first audio, lighting, furniture, marquee, or generator item to start tracking stock and date availability.'
-                        : 'Adjust your search term, category, stock status, or date range to view other items.' }}
+                <p class="mx-auto mt-1 max-w-[440px] text-[12px] text-muted">
+                    @if ($allEquipment->isEmpty())
+                        Add your first audio, lighting, furniture, marquee, or generator item to start tracking stock and date availability.
+                    @elseif (! $isArchivedView && $activeStatusMeta !== null)
+                        {{ $activeStatusMeta['empty_body'] }}
+                    @else
+                        Adjust your search term, category, stock status, or date range to view other items.
+                    @endif
                 </p>
                 <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                     @if ($allEquipment->isNotEmpty())
+                        @if (! $isArchivedView && $activeStatusMeta !== null)
+                            <x-ws.btn variant="outline" size="sm" href="{{ $buildInvUrl(['status' => null, 'page' => null]) }}">
+                                Show all active equipment
+                            </x-ws.btn>
+                        @endif
                         <x-ws.btn variant="outline" size="sm" href="{{ route('vendor.rental', ['tab' => 'inventory']) }}">
                             Reset filters
                         </x-ws.btn>
@@ -341,6 +449,7 @@
                                     'maintenance' => $m['maintenance'],
                                     'available' => $m['available'],
                                     'status_label' => $m['status_label'],
+                                    'calendar_url' => route('vendor.rental.equipment.calendar', $eq),
                                     'update_url' => route('vendor.rental.equipment.update', $eq),
                                     'destroy_url' => route('vendor.rental.equipment.destroy', $eq),
                                 ];
@@ -359,7 +468,7 @@
                                         <div class="min-w-0">
                                             <button
                                                 type="button"
-                                                data-view-equipment='@json($payload)'
+                                                data-view-equipment="{{ json_encode($payload) }}"
                                                 class="text-left font-semibold text-ink transition hover:text-wine-dark hover:underline"
                                             >
                                                 {{ $eq->name }}
@@ -411,7 +520,7 @@
                                         <div class="inline-flex items-center gap-1">
                                             <button
                                                 type="button"
-                                                data-view-equipment='@json($payload)'
+                                                data-view-equipment="{{ json_encode($payload) }}"
                                                 title="View details"
                                                 aria-label="View details for {{ $eq->name }}"
                                                 class="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-white text-muted transition hover:border-wine/35 hover:bg-bg-soft hover:text-wine-dark"
@@ -420,7 +529,7 @@
                                             </button>
                                             <button
                                                 type="button"
-                                                data-edit-equipment='@json($payload)'
+                                                data-edit-equipment="{{ json_encode($payload) }}"
                                                 title="Edit equipment"
                                                 aria-label="Edit {{ $eq->name }}"
                                                 class="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-white text-muted transition hover:border-wine/35 hover:bg-bg-soft hover:text-wine-dark"
@@ -438,7 +547,7 @@
                                             </button>
                                             <button
                                                 type="button"
-                                                data-delete-equipment='@json(['name' => $eq->name, 'url' => route('vendor.rental.equipment.destroy', $eq)])'
+                                                data-delete-equipment="{{ json_encode(['name' => $eq->name, 'url' => route('vendor.rental.equipment.destroy', $eq)]) }}"
                                                 title="Archive or delete"
                                                 aria-label="Archive or delete {{ $eq->name }}"
                                                 class="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-white text-muted transition hover:border-[#b3262f]/40 hover:bg-[#fde3e3]/60 hover:text-[#b3262f]"
@@ -491,6 +600,7 @@
                             'maintenance' => $m['maintenance'],
                             'available' => $m['available'],
                             'status_label' => $m['status_label'],
+                            'calendar_url' => route('vendor.rental.equipment.calendar', $eq),
                             'update_url' => route('vendor.rental.equipment.update', $eq),
                             'destroy_url' => route('vendor.rental.equipment.destroy', $eq),
                         ];
@@ -541,8 +651,8 @@
                                 <strong class="font-serif text-[16px] font-semibold text-wine-dark">LKR {{ number_format((float) $eq->daily_rate) }}</strong>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <x-ws.btn variant="outline" size="sm" data-view-equipment='@json($payload)'>Details</x-ws.btn>
-                                <x-ws.btn variant="soft" size="sm" data-edit-equipment='@json($payload)'>Edit</x-ws.btn>
+                                <x-ws.btn variant="outline" size="sm" :data-view-equipment="json_encode($payload)">Details</x-ws.btn>
+                                <x-ws.btn variant="soft" size="sm" :data-edit-equipment="json_encode($payload)">Edit</x-ws.btn>
                             </div>
                         </div>
                     </article>
@@ -706,7 +816,7 @@
                                 <div class="shrink-0 text-right">
                                     <p class="font-serif text-[15px] font-semibold text-wine-dark">LKR {{ number_format((float) $pkg->package_rate) }}</p>
                                     <div class="mt-1 flex items-center justify-end gap-2">
-                                        <button type="button" data-edit-package='@json($pkgPayload)' class="text-[11px] font-semibold text-wine-dark hover:underline">Edit</button>
+                                        <button type="button" data-edit-package="{{ json_encode($pkgPayload) }}" class="text-[11px] font-semibold text-wine-dark hover:underline">Edit</button>
                                         <form method="POST" action="{{ route('vendor.rental.packages.destroy', $pkg) }}" onsubmit="return confirm('Delete this rental package?');">
                                             @csrf
                                             @method('DELETE')
