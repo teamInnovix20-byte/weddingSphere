@@ -61,10 +61,6 @@
                 <x-ws.btn variant="outline" size="md" icon="download" href="{{ route('vendor.rental.export', $exportParams) }}">
                     Export inventory
                 </x-ws.btn>
-            @else
-                <x-ws.btn variant="outline" size="md" icon="edit" data-open-modal="additionalChargesModal">
-                    Edit charges
-                </x-ws.btn>
             @endif
         </div>
     </header>
@@ -654,6 +650,26 @@
             toggleHoldExpiryVisibility();
         }
 
+        var resCreateDelWrap = document.getElementById('resCreateDeliveryWrap');
+        var resCreateZoneSel = document.getElementById('res-create-zone-select');
+        var resCreateNewZoneFields = document.getElementById('resCreateNewZoneFields');
+        var resCreateNewArea = document.getElementById('res-create-new-area');
+        var resCreateNewRate = document.getElementById('res-create-new-rate');
+        var resCreateNewService = document.getElementById('res-create-new-service');
+
+        function toggleCreateNewZoneFields() {
+            if (!resCreateZoneSel || !resCreateNewZoneFields) return;
+            var isNew = resCreateZoneSel.value === '__new__';
+            resCreateNewZoneFields.classList.toggle('hidden', !isNew);
+            [resCreateNewArea, resCreateNewRate, resCreateNewService].forEach(function (inp) {
+                if (inp) inp.required = isNew;
+            });
+        }
+        if (resCreateZoneSel) {
+            resCreateZoneSel.addEventListener('change', toggleCreateNewZoneFields);
+            toggleCreateNewZoneFields();
+        }
+
         function resetReservationFormForCreate() {
             if (!resForm) return;
             resForm.reset();
@@ -661,6 +677,8 @@
             if (resMethod) resMethod.value = 'POST';
             if (resTitle) resTitle.textContent = 'Reserve equipment';
             if (resSubmit) resSubmit.textContent = 'Save reservation';
+            if (resCreateDelWrap) resCreateDelWrap.classList.remove('hidden');
+            toggleCreateNewZoneFields();
 
             var rowContainer = document.getElementById('reserveItemRows');
             if (rowContainer) {
@@ -704,6 +722,10 @@
                 if (resMethod) resMethod.value = 'PUT';
                 if (resTitle) resTitle.textContent = 'Edit reservation';
                 if (resSubmit) resSubmit.textContent = 'Update reservation';
+                if (resCreateDelWrap) resCreateDelWrap.classList.add('hidden');
+                [resCreateNewArea, resCreateNewRate, resCreateNewService].forEach(function (inp) {
+                    if (inp) inp.required = false;
+                });
 
                 var editableStatus = (r.status === 'confirmed' || r.status === 'pending') ? r.status : 'pending';
                 var map = {
@@ -852,6 +874,174 @@
                 openModal('deliveryZoneModal');
             });
         });
+
+        // ---------- Per-Reservation Delivery Charges Toggle & Live Preview ----------
+        var resDelCard = document.querySelector('[data-reservation-delivery-card]');
+        if (resDelCard) {
+            var resDelConfig = {};
+            try {
+                resDelConfig = JSON.parse(resDelCard.getAttribute('data-delivery-config') || '{}');
+            } catch (err) {}
+
+            var resDelReadView = document.getElementById('resDeliveryReadView');
+            var resDelForm = document.getElementById('resDeliveryForm');
+            var toggleDelBtn = document.getElementById('toggleDeliveryEditBtn');
+            var cancelDelBtn = document.getElementById('cancelDeliveryEditBtn');
+
+            var delZoneSel = document.getElementById('res-del-zone');
+            var delExistingRateWrap = document.getElementById('resDelExistingRateWrap');
+            var delBaseOverrideInp = document.getElementById('res-del-base-override');
+            var delNewZoneFields = document.getElementById('resDelNewZoneFields');
+            var delNewAreaInp = document.getElementById('res-new-zone-area');
+            var delNewRateInp = document.getElementById('res-new-zone-rate');
+            var delNewServiceInp = document.getElementById('res-new-zone-service');
+
+            var delFuelCb = document.getElementById('res-del-fuel');
+            var delFuelRateInp = document.getElementById('res-del-fuel-rate');
+            var delKmInp = document.getElementById('res-del-km');
+            var delKmRateInp = document.getElementById('res-del-km-rate');
+            var delTripsInp = document.getElementById('res-del-trips');
+            var delTripRateInp = document.getElementById('res-del-trip-rate');
+            var delCrewReqSel = document.getElementById('res-del-crew-req');
+            var delCrewQtyInp = document.getElementById('res-del-crew-qty');
+            var delCrewEnabledCb = document.getElementById('res-del-crew-enabled');
+            var delCrewRateInp = document.getElementById('res-del-crew-rate');
+
+            var liveBaseOut = document.getElementById('resDelLiveBase');
+            var liveDistOut = document.getElementById('resDelLiveDist');
+            var liveTripsOut = document.getElementById('resDelLiveTrips');
+            var liveDelTotalOut = document.getElementById('resDelLiveTotal');
+            var sumDelOut = document.getElementById('resSummaryDeliveryTotal');
+            var sumGrandOut = document.getElementById('resSummaryGrandTotal');
+
+            var origSumDelText = sumDelOut ? sumDelOut.textContent : '';
+            var origSumGrandText = sumGrandOut ? sumGrandOut.textContent : '';
+
+            function fmtLkr(val) {
+                return 'LKR ' + Math.round(Number(val || 0)).toLocaleString('en-US');
+            }
+
+            function syncZoneMode(fromZoneChange) {
+                if (!delZoneSel) return;
+                var isNew = delZoneSel.value === '__new__';
+                if (delNewZoneFields) delNewZoneFields.classList.toggle('hidden', !isNew);
+                if (delExistingRateWrap) delExistingRateWrap.classList.toggle('hidden', isNew);
+                [delNewAreaInp, delNewRateInp, delNewServiceInp].forEach(function (inp) {
+                    if (inp) inp.required = isNew;
+                });
+
+                if (fromZoneChange && !isNew && delBaseOverrideInp) {
+                    var zones = resDelConfig.zones || {};
+                    var zObj = zones[String(delZoneSel.value)];
+                    delBaseOverrideInp.value = zObj ? String(zObj.base_rate) : '';
+                }
+            }
+
+            function recalcReservationDelivery() {
+                var zones = resDelConfig.zones || {};
+                var eqTotal = Number(resDelConfig.equipment_total || 0);
+                var isNew = delZoneSel && delZoneSel.value === '__new__';
+
+                var baseRate = 0;
+                var hasBase = false;
+                if (isNew) {
+                    if (delNewRateInp && delNewRateInp.value !== '') {
+                        baseRate = Math.max(0, Number(delNewRateInp.value || 0));
+                        hasBase = true;
+                    }
+                } else {
+                    var zoneObj = delZoneSel ? zones[String(delZoneSel.value)] : null;
+                    if (delBaseOverrideInp && delBaseOverrideInp.value !== '') {
+                        baseRate = Math.max(0, Number(delBaseOverrideInp.value || 0));
+                        hasBase = true;
+                    } else if (zoneObj) {
+                        baseRate = Number(zoneObj.base_rate || 0);
+                        hasBase = true;
+                    }
+                }
+
+                var applyFuel = delFuelCb ? delFuelCb.checked : false;
+                var fuelRate = delFuelRateInp && delFuelRateInp.value !== '' ? Math.max(0, Number(delFuelRateInp.value || 0)) : 0;
+                var appliedFuel = applyFuel ? fuelRate : 0;
+
+                var extraKm = delKmInp ? Math.max(0, Number(delKmInp.value || 0)) : 0;
+                var distRate = delKmRateInp && delKmRateInp.value !== '' ? Math.max(0, Number(delKmRateInp.value || 0)) : 0;
+                var appliedDist = extraKm > 0 ? (extraKm * distRate) : 0;
+
+                var extraTrips = delTripsInp ? Math.max(0, parseInt(delTripsInp.value || '0', 10) || 0) : 0;
+                var tripRate = delTripRateInp && delTripRateInp.value !== '' ? Math.max(0, Number(delTripRateInp.value || 0)) : 0;
+                var appliedTrips = extraTrips > 0 ? (extraTrips * tripRate) : 0;
+
+                var crewReq = delCrewReqSel ? delCrewReqSel.value : 'technical_crew_selected';
+                var crewEnabled = (delCrewEnabledCb ? delCrewEnabledCb.checked : false) && crewReq !== 'self_pickup_none';
+                var crewRate = delCrewRateInp && delCrewRateInp.value !== '' ? Math.max(0, Number(delCrewRateInp.value || 0)) : 0;
+                var appliedCrew = crewEnabled ? crewRate : 0;
+
+                if (delCrewQtyInp && (!crewEnabled || crewReq === 'self_pickup_none')) {
+                    delCrewQtyInp.value = '0';
+                }
+
+                var deliveryTotal = baseRate + appliedFuel + appliedDist + appliedTrips + appliedCrew;
+                var grandTotal = eqTotal + deliveryTotal;
+
+                if (liveBaseOut) liveBaseOut.textContent = hasBase ? fmtLkr(baseRate) : 'Select location';
+                if (liveDistOut) liveDistOut.textContent = fmtLkr(appliedDist);
+                if (liveTripsOut) liveTripsOut.textContent = fmtLkr(appliedTrips);
+                if (liveDelTotalOut) liveDelTotalOut.textContent = fmtLkr(deliveryTotal);
+
+                if (resDelForm && !resDelForm.classList.contains('hidden')) {
+                    if (sumDelOut) sumDelOut.textContent = fmtLkr(deliveryTotal);
+                    if (sumGrandOut) sumGrandOut.textContent = fmtLkr(grandTotal);
+                }
+            }
+
+            function setDelEditMode(editing) {
+                if (!resDelForm || !resDelReadView) return;
+                resDelForm.classList.toggle('hidden', !editing);
+                resDelReadView.classList.toggle('hidden', editing);
+                if (editing) {
+                    syncZoneMode(false);
+                    recalcReservationDelivery();
+                } else {
+                    if (sumDelOut) sumDelOut.textContent = origSumDelText;
+                    if (sumGrandOut) sumGrandOut.textContent = origSumGrandText;
+                }
+            }
+
+            if (toggleDelBtn) {
+                toggleDelBtn.addEventListener('click', function () {
+                    var isHidden = resDelForm && resDelForm.classList.contains('hidden');
+                    setDelEditMode(isHidden);
+                });
+            }
+            if (cancelDelBtn) {
+                cancelDelBtn.addEventListener('click', function () {
+                    setDelEditMode(false);
+                });
+            }
+
+            if (delZoneSel) {
+                delZoneSel.addEventListener('change', function () {
+                    syncZoneMode(true);
+                    recalcReservationDelivery();
+                });
+            }
+
+            [
+                delBaseOverrideInp, delNewRateInp, delFuelCb, delFuelRateInp,
+                delKmInp, delKmRateInp, delTripsInp, delTripRateInp,
+                delCrewReqSel, delCrewQtyInp, delCrewEnabledCb, delCrewRateInp
+            ].forEach(function (el) {
+                if (!el) return;
+                el.addEventListener('change', recalcReservationDelivery);
+                el.addEventListener('input', recalcReservationDelivery);
+            });
+
+            if (resDelForm && !resDelForm.classList.contains('hidden')) {
+                syncZoneMode(false);
+                recalcReservationDelivery();
+            }
+        }
 
         // ---------- Transparent Delivery Cost Estimator ----------
         var estCard = document.getElementById('deliveryEstimatorCard');

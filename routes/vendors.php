@@ -126,6 +126,7 @@ Route::middleware(['auth', 'rental.vendor'])->group(function (): void {
 
     Route::post('/vendor/rental/reservations', [VendorRentalInventoryController::class, 'storeReservation'])->name('vendor.rental.reservations.store');
     Route::put('/vendor/rental/reservations/{reservation}', [VendorRentalInventoryController::class, 'updateReservation'])->name('vendor.rental.reservations.update');
+    Route::put('/vendor/rental/reservations/{reservation}/delivery', [VendorRentalInventoryController::class, 'updateReservationDelivery'])->name('vendor.rental.reservations.delivery.update');
     Route::patch('/vendor/rental/reservations/{reservation}/status', [VendorRentalInventoryController::class, 'updateReservationStatus'])->name('vendor.rental.reservations.status');
     Route::post('/vendor/rental/reservations/expire-holds', [VendorRentalInventoryController::class, 'expireOverdueHolds'])->name('vendor.rental.reservations.expire-holds');
 

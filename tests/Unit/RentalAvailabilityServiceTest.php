@@ -220,6 +220,93 @@ class RentalAvailabilityServiceTest extends TestCase
         $this->assertContains('Extra distance fee', $estimate['unconfigured_labels']);
     }
 
+    public function test_reservation_delivery_zone_matching_and_non_duplicated_pricing_calculation(): void
+    {
+        $vendor = $this->makeVendor();
+        $colombo = RentalDeliveryZone::create([
+            'vendor_id' => $vendor->id,
+            'service_area' => 'Greater Colombo Metro',
+            'base_rate' => 8000,
+            'included_service' => 'Same-day drop',
+            'is_active' => true,
+        ]);
+        $central = RentalDeliveryZone::create([
+            'vendor_id' => $vendor->id,
+            'service_area' => 'Central Province',
+            'base_rate' => 28000,
+            'included_service' => 'Hill-country haul',
+            'is_active' => true,
+        ]);
+        $southern = RentalDeliveryZone::create([
+            'vendor_id' => $vendor->id,
+            'service_area' => 'Southern Highway Express',
+            'base_rate' => 22000,
+            'included_service' => 'Coastal haul',
+            'is_active' => true,
+        ]);
+
+        $zones = collect([$colombo, $central, $southern]);
+
+        $this->assertSame($central->id, $this->service->matchDeliveryZoneForVenue('Nuwara Eliya Hill Club', $zones)?->id);
+        $this->assertSame($southern->id, $this->service->matchDeliveryZoneForVenue('Galle Fort Lawn', $zones)?->id);
+        $this->assertSame($colombo->id, $this->service->matchDeliveryZoneForVenue('Shangri-La Colombo', $zones)?->id);
+        $this->assertNull($this->service->matchDeliveryZoneForVenue('Unknown Secret Resort', $zones));
+
+        $settings = RentalDeliverySetting::create([
+            'vendor_id' => $vendor->id,
+            'fuel_surcharge' => 1000,
+            'extra_distance_rate' => 250,
+            'additional_trip_fee' => 5000,
+            'crew_charge' => 1000,
+            'crew_requirement' => 'technical_crew_selected',
+            'min_crew_quantity' => 1,
+            'crew_active' => true,
+        ]);
+
+        // Optional charges OFF by default -> fuel=0, distance=0, trips=0, crew=0
+        $baseOnly = $this->service->calculateReservationDeliveryPricing($central, $settings, 868350, [
+            'apply_fuel_surcharge' => false,
+            'extra_distance_km' => 0,
+            'additional_trips' => 0,
+            'crew_requirement' => 'technical_crew_selected',
+            'crew_quantity' => 0,
+            'crew_dispatch_enabled' => false,
+        ]);
+        $this->assertSame(28000.0, $baseOnly['delivery_total']);
+        $this->assertSame(896350.0, $baseOnly['grand_total']);
+        $this->assertSame(0.0, $baseOnly['applied_fuel_surcharge']);
+        $this->assertSame(0.0, $baseOnly['applied_crew_charge']);
+
+        // Full breakdown: 28,000 base + 1,000 fuel + (10 km * 250 = 2,500) + (2 trips * 5,000 = 10,000) + 1,000 crew (ONCE) = 42,500
+        $full = $this->service->calculateReservationDeliveryPricing($central, $settings, 868350, [
+            'apply_fuel_surcharge' => true,
+            'extra_distance_km' => 10,
+            'additional_trips' => 2,
+            'crew_requirement' => 'technical_crew_selected',
+            'crew_quantity' => 3,
+            'crew_dispatch_enabled' => true,
+        ]);
+        $this->assertSame(28000.0, $full['delivery_base_rate']);
+        $this->assertSame(1000.0, $full['applied_fuel_surcharge']);
+        $this->assertSame(2500.0, $full['applied_extra_distance_cost']);
+        $this->assertSame(10000.0, $full['applied_additional_trip_cost']);
+        $this->assertSame(1000.0, $full['applied_crew_charge']); // NOT multiplied by 3 or counted twice
+        $this->assertSame(42500.0, $full['delivery_total']);
+        $this->assertSame(910850.0, $full['grand_total']);
+
+        // Self-pickup crew requirement disables crew charge even if toggle was sent true
+        $selfPickup = $this->service->calculateReservationDeliveryPricing($central, $settings, 100000, [
+            'apply_fuel_surcharge' => false,
+            'crew_requirement' => 'self_pickup_none',
+            'crew_quantity' => 2,
+            'crew_dispatch_enabled' => true,
+        ]);
+        $this->assertFalse($selfPickup['crew_dispatch_enabled']);
+        $this->assertSame(0, $selfPickup['crew_quantity']);
+        $this->assertSame(0.0, $selfPickup['applied_crew_charge']);
+        $this->assertSame(28000.0, $selfPickup['delivery_total']);
+    }
+
     private function makeVendor(): Vendor
     {
         $user = User::factory()->create(['role' => 'vendor']);

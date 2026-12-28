@@ -210,7 +210,7 @@ class VendorRentalInventoryController extends Controller
         $resEndDate = $this->parseDate($request->query('res_end')) ?? null;
 
         $allReservations = $vendor->rentalReservations()
-            ->with(['items.equipment', 'inquiry:id,reference_code,couple_name'])
+            ->with(['items.equipment', 'inquiry:id,reference_code,couple_name', 'deliveryZone'])
             ->orderBy('start_date')
             ->get();
 
@@ -410,6 +410,81 @@ class VendorRentalInventoryController extends Controller
                 ['crew_requirement' => 'technical_crew_selected', 'min_crew_quantity' => 1, 'crew_active' => true]
             );
 
+        $activeDeliveryZones = $allDeliveryZones->where('is_active', true)->values();
+
+        // Build selected reservation delivery summary & edit defaults (preserving historical snapshot when saved)
+        $selectedReservationDelivery = null;
+        if ($selectedReservation) {
+            $equipmentTotal = $selectedReservation->totalValue();
+            $suggestedZone = $this->availability->matchDeliveryZoneForVenue($selectedReservation->venue, $activeDeliveryZones);
+
+            if ($selectedReservation->delivery_configured) {
+                $deliveryTotal = $selectedReservation->deliveryTotalValue();
+                $grandTotal = round($equipmentTotal + $deliveryTotal, 2);
+
+                $selectedReservationDelivery = [
+                    'is_configured' => true,
+                    'zone_id' => $selectedReservation->rental_delivery_zone_id,
+                    'zone_name' => $selectedReservation->delivery_zone_name ?: ($selectedReservation->deliveryZone?->service_area ?? 'Custom delivery zone'),
+                    'suggested_zone_id' => $suggestedZone?->id,
+                    'suggested_zone_name' => $suggestedZone?->service_area,
+                    'base_rate' => $selectedReservation->delivery_base_rate !== null ? (float) $selectedReservation->delivery_base_rate : 0.0,
+                    'apply_fuel_surcharge' => (bool) $selectedReservation->apply_fuel_surcharge,
+                    'fuel_surcharge_rate' => $selectedReservation->fuel_surcharge_rate !== null ? (float) $selectedReservation->fuel_surcharge_rate : null,
+                    'applied_fuel_surcharge' => (float) $selectedReservation->applied_fuel_surcharge,
+                    'extra_distance_km' => (float) $selectedReservation->extra_distance_km,
+                    'extra_distance_rate' => $selectedReservation->extra_distance_rate !== null ? (float) $selectedReservation->extra_distance_rate : null,
+                    'applied_extra_distance_cost' => (float) $selectedReservation->applied_extra_distance_cost,
+                    'additional_trips' => (int) $selectedReservation->additional_trips,
+                    'additional_trip_rate' => $selectedReservation->additional_trip_rate !== null ? (float) $selectedReservation->additional_trip_rate : null,
+                    'applied_additional_trip_cost' => (float) $selectedReservation->applied_additional_trip_cost,
+                    'crew_requirement' => $selectedReservation->crew_requirement ?: ($deliverySettings->crew_requirement ?: 'technical_crew_selected'),
+                    'crew_requirement_label' => $selectedReservation->crewRequirementLabel(),
+                    'crew_quantity' => (int) $selectedReservation->crew_quantity,
+                    'crew_dispatch_enabled' => (bool) $selectedReservation->crew_dispatch_enabled,
+                    'crew_charge_rate' => $selectedReservation->crew_charge_rate !== null ? (float) $selectedReservation->crew_charge_rate : null,
+                    'applied_crew_charge' => (float) $selectedReservation->applied_crew_charge,
+                    'crew_notes' => $selectedReservation->crew_notes ?? '',
+                    'equipment_total' => $equipmentTotal,
+                    'delivery_total' => $deliveryTotal,
+                    'grand_total' => $grandTotal,
+                    'saved_at' => $selectedReservation->delivery_saved_at,
+                ];
+            } else {
+                $defaultCrewReq = $deliverySettings->crew_requirement ?: 'technical_crew_selected';
+                $defaultCrewEnabled = (bool) ($deliverySettings->crew_active ?? true) && $defaultCrewReq !== 'self_pickup_none';
+
+                $selectedReservationDelivery = [
+                    'is_configured' => false,
+                    'zone_id' => $suggestedZone?->id,
+                    'zone_name' => $suggestedZone?->service_area,
+                    'suggested_zone_id' => $suggestedZone?->id,
+                    'suggested_zone_name' => $suggestedZone?->service_area,
+                    'base_rate' => $suggestedZone ? (float) $suggestedZone->base_rate : null,
+                    'apply_fuel_surcharge' => false,
+                    'fuel_surcharge_rate' => $deliverySettings->fuel_surcharge !== null ? (float) $deliverySettings->fuel_surcharge : null,
+                    'applied_fuel_surcharge' => 0.0,
+                    'extra_distance_km' => 0.0,
+                    'extra_distance_rate' => $deliverySettings->extra_distance_rate !== null ? (float) $deliverySettings->extra_distance_rate : null,
+                    'applied_extra_distance_cost' => 0.0,
+                    'additional_trips' => 0,
+                    'additional_trip_rate' => $deliverySettings->additional_trip_fee !== null ? (float) $deliverySettings->additional_trip_fee : null,
+                    'applied_additional_trip_cost' => 0.0,
+                    'crew_requirement' => $defaultCrewReq,
+                    'crew_requirement_label' => RentalDeliverySetting::CREW_REQUIREMENTS[$defaultCrewReq] ?? 'Technical crew',
+                    'crew_quantity' => $defaultCrewEnabled ? max(1, (int) ($deliverySettings->min_crew_quantity ?? 1)) : 0,
+                    'crew_dispatch_enabled' => $defaultCrewEnabled,
+                    'crew_charge_rate' => $deliverySettings->crew_charge !== null ? (float) $deliverySettings->crew_charge : null,
+                    'applied_crew_charge' => 0.0,
+                    'crew_notes' => $deliverySettings->crew_notes ?? '',
+                    'equipment_total' => $equipmentTotal,
+                    'delivery_total' => 0.0,
+                    'grand_total' => $equipmentTotal,
+                    'saved_at' => null,
+                ];
+            }
+        }
+
         $vendorType = $vendor->vendor_type ?: 'rental';
 
         return view('vendor.rental', [
@@ -447,6 +522,7 @@ class VendorRentalInventoryController extends Controller
             'selectedReservation' => $selectedReservation,
             'selectedReservationMetrics' => $selectedReservationMetrics,
             'selectedReservationWarnings' => $selectedReservationWarnings,
+            'selectedReservationDelivery' => $selectedReservationDelivery,
             'selectedUtilization' => $selectedUtilization,
             'preparationItems' => $preparationItems,
             'prepScope' => $prepScope,
@@ -465,7 +541,7 @@ class VendorRentalInventoryController extends Controller
 
             // Delivery Rates tab
             'allDeliveryZones' => $allDeliveryZones,
-            'activeDeliveryZones' => $allDeliveryZones->where('is_active', true)->values(),
+            'activeDeliveryZones' => $activeDeliveryZones,
             'deliveryZones' => $deliveryZones->values(),
             'deliverySettings' => $deliverySettings,
             'crewRequirements' => RentalDeliverySetting::CREW_REQUIREMENTS,
@@ -1208,6 +1284,10 @@ class VendorRentalInventoryController extends Controller
             'hold_expires_at' => ['nullable', 'date'],
             'sync_calendar' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'rental_delivery_zone_id' => ['nullable', 'regex:/^(__new__|[1-9][0-9]*)$/'],
+            'new_zone_service_area' => ['required_if:rental_delivery_zone_id,__new__', 'nullable', 'string', 'max:140'],
+            'new_zone_base_rate' => ['required_if:rental_delivery_zone_id,__new__', 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'new_zone_included_service' => ['required_if:rental_delivery_zone_id,__new__', 'nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.equipment_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
@@ -1222,7 +1302,8 @@ class VendorRentalInventoryController extends Controller
             return back()->withErrors(['items' => 'Please request at least 1 unit of equipment.'])->withInput();
         }
 
-        $reservation = DB::transaction(function () use ($vendor, $validated, $requestedMap, $inquiry, $request): RentalReservation {
+        $zoneResult = null;
+        $reservation = DB::transaction(function () use ($vendor, $validated, $requestedMap, $inquiry, $request, &$zoneResult): RentalReservation {
             $this->availability->assertAllocationsAvailable(
                 $vendor->id,
                 $requestedMap,
@@ -1235,6 +1316,17 @@ class VendorRentalInventoryController extends Controller
                 ->whereIn('id', array_keys($requestedMap))
                 ->get()
                 ->keyBy('id');
+
+            $zoneSelection = trim((string) ($validated['rental_delivery_zone_id'] ?? ''));
+            if ($zoneSelection !== '') {
+                $zoneResult = $this->availability->resolveOrCreateReservationDeliveryZone(
+                    $vendor->id,
+                    $zoneSelection,
+                    $validated['new_zone_service_area'] ?? null,
+                    isset($validated['new_zone_base_rate']) ? (float) $validated['new_zone_base_rate'] : null,
+                    $validated['new_zone_included_service'] ?? null
+                );
+            }
 
             $holdExpiresAt = $validated['status'] === 'pending' && ! empty($validated['hold_expires_at'])
                 ? Carbon::parse($validated['hold_expires_at'])
@@ -1259,18 +1351,73 @@ class VendorRentalInventoryController extends Controller
             $res->save();
 
             $days = $res->durationDays();
+            $equipmentTotal = 0.0;
 
             foreach ($requestedMap as $equipmentId => $qty) {
                 $unitRate = (float) ($equipmentById->get($equipmentId)?->daily_rate ?? 0);
+                $lineTotal = round($unitRate * $qty * $days, 2);
+                $equipmentTotal += $lineTotal;
                 RentalReservationItem::create([
                     'rental_reservation_id' => $res->id,
                     'rental_equipment_id' => $equipmentId,
                     'quantity' => $qty,
                     'unit_rate' => $unitRate,
-                    'line_total' => round($unitRate * $qty * $days, 2),
+                    'line_total' => $lineTotal,
                     'preparation_status' => 'not_started',
                     'inspection_status' => 'pending',
                     'checklist' => RentalReservationItem::defaultChecklist(),
+                ]);
+            }
+
+            if ($zoneResult !== null) {
+                /** @var RentalDeliveryZone $zone */
+                $zone = $zoneResult['zone'];
+                $settings = RentalDeliverySetting::query()->firstOrCreate(
+                    ['vendor_id' => $vendor->id],
+                    ['crew_requirement' => 'technical_crew_selected', 'min_crew_quantity' => 1, 'crew_active' => true]
+                );
+
+                $baseRateOverride = $zoneResult['reused_existing'] && isset($validated['new_zone_base_rate'])
+                    ? (float) $validated['new_zone_base_rate']
+                    : null;
+
+                $calc = $this->availability->calculateReservationDeliveryPricing(
+                    $zone,
+                    $settings,
+                    $equipmentTotal,
+                    [
+                        'base_rate_override' => $baseRateOverride,
+                        'apply_fuel_surcharge' => false,
+                        'extra_distance_km' => 0,
+                        'additional_trips' => 0,
+                        'crew_requirement' => $settings->crew_requirement ?: 'technical_crew_selected',
+                        'crew_quantity' => 0,
+                        'crew_dispatch_enabled' => false,
+                    ]
+                );
+
+                $res->update([
+                    'rental_delivery_zone_id' => $zone->id,
+                    'delivery_zone_name' => $zone->service_area,
+                    'delivery_configured' => true,
+                    'delivery_base_rate' => $calc['delivery_base_rate'],
+                    'apply_fuel_surcharge' => false,
+                    'fuel_surcharge_rate' => $calc['fuel_surcharge_rate'],
+                    'applied_fuel_surcharge' => 0,
+                    'extra_distance_km' => 0,
+                    'extra_distance_rate' => $calc['extra_distance_rate'],
+                    'applied_extra_distance_cost' => 0,
+                    'additional_trips' => 0,
+                    'additional_trip_rate' => $calc['additional_trip_rate'],
+                    'applied_additional_trip_cost' => 0,
+                    'crew_requirement' => $calc['crew_requirement'],
+                    'crew_quantity' => 0,
+                    'crew_dispatch_enabled' => false,
+                    'crew_charge_rate' => $calc['crew_charge_rate'],
+                    'applied_crew_charge' => 0,
+                    'delivery_total' => $calc['delivery_total'],
+                    'grand_total' => $calc['grand_total'],
+                    'delivery_saved_at' => now(),
                 ]);
             }
 
@@ -1281,9 +1428,16 @@ class VendorRentalInventoryController extends Controller
             return $res;
         });
 
+        $statusMessage = "Reservation {$reservation->booking_reference} created for \"{$reservation->event_name}\".";
+        if ($zoneResult !== null && $zoneResult['created']) {
+            $statusMessage .= " Added new delivery zone \"{$zoneResult['zone']->service_area}\" to Delivery Rates.";
+        } elseif ($zoneResult !== null && $zoneResult['reused_existing']) {
+            $statusMessage .= " Reused existing active delivery zone \"{$zoneResult['zone']->service_area}\".";
+        }
+
         return redirect()
             ->route('vendor.rental', ['tab' => 'reservations', 'reservation' => $reservation->id])
-            ->with('status', "Reservation {$reservation->booking_reference} created for \"{$reservation->event_name}\".");
+            ->with('status', $statusMessage);
     }
 
     /**
@@ -1391,6 +1545,12 @@ class VendorRentalInventoryController extends Controller
                 }
             }
 
+            if ($reservation->delivery_configured) {
+                $reservation->load('items');
+                $reservation->grand_total = round($reservation->totalValue() + $reservation->deliveryTotalValue(), 2);
+                $reservation->save();
+            }
+
             if ($reservation->status === 'confirmed' && $request->boolean('sync_calendar')) {
                 $this->syncVendorCalendarBlock($reservation, true);
             }
@@ -1399,6 +1559,161 @@ class VendorRentalInventoryController extends Controller
         return redirect()
             ->route('vendor.rental', ['tab' => 'reservations', 'reservation' => $reservation->id])
             ->with('status', "Updated reservation {$reservation->booking_reference}.");
+    }
+
+    /**
+     * Save reservation-specific delivery zone, additional charges, crew requirements,
+     * delivery total, and grand total using authoritative server-side calculation
+     * while preserving historical booked rates per reservation.
+     */
+    public function updateReservationDelivery(Request $request, RentalReservation $reservation): RedirectResponse
+    {
+        $vendor = $this->resolveVendor($request);
+        abort_unless((int) $reservation->vendor_id === (int) $vendor->id, 403);
+
+        if ($reservation->status === 'cancelled') {
+            return redirect()
+                ->route('vendor.rental', ['tab' => 'reservations', 'reservation' => $reservation->id])
+                ->withErrors(['delivery' => 'Cancelled reservations retain their historical cost breakdown and cannot be modified.']);
+        }
+
+        $validated = $request->validate([
+            'rental_delivery_zone_id' => ['required', 'regex:/^(__new__|[1-9][0-9]*)$/'],
+            'new_zone_service_area' => ['required_if:rental_delivery_zone_id,__new__', 'nullable', 'string', 'max:140'],
+            'new_zone_base_rate' => ['required_if:rental_delivery_zone_id,__new__', 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'new_zone_included_service' => ['required_if:rental_delivery_zone_id,__new__', 'nullable', 'string', 'max:255'],
+            'delivery_base_rate' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'apply_fuel_surcharge' => ['nullable', 'boolean'],
+            'fuel_surcharge_rate' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'extra_distance_km' => ['nullable', 'numeric', 'min:0', 'max:5000'],
+            'extra_distance_rate' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'additional_trips' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'additional_trip_rate' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'crew_requirement' => ['required', 'string', Rule::in(array_keys(RentalDeliverySetting::CREW_REQUIREMENTS))],
+            'crew_quantity' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'crew_dispatch_enabled' => ['nullable', 'boolean'],
+            'crew_charge_rate' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'crew_notes' => ['nullable', 'string', 'max:1000'],
+            'confirm_price_change' => ['nullable', 'boolean'],
+        ], [
+            'rental_delivery_zone_id.required' => 'Please select a configured delivery zone or add a new delivery location before saving.',
+            'new_zone_service_area.required_if' => 'Please enter a service area name for the new delivery location.',
+            'new_zone_base_rate.required_if' => 'Please enter a basic delivery rate in LKR for the new delivery location.',
+            'new_zone_included_service.required_if' => 'Please specify the included service for the new delivery location.',
+        ]);
+
+        // Updating saved pricing on an already-confirmed reservation requires explicit confirmation
+        if ($reservation->status === 'confirmed' && $reservation->delivery_configured && ! $request->boolean('confirm_price_change')) {
+            return redirect()
+                ->route('vendor.rental', ['tab' => 'reservations', 'reservation' => $reservation->id])
+                ->withErrors(['confirm_price_change' => 'Please confirm updating the saved delivery pricing for this confirmed reservation.'])
+                ->withInput();
+        }
+
+        $settings = RentalDeliverySetting::query()->firstOrCreate(
+            ['vendor_id' => $vendor->id],
+            ['crew_requirement' => 'technical_crew_selected', 'min_crew_quantity' => 1, 'crew_active' => true]
+        );
+
+        $reservation->load('items');
+        $equipmentTotal = $reservation->totalValue();
+
+        $zoneResult = null;
+        $calc = null;
+
+        DB::transaction(function () use ($vendor, $reservation, $settings, $equipmentTotal, $validated, $request, &$zoneResult, &$calc): void {
+            $zoneResult = $this->availability->resolveOrCreateReservationDeliveryZone(
+                $vendor->id,
+                $validated['rental_delivery_zone_id'],
+                $validated['new_zone_service_area'] ?? null,
+                isset($validated['new_zone_base_rate']) ? (float) $validated['new_zone_base_rate'] : null,
+                $validated['new_zone_included_service'] ?? null,
+                $reservation->rental_delivery_zone_id ? (int) $reservation->rental_delivery_zone_id : null
+            );
+
+            /** @var RentalDeliveryZone $zone */
+            $zone = $zoneResult['zone'];
+
+            $pricingInput = [
+                'apply_fuel_surcharge' => $request->boolean('apply_fuel_surcharge'),
+                'extra_distance_km' => (float) ($validated['extra_distance_km'] ?? 0),
+                'additional_trips' => (int) ($validated['additional_trips'] ?? 0),
+                'crew_requirement' => $validated['crew_requirement'],
+                'crew_quantity' => (int) ($validated['crew_quantity'] ?? 0),
+                'crew_dispatch_enabled' => $request->boolean('crew_dispatch_enabled'),
+            ];
+
+            // Support per-reservation base rate override WITHOUT overwriting the standard delivery zone catalog rate
+            if ($validated['rental_delivery_zone_id'] === '__new__' && $zoneResult['reused_existing'] && isset($validated['new_zone_base_rate'])) {
+                $pricingInput['base_rate_override'] = (float) $validated['new_zone_base_rate'];
+            } elseif (isset($validated['delivery_base_rate']) && $validated['delivery_base_rate'] !== '' && $validated['delivery_base_rate'] !== null) {
+                $pricingInput['base_rate_override'] = (float) $validated['delivery_base_rate'];
+            }
+
+            // Support reservation-specific editable rates while falling back to existing defaults when omitted
+            if ($request->filled('fuel_surcharge_rate')) {
+                $pricingInput['fuel_rate_override'] = (float) $validated['fuel_surcharge_rate'];
+            }
+            if ($request->filled('extra_distance_rate')) {
+                $pricingInput['distance_rate_override'] = (float) $validated['extra_distance_rate'];
+            }
+            if ($request->filled('additional_trip_rate')) {
+                $pricingInput['trip_rate_override'] = (float) $validated['additional_trip_rate'];
+            }
+            if ($request->filled('crew_charge_rate')) {
+                $pricingInput['crew_rate_override'] = (float) $validated['crew_charge_rate'];
+            }
+
+            $calc = $this->availability->calculateReservationDeliveryPricing(
+                $zone,
+                $settings,
+                $equipmentTotal,
+                $pricingInput
+            );
+
+            $reservation->update([
+                'rental_delivery_zone_id' => $zone->id,
+                'delivery_zone_name' => $calc['delivery_zone_name'],
+                'delivery_configured' => true,
+                'delivery_base_rate' => $calc['delivery_base_rate'],
+                'apply_fuel_surcharge' => $calc['apply_fuel_surcharge'],
+                'fuel_surcharge_rate' => $calc['fuel_surcharge_rate'],
+                'applied_fuel_surcharge' => $calc['applied_fuel_surcharge'],
+                'extra_distance_km' => $calc['extra_distance_km'],
+                'extra_distance_rate' => $calc['extra_distance_rate'],
+                'applied_extra_distance_cost' => $calc['applied_extra_distance_cost'],
+                'additional_trips' => $calc['additional_trips'],
+                'additional_trip_rate' => $calc['additional_trip_rate'],
+                'applied_additional_trip_cost' => $calc['applied_additional_trip_cost'],
+                'crew_requirement' => $calc['crew_requirement'],
+                'crew_quantity' => $calc['crew_quantity'],
+                'crew_dispatch_enabled' => $calc['crew_dispatch_enabled'],
+                'crew_charge_rate' => $calc['crew_charge_rate'],
+                'applied_crew_charge' => $calc['applied_crew_charge'],
+                'crew_notes' => isset($validated['crew_notes']) ? trim((string) $validated['crew_notes']) : null,
+                'delivery_total' => $calc['delivery_total'],
+                'grand_total' => $calc['grand_total'],
+                'delivery_saved_at' => now(),
+            ]);
+        });
+
+        $deliveryFormatted = number_format($calc['delivery_total']);
+        $grandFormatted = number_format($calc['grand_total']);
+        $statusMsg = "Saved delivery details for {$reservation->booking_reference}: Delivery LKR {$deliveryFormatted} • Grand total LKR {$grandFormatted}.";
+
+        if ($zoneResult['created']) {
+            $statusMsg .= " New delivery zone \"{$zoneResult['zone']->service_area}\" was added to Delivery Rates.";
+        } elseif ($zoneResult['reused_existing']) {
+            $statusMsg .= " Reused existing active delivery zone \"{$zoneResult['zone']->service_area}\".";
+        }
+
+        if ($calc['unconfigured_warnings'] !== []) {
+            $statusMsg .= ' Note: '.implode(' ', $calc['unconfigured_warnings']);
+        }
+
+        return redirect()
+            ->route('vendor.rental', ['tab' => 'reservations', 'reservation' => $reservation->id])
+            ->with('status', $statusMsg);
     }
 
     /**
@@ -1563,9 +1878,18 @@ class VendorRentalInventoryController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $normalizedArea = $this->availability->normalizeServiceAreaName($validated['service_area']);
+        $duplicate = $this->availability->findMatchingDeliveryZone($vendor->id, $normalizedArea);
+        if ($duplicate) {
+            return redirect()
+                ->route('vendor.rental', ['tab' => 'delivery'])
+                ->withErrors(['service_area' => "A delivery zone named \"{$duplicate->service_area}\" already exists for your account."])
+                ->withInput();
+        }
+
         RentalDeliveryZone::create([
             'vendor_id' => $vendor->id,
-            'service_area' => trim($validated['service_area']),
+            'service_area' => $normalizedArea,
             'base_rate' => (float) $validated['base_rate'],
             'included_service' => trim($validated['included_service']),
             'is_active' => $request->boolean('is_active', true),
@@ -1574,7 +1898,7 @@ class VendorRentalInventoryController extends Controller
 
         return redirect()
             ->route('vendor.rental', ['tab' => 'delivery'])
-            ->with('status', "Added delivery zone \"{$validated['service_area']}\".");
+            ->with('status', "Added delivery zone \"{$normalizedArea}\".");
     }
 
     /**
@@ -1593,8 +1917,17 @@ class VendorRentalInventoryController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $normalizedArea = $this->availability->normalizeServiceAreaName($validated['service_area']);
+        $duplicate = $this->availability->findMatchingDeliveryZone($vendor->id, $normalizedArea, (int) $zone->id);
+        if ($duplicate) {
+            return redirect()
+                ->route('vendor.rental', ['tab' => 'delivery'])
+                ->withErrors(['service_area' => "Another delivery zone named \"{$duplicate->service_area}\" already exists for your account."])
+                ->withInput();
+        }
+
         $zone->update([
-            'service_area' => trim($validated['service_area']),
+            'service_area' => $normalizedArea,
             'base_rate' => (float) $validated['base_rate'],
             'included_service' => trim($validated['included_service']),
             'is_active' => $request->boolean('is_active', false),

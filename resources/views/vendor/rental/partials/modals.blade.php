@@ -398,6 +398,43 @@
                 <span>Also block these dates on my public WeddingSphere storefront calendar when confirmed</span>
             </label>
 
+            {{-- Optional Initial Delivery Zone Selection / New Location Sync (Create Reservation) --}}
+            <div id="resCreateDeliveryWrap" class="space-y-2.5 rounded-xl border border-line/80 bg-bg-soft/45 p-3">
+                <div>
+                    <label for="res-create-zone-select" class="block text-[11.5px] font-semibold text-ink">
+                        Delivery location (optional)
+                    </label>
+                    <select id="res-create-zone-select" name="rental_delivery_zone_id" class="mt-1 h-9 w-full rounded-lg border border-line bg-white px-2.5 text-[12px] text-ink outline-none focus:border-wine">
+                        <option value="">Configure delivery later in reservation details...</option>
+                        @foreach ($activeDeliveryZones as $z)
+                            <option value="{{ $z->id }}">{{ $z->service_area }} &mdash; LKR {{ number_format((float) $z->base_rate) }}</option>
+                        @endforeach
+                        <option value="__new__">+ Add new delivery location...</option>
+                    </select>
+                </div>
+
+                <div id="resCreateNewZoneFields" class="hidden space-y-2 rounded-lg border border-wine/25 bg-white p-2.5">
+                    <p class="text-[10.5px] font-semibold text-wine-dark">New delivery location (added as Active to Delivery Rates on save)</p>
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                            <label for="res-create-new-area" class="block text-[10.5px] font-semibold text-ink">Service area name *</label>
+                            <input id="res-create-new-area" type="text" name="new_zone_service_area" maxlength="140" placeholder="e.g. Kandy"
+                                   class="mt-0.5 h-8 w-full rounded-md border border-line bg-field px-2.5 text-[12px] text-ink outline-none focus:border-wine focus:bg-white">
+                        </div>
+                        <div>
+                            <label for="res-create-new-rate" class="block text-[10.5px] font-semibold text-ink">Base rate (LKR) *</label>
+                            <input id="res-create-new-rate" type="number" name="new_zone_base_rate" min="0" max="100000000" step="100" placeholder="e.g. 20000"
+                                   class="mt-0.5 h-8 w-full rounded-md border border-line bg-field px-2.5 text-[12px] text-ink outline-none focus:border-wine focus:bg-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="res-create-new-service" class="block text-[10.5px] font-semibold text-ink">Included service *</label>
+                        <input id="res-create-new-service" type="text" name="new_zone_included_service" maxlength="255" placeholder="e.g. Standard delivery & unloading"
+                               class="mt-0.5 h-8 w-full rounded-md border border-line bg-field px-2.5 text-[12px] text-ink outline-none focus:border-wine focus:bg-white">
+                    </div>
+                </div>
+            </div>
+
             {{-- Equipment Allocation Rows --}}
             <div>
                 <div class="flex items-center justify-between">

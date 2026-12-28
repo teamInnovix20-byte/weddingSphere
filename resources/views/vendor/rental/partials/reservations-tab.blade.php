@@ -444,8 +444,8 @@
                             @if ($selTotalValue > 0)
                                 <tfoot>
                                     <tr class="border-t border-line/70 bg-bg-soft/55 text-[12px]">
-                                        <td colspan="2" class="py-2 pl-3.5 font-semibold text-ink">Booked equipment total</td>
-                                        <td class="px-2 py-2 text-right font-serif text-[14px] font-semibold text-wine-dark whitespace-nowrap">
+                                        <td colspan="2" class="py-2.5 pl-3.5 font-semibold text-ink">Booked equipment total</td>
+                                        <td class="px-2 py-2.5 text-right font-serif text-[14.5px] font-semibold text-wine-dark whitespace-nowrap">
                                             LKR {{ number_format($selTotalValue) }}
                                         </td>
                                         <td></td>
@@ -454,6 +454,544 @@
                             @endif
                         </table>
                     </div>
+
+                    {{-- ============================================================
+                         DELIVERY CHARGES & RESERVATION COST SUMMARY
+                         Exact Order: Basic Delivery Rate -> Additional Charges ->
+                         Crew Requirements -> Total Delivery Cost -> Cost Summary -> Grand Total
+                         ============================================================ --}}
+                    @if ($selectedReservationDelivery)
+                        @php
+                            $del = $selectedReservationDelivery;
+                            $isDelConfigured = (bool) $del['is_configured'];
+                            $isCancelledRes = $selectedReservation->status === 'cancelled';
+                            $openDelFormInitially = ! $isCancelledRes && (
+                                $errors->has('rental_delivery_zone_id')
+                                || $errors->has('new_zone_service_area')
+                                || $errors->has('new_zone_base_rate')
+                                || $errors->has('new_zone_included_service')
+                                || $errors->has('confirm_price_change')
+                                || $errors->has('delivery')
+                            );
+                            $zoneChoices = $activeDeliveryZones->keyBy('id');
+                            if ($selectedReservation->deliveryZone && ! $zoneChoices->has($selectedReservation->deliveryZone->id)) {
+                                $zoneChoices->put($selectedReservation->deliveryZone->id, $selectedReservation->deliveryZone);
+                            }
+                            $zoneChoices = $zoneChoices->values();
+                            $selectedZoneId = old('rental_delivery_zone_id', $del['zone_id'] ?? ($zoneChoices->isEmpty() ? '__new__' : ''));
+                            $isCreatingNewZone = (string) $selectedZoneId === '__new__';
+                            $initialBaseRateInput = old('delivery_base_rate', $del['base_rate'] !== null ? (string) ((float) $del['base_rate']) : '');
+                            $initialFuelRateInput = old('fuel_surcharge_rate', $del['fuel_surcharge_rate'] !== null ? (string) ((float) $del['fuel_surcharge_rate']) : '');
+                            $initialDistRateInput = old('extra_distance_rate', $del['extra_distance_rate'] !== null ? (string) ((float) $del['extra_distance_rate']) : '');
+                            $initialTripRateInput = old('additional_trip_rate', $del['additional_trip_rate'] !== null ? (string) ((float) $del['additional_trip_rate']) : '');
+                            $initialCrewRateInput = old('crew_charge_rate', $del['crew_charge_rate'] !== null ? (string) ((float) $del['crew_charge_rate']) : '');
+                            $delCalcConfig = [
+                                'equipment_total' => (float) $selTotalValue,
+                                'zones' => $zoneChoices->mapWithKeys(fn ($z) => [(string) $z->id => [
+                                    'name' => $z->service_area,
+                                    'base_rate' => (float) $z->base_rate,
+                                ]])->all(),
+                            ];
+                        @endphp
+
+                        {{-- 3–6. Delivery Charges Card --}}
+                        <div
+                            data-reservation-delivery-card
+                            data-delivery-config="{{ json_encode($delCalcConfig) }}"
+                            class="mt-4 rounded-xl border border-line/80 bg-[#fffdfb] p-4"
+                        >
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line/70">
+                                <div class="flex items-center gap-2">
+                                    <x-ws.icon name="truck" :size="16" class="text-wine" />
+                                    <h3 class="font-serif text-[16px] font-semibold text-wine-dark">Delivery charges</h3>
+                                    @if ($isCancelledRes && $isDelConfigured)
+                                        <span class="rounded-full bg-chip px-2 py-0.5 text-[10px] font-semibold text-muted">Historical</span>
+                                    @elseif ($isDelConfigured)
+                                        <span class="rounded-full bg-[#e0efe2] px-2 py-0.5 text-[10px] font-semibold text-[#2f7544]">Saved</span>
+                                    @else
+                                        <span class="rounded-full bg-[#fdebc9] px-2 py-0.5 text-[10px] font-semibold text-[#8a6410]">Unconfigured</span>
+                                    @endif
+                                </div>
+
+                                @if (! $isCancelledRes)
+                                    <button
+                                        type="button"
+                                        id="toggleDeliveryEditBtn"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-wine-dark transition hover:border-wine/40 hover:bg-bg-soft cursor-pointer"
+                                    >
+                                        <x-ws.icon name="edit" :size="12" />
+                                        <span id="toggleDeliveryEditLabel">{{ $isDelConfigured ? 'Edit delivery details' : 'Configure delivery details' }}</span>
+                                    </button>
+                                @endif
+                            </div>
+
+                            {{-- READ-ONLY DELIVERY SUMMARY VIEW --}}
+                            <div id="resDeliveryReadView" class="{{ $openDelFormInitially ? 'hidden' : '' }} mt-3 space-y-3.5 text-[12px]">
+                                @if (! $isDelConfigured)
+                                    <div class="rounded-lg border border-[#efd7a8] bg-[#fef7e6] px-3.5 py-2.5 text-[11.5px] text-[#7a5a14]">
+                                        <p class="font-semibold">Delivery charges have not been configured for this reservation yet.</p>
+                                        <p class="mt-0.5">
+                                            @if ($activeDeliveryZones->isEmpty())
+                                                No delivery zones are configured yet. Click <strong>Configure delivery details</strong> to add a new delivery location (it will automatically sync to Delivery Rates).
+                                            @elseif ($del['suggested_zone_name'])
+                                                Suggested zone for <strong>{{ $selectedReservation->venue ?: 'this venue' }}</strong>: <strong>{{ $del['suggested_zone_name'] }}</strong> (LKR {{ number_format((float) $del['base_rate']) }}). Click <strong>Configure delivery details</strong> to review and save.
+                                            @else
+                                                Click <strong>Configure delivery details</strong> to select an existing delivery zone or add a new delivery location, optional surcharges, and crew requirements.
+                                            @endif
+                                        </p>
+                                    </div>
+                                @else
+                                    {{-- 2. Basic Delivery Rate --}}
+                                    <div class="space-y-1.5">
+                                        <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Basic delivery rate</p>
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="flex items-start gap-2 min-w-0">
+                                                <x-ws.icon name="map-pin" :size="14" class="mt-0.5 shrink-0 text-wine" />
+                                                <div class="min-w-0">
+                                                    <p class="font-semibold text-ink">{{ $del['zone_name'] }}</p>
+                                                    <p class="truncate text-[11px] text-muted">{{ $selectedReservation->venue ?: 'Venue not specified' }}</p>
+                                                </div>
+                                            </div>
+                                            <strong class="shrink-0 font-semibold text-ink whitespace-nowrap">
+                                                LKR {{ number_format((float) $del['base_rate']) }}
+                                            </strong>
+                                        </div>
+                                    </div>
+
+                                    {{-- 3. Additional Charges --}}
+                                    <div class="space-y-1.5 border-t border-line/60 pt-3">
+                                        <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Additional charges</p>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-muted">
+                                                Fuel surcharge
+                                                @if (! $del['apply_fuel_surcharge'])
+                                                    <span class="text-[10.5px] text-muted-2">(not applied)</span>
+                                                @endif
+                                            </span>
+                                            <span class="font-medium text-ink whitespace-nowrap">LKR {{ number_format((float) $del['applied_fuel_surcharge']) }}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-muted">Extra distance &ndash; {{ rtrim(rtrim(number_format((float) $del['extra_distance_km'], 2, '.', ''), '0'), '.') ?: '0' }} km</span>
+                                            <span class="font-medium text-ink whitespace-nowrap">LKR {{ number_format((float) $del['applied_extra_distance_cost']) }}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-muted">Additional trips &ndash; {{ (int) $del['additional_trips'] }}</span>
+                                            <span class="font-medium text-ink whitespace-nowrap">LKR {{ number_format((float) $del['applied_additional_trip_cost']) }}</span>
+                                        </div>
+                                    </div>
+
+                                    {{-- 4. Crew Requirements --}}
+                                    <div class="space-y-1.5 border-t border-line/60 pt-3">
+                                        <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Crew requirements</p>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="inline-flex items-center gap-1.5 font-medium text-ink">
+                                                <x-ws.icon name="users" :size="14" class="shrink-0 text-wine" />
+                                                {{ $del['crew_requirement_label'] }}
+                                            </span>
+                                            @if ($del['crew_dispatch_enabled'])
+                                                <span class="rounded-full bg-[#e0efe2] px-2 py-0.5 text-[10px] font-semibold text-[#2f7544]">Required</span>
+                                            @else
+                                                <span class="rounded-full bg-chip px-2 py-0.5 text-[10px] font-semibold text-muted">Disabled</span>
+                                            @endif
+                                        </div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-muted">Crew quantity</span>
+                                            <span class="font-medium text-ink">{{ (int) $del['crew_quantity'] }}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-muted">Setup / breakdown charge</span>
+                                            <span class="font-medium text-ink whitespace-nowrap">LKR {{ number_format((float) $del['applied_crew_charge']) }}</span>
+                                        </div>
+                                        @if ($del['crew_notes'] !== '')
+                                            <p class="rounded-lg bg-bg-soft/70 px-2.5 py-1.5 text-[11px] text-muted">
+                                                <strong class="font-semibold text-ink">Notes:</strong> {{ $del['crew_notes'] }}
+                                            </p>
+                                        @endif
+                                    </div>
+
+                                    {{-- 5. Total Delivery Cost --}}
+                                    <div class="flex items-center justify-between border-t border-line/70 pt-3">
+                                        <span class="text-[12.5px] font-semibold text-ink">Total delivery cost</span>
+                                        <strong class="font-serif text-[16px] font-semibold text-wine-dark whitespace-nowrap">
+                                            LKR {{ number_format((float) $del['delivery_total']) }}
+                                        </strong>
+                                    </div>
+                                @endif
+                            </div>
+
+                            {{-- EDIT DELIVERY DETAILS FORM --}}
+                            @if (! $isCancelledRes)
+                                <form
+                                    id="resDeliveryForm"
+                                    method="POST"
+                                    action="{{ route('vendor.rental.reservations.delivery.update', $selectedReservation) }}"
+                                    class="{{ $openDelFormInitially ? '' : 'hidden' }} mt-3.5 space-y-4 text-[12px]"
+                                >
+                                    @csrf
+                                    @method('PUT')
+
+                                    {{-- 2. Basic Delivery Rate & Inline New Location Support --}}
+                                    <div class="space-y-2.5">
+                                        <div class="flex items-center justify-between">
+                                            <label for="res-del-zone" class="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                                                Basic delivery rate
+                                            </label>
+                                            <span id="resDelLiveBase" class="font-semibold text-wine-dark">
+                                                {{ $del['base_rate'] !== null ? 'LKR '.number_format((float) $del['base_rate']) : 'Select location' }}
+                                            </span>
+                                        </div>
+
+                                        <div class="relative">
+                                            <select
+                                                id="res-del-zone"
+                                                name="rental_delivery_zone_id"
+                                                required
+                                                class="h-9 w-full cursor-pointer appearance-none rounded-lg border border-line bg-white pl-3 pr-8 text-[12px] font-medium text-ink outline-none focus:border-wine"
+                                            >
+                                                <option value="">Select delivery service area...</option>
+                                                @foreach ($zoneChoices as $z)
+                                                    <option value="{{ $z->id }}" @selected((string) $selectedZoneId === (string) $z->id)>
+                                                        {{ $z->service_area }} &mdash; LKR {{ number_format((float) $z->base_rate) }}{{ ! $z->is_active ? ' (Inactive)' : '' }}
+                                                    </option>
+                                                @endforeach
+                                                <option value="__new__" @selected($isCreatingNewZone)>+ Add new delivery location...</option>
+                                            </select>
+                                            <x-ws.icon name="chevron-down" :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
+                                        </div>
+
+                                        <p class="text-[11px] text-muted">
+                                            Event venue: <strong class="text-ink">{{ $selectedReservation->venue ?: 'Not specified' }}</strong>
+                                            @if (! $isDelConfigured && $del['suggested_zone_name'])
+                                                &bull; <span class="font-medium text-[#2f7544]">Auto-matched to {{ $del['suggested_zone_name'] }}</span>
+                                            @endif
+                                        </p>
+
+                                        {{-- Existing Zone: Optional Per-Reservation Base Rate Override (never alters standard catalog rate) --}}
+                                        <div id="resDelExistingRateWrap" class="{{ $isCreatingNewZone ? 'hidden' : '' }}">
+                                            <label for="res-del-base-override" class="block text-[11px] font-semibold text-ink">
+                                                Reservation base delivery rate (LKR)
+                                            </label>
+                                            <input
+                                                id="res-del-base-override"
+                                                type="number"
+                                                name="delivery_base_rate"
+                                                min="0"
+                                                max="100000000"
+                                                step="100"
+                                                value="{{ $initialBaseRateInput }}"
+                                                placeholder="Auto-filled from selected delivery zone"
+                                                class="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-[12px] text-ink outline-none focus:border-wine"
+                                            >
+                                            <p class="mt-0.5 text-[10.5px] text-muted">
+                                                Pre-filled from the selected delivery zone. Adjusting this applies to this reservation only without changing the standard zone rate.
+                                            </p>
+                                        </div>
+
+                                        {{-- Inline New Delivery Location Fields (Synced to rental_delivery_zones on save) --}}
+                                        <div id="resDelNewZoneFields" class="{{ $isCreatingNewZone ? '' : 'hidden' }} space-y-2.5 rounded-xl border border-wine/25 bg-bg-soft/65 p-3">
+                                            <p class="text-[11px] font-semibold text-wine-dark">
+                                                Add new delivery location (saved as Active in Delivery Rates upon save)
+                                            </p>
+                                            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                                <div>
+                                                    <label for="res-new-zone-area" class="block text-[11px] font-semibold text-ink">Service area name <span class="text-[#c43d4b]">*</span></label>
+                                                    <input
+                                                        id="res-new-zone-area"
+                                                        type="text"
+                                                        name="new_zone_service_area"
+                                                        maxlength="140"
+                                                        value="{{ old('new_zone_service_area') }}"
+                                                        placeholder="e.g. Kandy, Galle Fort"
+                                                        @if ($isCreatingNewZone) required @endif
+                                                        class="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-[12px] text-ink outline-none focus:border-wine"
+                                                    >
+                                                </div>
+                                                <div>
+                                                    <label for="res-new-zone-rate" class="block text-[11px] font-semibold text-ink">Basic delivery rate (LKR) <span class="text-[#c43d4b]">*</span></label>
+                                                    <input
+                                                        id="res-new-zone-rate"
+                                                        type="number"
+                                                        name="new_zone_base_rate"
+                                                        min="0"
+                                                        max="100000000"
+                                                        step="100"
+                                                        value="{{ old('new_zone_base_rate') }}"
+                                                        placeholder="e.g. 20000"
+                                                        @if ($isCreatingNewZone) required @endif
+                                                        class="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-[12px] text-ink outline-none focus:border-wine"
+                                                    >
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label for="res-new-zone-service" class="block text-[11px] font-semibold text-ink">Included service <span class="text-[#c43d4b]">*</span></label>
+                                                <input
+                                                    id="res-new-zone-service"
+                                                    type="text"
+                                                    name="new_zone_included_service"
+                                                    maxlength="255"
+                                                    value="{{ old('new_zone_included_service') }}"
+                                                    placeholder="e.g. Standard delivery, unloading & highway tolls"
+                                                    @if ($isCreatingNewZone) required @endif
+                                                    class="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-[12px] text-ink outline-none focus:border-wine"
+                                                >
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- 3. Additional Charges Inputs (Editable Per Reservation) --}}
+                                    <div class="space-y-2.5 border-t border-line/60 pt-3">
+                                        <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Additional charges</p>
+
+                                        {{-- Fuel surcharge --}}
+                                        <div class="grid grid-cols-1 gap-2 rounded-lg border border-line/80 bg-white px-3 py-2 sm:grid-cols-[minmax(0,1fr)_130px] sm:items-center">
+                                            <label class="flex cursor-pointer items-center gap-2">
+                                                <input type="hidden" name="apply_fuel_surcharge" value="0">
+                                                <input
+                                                    id="res-del-fuel"
+                                                    type="checkbox"
+                                                    name="apply_fuel_surcharge"
+                                                    value="1"
+                                                    @checked(old('apply_fuel_surcharge', $del['apply_fuel_surcharge']))
+                                                    class="size-4 accent-wine"
+                                                >
+                                                <span class="font-medium text-ink">Apply fuel surcharge</span>
+                                            </label>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-[11px] text-muted">LKR</span>
+                                                <input
+                                                    id="res-del-fuel-rate"
+                                                    type="number"
+                                                    name="fuel_surcharge_rate"
+                                                    min="0"
+                                                    max="100000000"
+                                                    step="100"
+                                                    value="{{ $initialFuelRateInput }}"
+                                                    placeholder="0"
+                                                    aria-label="Fuel surcharge amount in LKR"
+                                                    class="h-8 w-full rounded-md border border-line bg-field px-2 text-right text-[12px] font-medium text-ink outline-none focus:border-wine focus:bg-white"
+                                                >
+                                            </div>
+                                        </div>
+
+                                        {{-- Extra distance + per-km rate --}}
+                                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                            <div class="rounded-lg border border-line/80 bg-white p-2.5">
+                                                <div class="flex items-center justify-between">
+                                                    <label for="res-del-km" class="text-[11.5px] font-semibold text-ink">Extra distance</label>
+                                                    <span id="resDelLiveDist" class="text-[11px] font-semibold text-wine-dark">LKR 0</span>
+                                                </div>
+                                                <div class="mt-1.5 grid grid-cols-2 gap-1.5">
+                                                    <div>
+                                                        <label for="res-del-km" class="block text-[10px] text-muted">Extra km</label>
+                                                        <input
+                                                            id="res-del-km"
+                                                            type="number"
+                                                            name="extra_distance_km"
+                                                            min="0"
+                                                            max="5000"
+                                                            step="1"
+                                                            value="{{ old('extra_distance_km', rtrim(rtrim(number_format((float) $del['extra_distance_km'], 2, '.', ''), '0'), '.') ?: '0') }}"
+                                                            class="mt-0.5 h-8 w-full rounded-md border border-line bg-field px-2 text-[12px] text-ink outline-none focus:border-wine focus:bg-white"
+                                                        >
+                                                    </div>
+                                                    <div>
+                                                        <label for="res-del-km-rate" class="block text-[10px] text-muted">Rate / km (LKR)</label>
+                                                        <input
+                                                            id="res-del-km-rate"
+                                                            type="number"
+                                                            name="extra_distance_rate"
+                                                            min="0"
+                                                            max="100000000"
+                                                            step="50"
+                                                            value="{{ $initialDistRateInput }}"
+                                                            placeholder="0"
+                                                            class="mt-0.5 h-8 w-full rounded-md border border-line bg-field px-2 text-[12px] text-ink outline-none focus:border-wine focus:bg-white"
+                                                        >
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {{-- Additional trips + per-trip rate --}}
+                                            <div class="rounded-lg border border-line/80 bg-white p-2.5">
+                                                <div class="flex items-center justify-between">
+                                                    <label for="res-del-trips" class="text-[11.5px] font-semibold text-ink">Additional trips</label>
+                                                    <span id="resDelLiveTrips" class="text-[11px] font-semibold text-wine-dark">LKR 0</span>
+                                                </div>
+                                                <div class="mt-1.5 grid grid-cols-2 gap-1.5">
+                                                    <div>
+                                                        <label for="res-del-trips" class="block text-[10px] text-muted">Trips</label>
+                                                        <input
+                                                            id="res-del-trips"
+                                                            type="number"
+                                                            name="additional_trips"
+                                                            min="0"
+                                                            max="50"
+                                                            step="1"
+                                                            value="{{ old('additional_trips', (int) $del['additional_trips']) }}"
+                                                            class="mt-0.5 h-8 w-full rounded-md border border-line bg-field px-2 text-[12px] text-ink outline-none focus:border-wine focus:bg-white"
+                                                        >
+                                                    </div>
+                                                    <div>
+                                                        <label for="res-del-trip-rate" class="block text-[10px] text-muted">Fee / trip (LKR)</label>
+                                                        <input
+                                                            id="res-del-trip-rate"
+                                                            type="number"
+                                                            name="additional_trip_rate"
+                                                            min="0"
+                                                            max="100000000"
+                                                            step="100"
+                                                            value="{{ $initialTripRateInput }}"
+                                                            placeholder="0"
+                                                            class="mt-0.5 h-8 w-full rounded-md border border-line bg-field px-2 text-[12px] text-ink outline-none focus:border-wine focus:bg-white"
+                                                        >
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- 4. Crew Requirements Inputs (Editable Per Reservation) --}}
+                                    <div class="space-y-2.5 border-t border-line/60 pt-3">
+                                        <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Crew requirements</p>
+
+                                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_100px]">
+                                            <div>
+                                                <label for="res-del-crew-req" class="block text-[11.5px] font-semibold text-ink">Crew type</label>
+                                                <div class="relative mt-1">
+                                                    <select
+                                                        id="res-del-crew-req"
+                                                        name="crew_requirement"
+                                                        class="h-9 w-full cursor-pointer appearance-none rounded-lg border border-line bg-white pl-3 pr-8 text-[12px] text-ink outline-none focus:border-wine"
+                                                    >
+                                                        @foreach ($crewRequirements as $cKey => $cLabel)
+                                                            <option value="{{ $cKey }}" @selected(old('crew_requirement', $del['crew_requirement']) === $cKey)>{{ $cLabel }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <x-ws.icon name="chevron-down" :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label for="res-del-crew-qty" class="block text-[11.5px] font-semibold text-ink">Crew qty</label>
+                                                <input
+                                                    id="res-del-crew-qty"
+                                                    type="number"
+                                                    name="crew_quantity"
+                                                    min="0"
+                                                    max="100"
+                                                    value="{{ old('crew_quantity', (int) $del['crew_quantity']) }}"
+                                                    class="mt-1 h-9 w-full rounded-lg border border-line bg-white px-3 text-[12px] text-ink outline-none focus:border-wine"
+                                                >
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 gap-2 rounded-lg border border-line/80 bg-white px-3 py-2 sm:grid-cols-[minmax(0,1fr)_130px] sm:items-center">
+                                            <label class="flex cursor-pointer items-center gap-2">
+                                                <input type="hidden" name="crew_dispatch_enabled" value="0">
+                                                <input
+                                                    id="res-del-crew-enabled"
+                                                    type="checkbox"
+                                                    name="crew_dispatch_enabled"
+                                                    value="1"
+                                                    @checked(old('crew_dispatch_enabled', $del['crew_dispatch_enabled']))
+                                                    class="size-4 accent-wine"
+                                                >
+                                                <span class="font-medium text-ink">Enable crew dispatch &amp; setup/breakdown</span>
+                                            </label>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-[11px] text-muted">LKR</span>
+                                                <input
+                                                    id="res-del-crew-rate"
+                                                    type="number"
+                                                    name="crew_charge_rate"
+                                                    min="0"
+                                                    max="100000000"
+                                                    step="100"
+                                                    value="{{ $initialCrewRateInput }}"
+                                                    placeholder="0"
+                                                    aria-label="Crew setup and breakdown charge in LKR"
+                                                    class="h-8 w-full rounded-md border border-line bg-field px-2 text-right text-[12px] font-medium text-ink outline-none focus:border-wine focus:bg-white"
+                                                >
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label for="res-del-crew-notes" class="block text-[11.5px] font-semibold text-ink">Setup &amp; breakdown notes</label>
+                                            <textarea
+                                                id="res-del-crew-notes"
+                                                name="crew_notes"
+                                                rows="2"
+                                                maxlength="1000"
+                                                placeholder="Rigging timing, crew access, or breakdown instructions for this event..."
+                                                class="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-[12px] text-ink outline-none focus:border-wine"
+                                            >{{ old('crew_notes', $del['crew_notes']) }}</textarea>
+                                        </div>
+                                    </div>
+
+                                    {{-- Live Total Delivery Preview --}}
+                                    <div class="flex items-center justify-between rounded-lg border border-line/70 bg-bg-soft/75 px-3.5 py-2.5">
+                                        <span class="font-semibold text-ink">Calculated delivery total</span>
+                                        <strong id="resDelLiveTotal" class="font-serif text-[16px] font-semibold text-wine-dark">
+                                            LKR {{ number_format((float) $del['delivery_total']) }}
+                                        </strong>
+                                    </div>
+
+                                    @if ($selectedReservation->status === 'confirmed' && $isDelConfigured)
+                                        <label class="flex cursor-pointer items-start gap-2 rounded-lg border border-[#efd7a8] bg-[#fef7e6] px-3 py-2 text-[11.5px] text-[#7a5a14]">
+                                            <input type="checkbox" name="confirm_price_change" value="1" required class="mt-0.5 size-4 accent-wine">
+                                            <span>Confirm updating saved delivery charges on this <strong>confirmed</strong> reservation.</span>
+                                        </label>
+                                    @endif
+
+                                    <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                                        <button
+                                            type="button"
+                                            id="cancelDeliveryEditBtn"
+                                            class="inline-flex items-center rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:bg-bg-soft cursor-pointer"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <x-ws.btn type="submit" variant="primary" size="sm" icon="check">
+                                            Save delivery details
+                                        </x-ws.btn>
+                                    </div>
+                                </form>
+                            @endif
+                        </div>
+
+                        {{-- 7–8. Reservation Cost Summary & Grand Total Card --}}
+                        <div data-reservation-cost-summary class="mt-3.5 rounded-xl border border-line/80 bg-[#fffdfb] p-4">
+                            <h3 class="font-serif text-[16px] font-semibold text-wine-dark">Reservation cost summary</h3>
+
+                            <div class="mt-3 space-y-2 text-[12.5px]">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-muted">Equipment total</span>
+                                    <span class="font-semibold text-ink whitespace-nowrap">LKR {{ number_format($selTotalValue) }}</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-muted">Delivery total</span>
+                                    @if ($isDelConfigured)
+                                        <span id="resSummaryDeliveryTotal" class="font-semibold text-ink whitespace-nowrap">
+                                            LKR {{ number_format((float) $del['delivery_total']) }}
+                                        </span>
+                                    @else
+                                        <span id="resSummaryDeliveryTotal" class="text-[11.5px] font-medium text-[#8a6410]">
+                                            Not configured
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="mt-3.5 flex items-center justify-between gap-3 rounded-xl bg-wine-dark px-4 py-3 text-white shadow-xs">
+                                <div>
+                                    <p class="text-[13px] font-semibold leading-tight">Grand total</p>
+                                    <p class="mt-0.5 text-[11px] text-white/75">Equipment + Delivery</p>
+                                </div>
+                                <strong id="resSummaryGrandTotal" class="font-serif text-[20px] font-semibold tracking-tight whitespace-nowrap">
+                                    LKR {{ number_format((float) $del['grand_total']) }}
+                                </strong>
+                            </div>
+                        </div>
+                    @endif
 
                     {{-- Conflict / Low Remaining Stock Warnings --}}
                     @if ($selectedReservationWarnings !== [])

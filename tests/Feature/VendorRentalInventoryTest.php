@@ -337,13 +337,16 @@ class VendorRentalInventoryTest extends TestCase
 
         $zone = RentalDeliveryZone::query()->where('vendor_id', $vendor->id)->firstOrFail();
 
-        // Initially unconfigured charges show "Not configured" transparently
+        // Simplified Delivery Rates tab shows only the clean delivery zones table (no redundant default/lookup cards)
         $this->actingAs($user)
             ->get(route('vendor.rental', ['tab' => 'delivery']))
             ->assertOk()
             ->assertSee('Greater Colombo')
-            ->assertSee('Not configured')
-            ->assertSee('Estimated base fee');
+            ->assertSee('Standard delivery')
+            ->assertDontSee('Default delivery rates')
+            ->assertDontSee('Quick zone rate lookup')
+            ->assertDontSee('Default crew policy')
+            ->assertDontSee('Edit charges');
 
         // Edit delivery zone
         $this->actingAs($user)
@@ -1243,6 +1246,409 @@ class VendorRentalInventoryTest extends TestCase
             ->assertSee('Soundcheck amp racks')
             ->assertSee('Inspect marquee roof sheets')
             ->assertViewHas('preparationItems', fn ($items) => $items->count() === 2);
+    }
+
+    public function test_reservation_delivery_charges_persistence_historical_preservation_isolation_and_security(): void
+    {
+        [$user, $vendor] = $this->makeVendor('rental.vendor@weddingsphere.lk', 'rental', 'Lanka Royal Marquee & Lighting Hire');
+        [$otherUser, $otherVendor] = $this->makeVendor('other.delivery@weddingsphere.lk', 'rental', 'Foreign Rentals');
+
+        $equipment = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Line Array Speaker',
+            'sku' => 'DEL-SND-01',
+            'category' => 'sound-systems',
+            'unit_label' => 'sets',
+            'total_quantity' => 10,
+            'daily_rate' => 100000,
+        ]);
+
+        $centralZone = RentalDeliveryZone::create([
+            'vendor_id' => $vendor->id,
+            'service_area' => 'Central Province',
+            'base_rate' => 28000,
+            'included_service' => 'Hill-country haul',
+            'is_active' => true,
+        ]);
+
+        $colomboZone = RentalDeliveryZone::create([
+            'vendor_id' => $vendor->id,
+            'service_area' => 'Greater Colombo',
+            'base_rate' => 8000,
+            'included_service' => 'Metro drop',
+            'is_active' => true,
+        ]);
+
+        $foreignZone = RentalDeliveryZone::create([
+            'vendor_id' => $otherVendor->id,
+            'service_area' => 'Foreign Zone',
+            'base_rate' => 1000,
+            'included_service' => 'Foreign',
+            'is_active' => true,
+        ]);
+
+        $settings = RentalDeliverySetting::create([
+            'vendor_id' => $vendor->id,
+            'fuel_surcharge' => 1000,
+            'extra_distance_rate' => 250,
+            'additional_trip_fee' => 5000,
+            'crew_charge' => 1000,
+            'crew_requirement' => 'technical_crew_selected',
+            'min_crew_quantity' => 1,
+            'crew_active' => true,
+        ]);
+
+        $start = now()->addDays(15)->toDateString();
+        $end = now()->addDays(16)->toDateString();
+
+        // Reservation A (confirmed, Nuwara Eliya Hill Club => auto-matches Central Province)
+        // 2 sets * 100,000 * 2 days = 400,000 equipment total
+        $resA = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-DEL-A',
+            'event_name' => 'Nuwara Eliya Hill Club Gala',
+            'venue' => 'Nuwara Eliya Hill Club',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'confirmed',
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $resA->id,
+            'rental_equipment_id' => $equipment->id,
+            'quantity' => 2,
+            'unit_rate' => 100000,
+            'line_total' => 400000,
+        ]);
+
+        // Reservation B (pending, Colombo) -> must stay isolated from A
+        $resB = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-DEL-B',
+            'event_name' => 'Colombo Gala',
+            'venue' => 'Shangri-La Colombo',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'pending',
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $resB->id,
+            'rental_equipment_id' => $equipment->id,
+            'quantity' => 1,
+            'unit_rate' => 100000,
+            'line_total' => 200000,
+        ]);
+
+        // 1. Security: guest redirects to login before any authentication
+        $this->put(route('vendor.rental.reservations.delivery.update', $resA), [])->assertRedirect(route('login'));
+
+        // 2. Before configuration: shows unconfigured state + auto-matched Central Province suggestion
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resA->id]))
+            ->assertOk()
+            ->assertSee('Delivery charges have not been configured for this reservation yet.')
+            ->assertSee('Central Province')
+            ->assertSee('Reservation cost summary')
+            ->assertSee('Grand total');
+
+        // Unauthorized vendor gets 403, foreign delivery zone rejected
+        $this->actingAs($otherUser)
+            ->put(route('vendor.rental.reservations.delivery.update', $resA), [
+                'rental_delivery_zone_id' => $centralZone->id,
+                'crew_requirement' => 'technical_crew_selected',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.delivery.update', $resA), [
+                'rental_delivery_zone_id' => $foreignZone->id,
+                'crew_requirement' => 'technical_crew_selected',
+            ])
+            ->assertSessionHasErrors('rental_delivery_zone_id');
+
+        // 3. Save delivery details on Res A:
+        // 28,000 base + 1,000 fuel + (4 km * 250 = 1,000) + (1 extra trip * 5,000 = 5,000) + 1,000 crew = 36,000 delivery
+        // Grand total = 400,000 + 36,000 = 436,000
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.delivery.update', $resA), [
+                'rental_delivery_zone_id' => $centralZone->id,
+                'apply_fuel_surcharge' => 1,
+                'extra_distance_km' => 4,
+                'additional_trips' => 1,
+                'crew_requirement' => 'technical_crew_selected',
+                'crew_quantity' => 2,
+                'crew_dispatch_enabled' => 1,
+                'crew_notes' => 'Arrive 4 hours prior to setup.',
+            ])
+            ->assertRedirect(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resA->id]));
+
+        $resA->refresh();
+        $this->assertTrue((bool) $resA->delivery_configured);
+        $this->assertSame('Central Province', $resA->delivery_zone_name);
+        $this->assertSame('28000.00', number_format((float) $resA->delivery_base_rate, 2, '.', ''));
+        $this->assertSame('1000.00', number_format((float) $resA->applied_fuel_surcharge, 2, '.', ''));
+        $this->assertSame('1000.00', number_format((float) $resA->applied_extra_distance_cost, 2, '.', ''));
+        $this->assertSame('5000.00', number_format((float) $resA->applied_additional_trip_cost, 2, '.', ''));
+        $this->assertSame('1000.00', number_format((float) $resA->applied_crew_charge, 2, '.', ''));
+        $this->assertSame('36000.00', number_format((float) $resA->delivery_total, 2, '.', ''));
+        $this->assertSame('436000.00', number_format((float) $resA->grand_total, 2, '.', ''));
+
+        // Res B remains completely unaffected (still unconfigured)
+        $this->assertFalse((bool) $resB->fresh()->delivery_configured);
+
+        // 4. Historical price preservation: changing default zone rate & settings does NOT change Res A's saved totals
+        $centralZone->update(['base_rate' => 55000]);
+        $settings->update(['fuel_surcharge' => 9999, 'crew_charge' => 9999]);
+
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resA->id]))
+            ->assertOk()
+            ->assertSee('LKR 28,000')
+            ->assertSee('LKR 36,000')
+            ->assertSee('LKR 436,000')
+            ->assertViewHas('selectedReservationDelivery', fn (array $d) => $d['base_rate'] === 28000.0
+                && $d['applied_fuel_surcharge'] === 1000.0
+                && $d['applied_crew_charge'] === 1000.0
+                && $d['delivery_total'] === 36000.0
+                && $d['grand_total'] === 436000.0);
+
+        // 5. Updating saved pricing on an already-confirmed reservation requires explicit confirmation
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.delivery.update', $resA), [
+                'rental_delivery_zone_id' => $colomboZone->id,
+                'apply_fuel_surcharge' => 0,
+                'extra_distance_km' => 0,
+                'additional_trips' => 0,
+                'crew_requirement' => 'technical_crew_selected',
+                'crew_quantity' => 0,
+                'crew_dispatch_enabled' => 0,
+            ])
+            ->assertSessionHasErrors('confirm_price_change');
+
+        // With explicit confirmation, update succeeds (8,000 base only -> grand total 408,000)
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.delivery.update', $resA), [
+                'rental_delivery_zone_id' => $colomboZone->id,
+                'apply_fuel_surcharge' => 0,
+                'extra_distance_km' => 0,
+                'additional_trips' => 0,
+                'crew_requirement' => 'technical_crew_selected',
+                'crew_quantity' => 0,
+                'crew_dispatch_enabled' => 0,
+                'confirm_price_change' => 1,
+            ])
+            ->assertRedirect(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resA->id]));
+
+        $resA->refresh();
+        $this->assertSame('8000.00', number_format((float) $resA->delivery_total, 2, '.', ''));
+        $this->assertSame('408000.00', number_format((float) $resA->grand_total, 2, '.', ''));
+
+        // 6. Editing equipment quantities updates grand_total automatically (3 sets * 100k * 2 days = 600,000 + 8,000 = 608,000)
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.update', $resA), [
+                'event_name' => 'Nuwara Eliya Hill Club Gala',
+                'venue' => 'Nuwara Eliya Hill Club',
+                'start_date' => $start,
+                'end_date' => $end,
+                'status' => 'confirmed',
+                'items' => [
+                    ['equipment_id' => $equipment->id, 'quantity' => 3],
+                ],
+            ])
+            ->assertRedirect(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resA->id]));
+
+        $this->assertSame('608000.00', number_format((float) $resA->fresh()->grand_total, 2, '.', ''));
+
+        // 7. Cancelled reservation retains historical totals & blocks delivery modification
+        $resA->update(['status' => 'cancelled']);
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.delivery.update', $resA), [
+                'rental_delivery_zone_id' => $centralZone->id,
+                'crew_requirement' => 'technical_crew_selected',
+                'confirm_price_change' => 1,
+            ])
+            ->assertSessionHasErrors('delivery');
+
+        $this->assertSame('608000.00', number_format((float) $resA->fresh()->grand_total, 2, '.', ''));
+    }
+
+    public function test_new_delivery_zone_sync_duplicate_prevention_inactive_handling_and_reservation_rate_overrides(): void
+    {
+        [$user, $vendor] = $this->makeVendor('rental.vendor@weddingsphere.lk', 'rental', 'Lanka Royal Marquee & Lighting Hire');
+        [$otherUser] = $this->makeVendor('unauth.sync@weddingsphere.lk', 'rental', 'Unauthorized Vendor');
+
+        $equipment = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Chiavari Chairs',
+            'sku' => 'SYN-CHR-01',
+            'category' => 'furniture',
+            'unit_label' => 'pcs',
+            'total_quantity' => 100,
+            'daily_rate' => 500,
+        ]);
+
+        $colombo = RentalDeliveryZone::create([
+            'vendor_id' => $vendor->id,
+            'service_area' => 'Colombo',
+            'base_rate' => 8000,
+            'included_service' => 'Standard metro delivery',
+            'is_active' => true,
+        ]);
+
+        $inactiveGalle = RentalDeliveryZone::create([
+            'vendor_id' => $vendor->id,
+            'service_area' => 'Galle',
+            'base_rate' => 22000,
+            'included_service' => 'Coastal haul',
+            'is_active' => false,
+        ]);
+
+        $start1 = now()->addDays(25)->toDateString();
+        $end1 = now()->addDays(26)->toDateString();
+        $start2 = now()->addDays(30)->toDateString();
+        $end2 = now()->addDays(31)->toDateString();
+
+        // 1. Create reservation with an existing active zone -> retrieves base_rate 8,000 automatically
+        // 20 pcs * 500 * 2 days = 20,000 equipment + 8,000 delivery = 28,000 grand total
+        $this->actingAs($user)
+            ->post(route('vendor.rental.reservations.store'), [
+                'event_name' => 'Colombo Existing Zone Wedding',
+                'venue' => 'Colombo Ballroom',
+                'start_date' => $start1,
+                'end_date' => $end1,
+                'status' => 'confirmed',
+                'rental_delivery_zone_id' => (string) $colombo->id,
+                'items' => [['equipment_id' => $equipment->id, 'quantity' => 20]],
+            ])
+            ->assertRedirect();
+
+        $resExisting = $vendor->rentalReservations()->where('event_name', 'Colombo Existing Zone Wedding')->firstOrFail();
+        $this->assertTrue((bool) $resExisting->delivery_configured);
+        $this->assertSame($colombo->id, $resExisting->rental_delivery_zone_id);
+        $this->assertSame('8000.00', number_format((float) $resExisting->delivery_base_rate, 2, '.', ''));
+        $this->assertSame('28000.00', number_format((float) $resExisting->grand_total, 2, '.', ''));
+
+        // 2. Create reservation with a BRAND NEW delivery location (with extra whitespace)
+        // Automatically creates Active zone "Kandy" in rental_delivery_zones and displays in Delivery Rates tab
+        $this->actingAs($user)
+            ->post(route('vendor.rental.reservations.store'), [
+                'event_name' => 'Kandy Peradeniya Reception',
+                'venue' => 'Peradeniya Royal Botanical Lawn',
+                'start_date' => $start2,
+                'end_date' => $end2,
+                'status' => 'pending',
+                'rental_delivery_zone_id' => '__new__',
+                'new_zone_service_area' => '   Kandy   ',
+                'new_zone_base_rate' => 20000,
+                'new_zone_included_service' => 'Hill-country delivery & unload',
+                'items' => [['equipment_id' => $equipment->id, 'quantity' => 10]],
+            ])
+            ->assertRedirect();
+
+        $kandyZone = $vendor->rentalDeliveryZones()->where('service_area', 'Kandy')->firstOrFail();
+        $this->assertTrue((bool) $kandyZone->is_active);
+        $this->assertSame('20000.00', number_format((float) $kandyZone->base_rate, 2, '.', ''));
+        $this->assertSame('Hill-country delivery & unload', $kandyZone->included_service);
+
+        $resNew = $vendor->rentalReservations()->where('event_name', 'Kandy Peradeniya Reception')->firstOrFail();
+        $this->assertSame($kandyZone->id, $resNew->rental_delivery_zone_id);
+        // 10 pcs * 500 * 2 days = 10,000 + 20,000 delivery = 30,000
+        $this->assertSame('30000.00', number_format((float) $resNew->grand_total, 2, '.', ''));
+
+        // Newly created zone immediately appears in Delivery Rates table
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'delivery']))
+            ->assertOk()
+            ->assertSee('Kandy')
+            ->assertSee('20,000')
+            ->assertSee('Hill-country delivery &amp; unload', false);
+
+        // 3. Reusing "KANDY" (case-insensitive) via __new__ on another reservation does NOT create duplicate
+        // AND per-reservation base rate / additional charges / crew charge override does NOT overwrite Kandy's 20,000 standard rate
+        $resThird = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-SYN-03',
+            'event_name' => 'Second Kandy Event',
+            'venue' => 'Kandy Lake Club',
+            'start_date' => now()->addDays(35)->toDateString(),
+            'end_date' => now()->addDays(35)->toDateString(),
+            'status' => 'pending',
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $resThird->id,
+            'rental_equipment_id' => $equipment->id,
+            'quantity' => 10,
+            'unit_rate' => 500,
+            'line_total' => 5000,
+        ]);
+
+        // 25,000 override base + 1,500 fuel + (10 km * 300 = 3,000) + (1 trip * 4,000 = 4,000) + 2,500 crew = 36,000 delivery
+        // Grand total = 5,000 + 36,000 = 41,000
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.delivery.update', $resThird), [
+                'rental_delivery_zone_id' => '__new__',
+                'new_zone_service_area' => 'kAnDy',
+                'new_zone_base_rate' => 25000,
+                'new_zone_included_service' => 'Custom night drop',
+                'apply_fuel_surcharge' => 1,
+                'fuel_surcharge_rate' => 1500,
+                'extra_distance_km' => 10,
+                'extra_distance_rate' => 300,
+                'additional_trips' => 1,
+                'additional_trip_rate' => 4000,
+                'crew_requirement' => 'full_setup_breakdown',
+                'crew_quantity' => 2,
+                'crew_dispatch_enabled' => 1,
+                'crew_charge_rate' => 2500,
+                'crew_notes' => 'Setup at 6am',
+            ])
+            ->assertRedirect(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $resThird->id]));
+
+        // Still ONLY 1 Kandy zone (no duplicate), and its standard catalog rate stayed 20,000!
+        $this->assertSame(1, $vendor->rentalDeliveryZones()->whereRaw('LOWER(service_area) = ?', ['kandy'])->count());
+        $this->assertSame('20000.00', number_format((float) $kandyZone->fresh()->base_rate, 2, '.', ''));
+
+        // Reservation 3 saved its own 25,000 base & 36,000 delivery & 41,000 grand total; Reservation 2 kept 20,000 / 30,000!
+        $resThird->refresh();
+        $this->assertSame($kandyZone->id, $resThird->rental_delivery_zone_id);
+        $this->assertSame('25000.00', number_format((float) $resThird->delivery_base_rate, 2, '.', ''));
+        $this->assertSame('36000.00', number_format((float) $resThird->delivery_total, 2, '.', ''));
+        $this->assertSame('41000.00', number_format((float) $resThird->grand_total, 2, '.', ''));
+        $this->assertSame('30000.00', number_format((float) $resNew->fresh()->grand_total, 2, '.', ''));
+
+        // 4. Inactive zone matching ("  GALLE ") is handled explicitly with validation error (no silent duplicate)
+        $this->actingAs($user)
+            ->put(route('vendor.rental.reservations.delivery.update', $resThird), [
+                'rental_delivery_zone_id' => '__new__',
+                'new_zone_service_area' => '  GALLE ',
+                'new_zone_base_rate' => 22000,
+                'new_zone_included_service' => 'Coastal haul',
+                'crew_requirement' => 'technical_crew_selected',
+            ])
+            ->assertSessionHasErrors('new_zone_service_area');
+
+        $this->assertSame(1, $vendor->rentalDeliveryZones()->whereRaw('LOWER(service_area) = ?', ['galle'])->count());
+        $this->assertFalse((bool) $inactiveGalle->fresh()->is_active);
+
+        // 5. Direct Delivery Rates tab duplicate check rejects "KANDY"
+        $this->actingAs($user)
+            ->post(route('vendor.rental.delivery-zones.store'), [
+                'service_area' => 'KANDY',
+                'base_rate' => 21000,
+                'included_service' => 'Duplicate attempt',
+                'is_active' => 1,
+            ])
+            ->assertSessionHasErrors('service_area');
+
+        // 6. Unauthorized vendor is blocked from saving reservation delivery or adding zones
+        $this->actingAs($otherUser)
+            ->put(route('vendor.rental.reservations.delivery.update', $resThird), [
+                'rental_delivery_zone_id' => '__new__',
+                'new_zone_service_area' => 'Matara',
+                'new_zone_base_rate' => 25000,
+                'new_zone_included_service' => 'Delivery',
+                'crew_requirement' => 'technical_crew_selected',
+            ])
+            ->assertForbidden();
     }
 
     /**
