@@ -10,6 +10,7 @@ use App\Http\Controllers\InvitationStudioController;
 use App\Http\Controllers\MyBookingsController;
 use App\Http\Controllers\MyWeddingsController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\WishlistController;
 use App\Http\Controllers\WorkspaceController;
@@ -33,8 +34,15 @@ use Illuminate\Support\Facades\Route;
 
 // ---- Couple dashboard pages ----
 Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(function () {
-    // Overview (Central Dashboard)
-    Route::get('/overview', [WorkspaceController::class, 'overview'])->name('overview');
+    // Overview (Central Dashboard — database-backed)
+    Route::get('/overview', [OverviewController::class, 'index'])->name('overview');
+    Route::post('/overview/tasks', [OverviewController::class, 'storeTask'])->name('overview.tasks.store');
+    Route::patch('/overview/tasks/{task}/toggle', [OverviewController::class, 'toggleTask'])
+        ->whereNumber('task')
+        ->name('overview.tasks.toggle');
+    Route::delete('/overview/tasks/{task}', [OverviewController::class, 'destroyTask'])
+        ->whereNumber('task')
+        ->name('overview.tasks.destroy');
     Route::redirect('/', '/workspace/overview');
 
     // My Weddings

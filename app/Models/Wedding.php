@@ -121,6 +121,11 @@ class Wedding extends Model
     }
 
     /**
+     * Planning checklist tasks linked to this wedding.
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(WeddingTask::class);
      * Vendor booking requests linked to this wedding.
      */
     public function bookings(): HasMany
