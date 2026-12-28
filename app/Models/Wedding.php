@@ -129,6 +129,22 @@ class Wedding extends Model
     }
 
     /**
+     * Vendor inquiries linked to this wedding.
+     */
+    public function vendorInquiries(): HasMany
+    {
+        return $this->hasMany(VendorInquiry::class);
+    }
+
+    /**
+     * Vendor directory searches recorded while planning this wedding.
+     */
+    public function vendorSearches(): HasMany
+    {
+        return $this->hasMany(VendorSearch::class);
+    }
+
+    /**
      * Vendor booking requests linked to this wedding.
      */
     public function bookings(): HasMany

@@ -35,6 +35,7 @@ class VendorInquiry extends Model
         'reference_code',
         'vendor_id',
         'user_id',
+        'wedding_id',
         'couple_name',
         'email',
         'phone',
@@ -71,6 +72,11 @@ class VendorInquiry extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function wedding(): BelongsTo
+    {
+        return $this->belongsTo(Wedding::class);
     }
 
     public function payouts(): HasMany
