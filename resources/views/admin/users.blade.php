@@ -85,7 +85,7 @@
     };
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ============ Breadcrumb + title ============ --}}
     <x-admin.page-header
@@ -99,6 +99,7 @@
         </x-slot:badge>
 
         <a href="{{ route('admin.users.export', $exportQuery) }}"
+           data-async-sync="export"
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="download" :size="14" class="text-muted" /> Export Users
         </a>
@@ -123,7 +124,7 @@
     @endif
 
     {{-- ============ Live summary cards ============ --}}
-    <section class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7" aria-label="User summary">
+    <section data-async-region="summary" data-async-links data-async-sync-form class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7" aria-label="User summary">
         @foreach ($summaryCards as $card)
             @php
                 $summaryQuery = match (true) {
@@ -146,7 +147,7 @@
     </section>
 
     {{-- ============ Account type tabs ============ --}}
-    <div class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Account type">
+    <div data-async-region="tabs" data-async-links data-async-sync-form class="mt-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Account type">
         @foreach ($typeTabs as [$key, $label, $count])
             @php
                 $tabQuery = array_filter(
@@ -164,12 +165,12 @@
     </div>
 
     {{-- ============ Search + filters ============ --}}
-    <form id="userFilters" method="GET" action="{{ route('admin.users') }}"
+    <form id="userFilters" method="GET" action="{{ route('admin.users') }}" data-async-form data-async-autosubmit
           class="mt-4 flex flex-col gap-2.5 rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(92,19,46,.06)] lg:flex-row lg:flex-wrap lg:items-center">
 
         <label class="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-[#f6f3ec] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10 lg:min-w-[180px]">
             <x-admin.icon name="search" :size="15" class="text-muted" />
-            <input id="userSearch" name="q" value="{{ $filters['q'] }}" type="search" placeholder="Search by name, email or phone..."
+            <input id="userSearch" name="q" value="{{ $filters['q'] }}" type="search" data-async-debounce="500" placeholder="Search by name, email or phone..."
                    class="min-w-0 flex-1 border-0 bg-transparent text-[12px] text-ink outline-none placeholder:text-muted-2">
         </label>
 
@@ -210,7 +211,7 @@
                        class="h-10 w-full rounded-lg bg-[#f6f3ec] pl-8 pr-2 text-[11px] font-medium text-ink outline-none transition hover:bg-[#f1ece3] focus:ring-[3px] focus:ring-wine/15">
             </label>
 
-            <a href="{{ route('admin.users') }}" id="userReset" aria-label="Reset filters" title="Reset filters"
+            <a href="{{ route('admin.users') }}" id="userReset" data-async-link data-async-reset aria-label="Reset filters" title="Reset filters"
                class="inline-flex size-10 items-center justify-center justify-self-start rounded-lg bg-[#f6f3ec] text-[#4a3a3f] transition hover:bg-[#f1ece3] hover:text-wine sm:justify-self-auto">
                 <x-admin.icon name="rotate" :size="15" />
             </a>
@@ -219,13 +220,13 @@
     </form>
 
     {{-- ============ Users table ============ --}}
-    <section class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="User accounts">
+    <section data-async-region="results" data-async-links class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="User accounts">
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
             <p class="text-[11px] font-semibold text-ink">
                 {{ $users->total() }} {{ $users->total() === 1 ? 'account' : 'accounts' }} found
             </p>
             @if ($hasActiveFilters)
-                <a href="{{ route('admin.users') }}" class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-wine transition hover:text-wine-dark">
+                <a href="{{ route('admin.users') }}" data-async-reset class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-wine transition hover:text-wine-dark">
                     <x-admin.icon name="rotate" :size="12" /> Clear filters
                 </a>
             @endif
@@ -350,7 +351,7 @@
                         {{ $hasActiveFilters ? 'Try a different search or reset the filters.' : 'Registered couple, vendor and admin accounts will appear here.' }}
                     </p>
                     @if ($hasActiveFilters)
-                        <a href="{{ route('admin.users') }}" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:bg-wine">
+                        <a href="{{ route('admin.users') }}" data-async-reset class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:bg-wine">
                             <x-admin.icon name="rotate" :size="12" /> Reset filters
                         </a>
                     @endif
@@ -453,22 +454,6 @@
 @push('scripts')
 <script>
 (function () {
-    var form = document.getElementById('userFilters');
-    if (form) {
-        form.querySelectorAll('select, input[type="date"]').forEach(function (control) {
-            control.addEventListener('change', function () { form.submit(); });
-        });
-
-        var search = document.getElementById('userSearch');
-        var searchTimer;
-        if (search) {
-            search.addEventListener('input', function () {
-                clearTimeout(searchTimer);
-                searchTimer = setTimeout(function () { form.submit(); }, 500);
-            });
-        }
-    }
-
     var dialog = document.getElementById('accountStatusDialog');
     if (!dialog) return;
 

@@ -70,7 +70,7 @@
     };
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ============ Breadcrumb + title ============ --}}
     <x-admin.page-header
@@ -84,20 +84,21 @@
         </x-slot:badge>
 
         <a href="{{ route('admin.couples.export', $exportQuery) }}"
+           data-async-sync="export"
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="download" :size="14" class="text-muted" /> Export Couples
         </a>
     </x-admin.page-header>
 
     @if (session('status'))
-        <div role="status" class="mt-3.5 flex items-start gap-2 rounded-xl bg-[#e4efe6] px-4 py-3 text-[11.5px] font-medium text-[#2f7544] ring-1 ring-[#c6dfcc]">
+        <div role="status" data-async-flash class="mt-3.5 flex items-start gap-2 rounded-xl bg-[#e4efe6] px-4 py-3 text-[11.5px] font-medium text-[#2f7544] ring-1 ring-[#c6dfcc]">
             <x-admin.icon name="circle-check" :size="15" class="mt-px shrink-0" />
             <span>{{ session('status') }}</span>
         </div>
     @endif
 
     @if ($errors->any())
-        <div role="alert" class="mt-3.5 rounded-xl bg-[#fde0e0] px-4 py-3 text-[11.5px] font-medium text-[#b3303f] ring-1 ring-[#f4c2c2]">
+        <div role="alert" data-async-flash class="mt-3.5 rounded-xl bg-[#fde0e0] px-4 py-3 text-[11.5px] font-medium text-[#b3303f] ring-1 ring-[#f4c2c2]">
             <p class="font-bold">The account status could not be changed.</p>
             <ul class="mt-1 list-disc space-y-0.5 pl-4">
                 @foreach ($errors->all() as $error)
@@ -108,7 +109,7 @@
     @endif
 
     {{-- ============ Live summary cards ============ --}}
-    <section class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6" aria-label="Couple summary">
+    <section data-async-region="summary" data-async-links class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6" aria-label="Couple summary">
         @foreach ($summaryCards as $card)
             @php
                 $summaryQuery = match ($card['key']) {
@@ -132,12 +133,12 @@
     </section>
 
     {{-- ============ Search + filters ============ --}}
-    <form id="coupleFilters" method="GET" action="{{ route('admin.couples') }}"
+    <form id="coupleFilters" method="GET" action="{{ route('admin.couples') }}" data-async-form data-async-autosubmit
           class="mt-4 flex flex-col gap-2.5 rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(92,19,46,.06)] lg:flex-row lg:flex-wrap lg:items-center">
 
         <label class="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-[#f6f3ec] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10 lg:min-w-[180px]">
             <x-admin.icon name="search" :size="15" class="text-muted" />
-            <input id="coupleSearch" name="q" value="{{ $filters['q'] }}" type="search" placeholder="Search by name, email or phone..."
+            <input id="coupleSearch" name="q" value="{{ $filters['q'] }}" type="search" data-async-debounce="500" placeholder="Search by name, email or phone..."
                    class="min-w-0 flex-1 border-0 bg-transparent text-[12px] text-ink outline-none placeholder:text-muted-2">
         </label>
 
@@ -175,7 +176,7 @@
                        class="h-10 w-full rounded-lg bg-[#f6f3ec] pl-8 pr-2 text-[11px] font-medium text-ink outline-none transition hover:bg-[#f1ece3] focus:ring-[3px] focus:ring-wine/15">
             </label>
 
-            <a href="{{ route('admin.couples') }}" id="coupleReset" aria-label="Reset filters" title="Reset filters"
+            <a href="{{ route('admin.couples') }}" id="coupleReset" data-async-link data-async-reset aria-label="Reset filters" title="Reset filters"
                class="inline-flex size-10 items-center justify-center justify-self-start rounded-lg bg-[#f6f3ec] text-[#4a3a3f] transition hover:bg-[#f1ece3] hover:text-wine sm:justify-self-auto">
                 <x-admin.icon name="rotate" :size="15" />
             </a>
@@ -184,13 +185,13 @@
     </form>
 
     {{-- ============ Couples table ============ --}}
-    <section class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Couple accounts">
+    <section data-async-region="results" data-async-links class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Couple accounts">
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
             <p class="text-[11px] font-semibold text-ink">
                 {{ $couples->total() }} {{ $couples->total() === 1 ? 'couple' : 'couples' }} found
             </p>
             @if ($hasActiveFilters)
-                <a href="{{ route('admin.couples') }}" class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-wine transition hover:text-wine-dark">
+                <a href="{{ route('admin.couples') }}" data-async-reset class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-wine transition hover:text-wine-dark">
                     <x-admin.icon name="rotate" :size="12" /> Clear filters
                 </a>
             @endif
@@ -320,7 +321,7 @@
                         {{ $hasActiveFilters ? 'Try a different search or reset the filters.' : 'Registered couple accounts will appear here.' }}
                     </p>
                     @if ($hasActiveFilters)
-                        <a href="{{ route('admin.couples') }}" class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:bg-wine">
+                        <a href="{{ route('admin.couples') }}" data-async-reset class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[10.5px] font-semibold text-white transition hover:bg-wine">
                             <x-admin.icon name="rotate" :size="12" /> Reset filters
                         </a>
                     @endif
@@ -380,25 +381,3 @@
 <x-admin.account-status-dialog />
 
 @endsection
-
-@push('scripts')
-<script>
-(function () {
-    var form = document.getElementById('coupleFilters');
-    if (form) {
-        form.querySelectorAll('select, input[type="date"]').forEach(function (control) {
-            control.addEventListener('change', function () { form.submit(); });
-        });
-
-        var search = document.getElementById('coupleSearch');
-        var searchTimer;
-        if (search) {
-            search.addEventListener('input', function () {
-                clearTimeout(searchTimer);
-                searchTimer = setTimeout(function () { form.submit(); }, 500);
-            });
-        }
-    }
-})();
-</script>
-@endpush

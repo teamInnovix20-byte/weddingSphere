@@ -47,7 +47,7 @@
     $today = \Illuminate\Support\Carbon::today();
 @endphp
 
-<div>
+<div data-admin-async>
     {{-- ============ Page header ============ --}}
     <x-admin.page-header
         crumb="Bookings Oversight"
@@ -59,13 +59,15 @@
             </span>
         </x-slot:badge>
         <a href="{{ route('admin.bookings.export', $exportQuery) }}"
+           data-async-sync="export"
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="download" :size="14" class="text-muted" /> Export CSV
         </a>
         <a href="{{ route('admin.bookings', ['tab' => 'flagged']) }}"
+           data-async-link
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#fde3e3] px-3.5 text-[11.5px] font-semibold text-[#9c2b2e] transition hover:bg-[#f9cfcf]">
             <x-admin.icon name="shield-alert" :size="14" /> Flagged
-            <span class="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#b3303f] px-1.5 py-px text-[9.5px] font-bold text-white">{{ $summary['flagged'] }}</span>
+            <span data-async-sync="flagged-badge" data-async-sync-text class="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#b3303f] px-1.5 py-px text-[9.5px] font-bold text-white">{{ $summary['flagged'] }}</span>
         </a>
         <a href="{{ route('admin.audit') }}"
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
@@ -74,25 +76,27 @@
     </x-admin.page-header>
 
     @if (session('status'))
-        <div role="status" class="mt-4 rounded-xl border border-[#cfe3d4] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
+        <div role="status" data-async-flash class="mt-4 rounded-xl border border-[#cfe3d4] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
             {{ session('status') }}
         </div>
     @endif
 
     @if ($errors->any())
-        <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
+        <div role="alert" data-async-flash class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
             {{ $errors->first() }}
         </div>
     @endif
 
-    @if (! empty($dateRangeError))
-        <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
-            {{ $dateRangeError }}
-        </div>
-    @endif
+    <div data-async-region="date-alert">
+        @if (! empty($dateRangeError))
+            <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
+                {{ $dateRangeError }}
+            </div>
+        @endif
+    </div>
 
     {{-- ============ 4 Live Summary Cards ============ --}}
-    <section class="mt-5 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Bookings summary">
+    <section data-async-region="kpis" class="mt-5 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Bookings summary">
         <article class="relative min-h-[118px] overflow-hidden rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
             <span class="pointer-events-none absolute -bottom-10 right-1 size-[110px] rounded-full bg-chip"></span>
             <p class="text-[9.5px] font-semibold uppercase tracking-[.08em] text-muted">Total Bookings</p>
@@ -164,7 +168,7 @@
     </section>
 
     {{-- ============ Status Tabs ============ --}}
-    <div class="mt-5 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    <div data-async-region="tabs" data-async-links class="mt-5 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
          role="tablist" aria-label="Booking status">
         @foreach ($tabs as [$key, $label, $count])
             @php
@@ -202,11 +206,13 @@
     </div>
 
     {{-- ============ Search & Filter Bar ============ --}}
-    <form method="GET" action="{{ route('admin.bookings') }}"
+    <form method="GET" action="{{ route('admin.bookings') }}" data-async-form
           class="mt-4 space-y-2.5 rounded-xl bg-white p-3.5 shadow-[0_1px_3px_rgba(92,19,46,.06)]">
-        @if ($filters['tab'] !== 'all')
-            <input type="hidden" name="tab" value="{{ $filters['tab'] }}">
-        @endif
+        <span data-async-region="tab-input" class="hidden">
+            @if ($filters['tab'] !== 'all')
+                <input type="hidden" name="tab" value="{{ $filters['tab'] }}">
+            @endif
+        </span>
 
         <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center">
             <label class="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-[#f6f3ec] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10">
@@ -301,18 +307,20 @@
                         class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[11.5px] font-semibold text-white transition hover:bg-wine">
                     Apply
                 </button>
-                @if ($hasActiveFilters || $filters['tab'] !== 'all')
-                    <a href="{{ route('admin.bookings') }}"
-                       class="inline-flex h-9 items-center gap-1 rounded-lg bg-[#f2ede5] px-3 text-[11px] font-semibold text-ink transition hover:bg-[#ebe4d9]">
-                        <x-admin.icon name="rotate" :size="12" class="text-muted" /> Reset
-                    </a>
-                @endif
+                <span data-async-region="reset-slot">
+                    @if ($hasActiveFilters || $filters['tab'] !== 'all')
+                        <a href="{{ route('admin.bookings') }}" data-async-link data-async-reset
+                           class="inline-flex h-9 items-center gap-1 rounded-lg bg-[#f2ede5] px-3 text-[11px] font-semibold text-ink transition hover:bg-[#ebe4d9]">
+                            <x-admin.icon name="rotate" :size="12" class="text-muted" /> Reset
+                        </a>
+                    @endif
+                </span>
             </div>
         </div>
     </form>
 
     {{-- ============ Bookings Table ============ --}}
-    <section class="mt-4 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Bookings table">
+    <section data-async-region="results" data-async-links class="mt-4 overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Bookings table">
         @if ($bookings->isEmpty())
             <div class="px-6 py-14 text-center">
                 <span class="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-chip text-wine">
@@ -329,7 +337,7 @@
                     <p class="mx-auto mt-1.5 max-w-[460px] text-[12px] leading-relaxed text-muted">
                         Try clearing your search query, switching status tabs, or broadening the ceremony date range.
                     </p>
-                    <a href="{{ route('admin.bookings') }}"
+                    <a href="{{ route('admin.bookings') }}" data-async-reset
                        class="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:bg-wine">
                         <x-admin.icon name="rotate" :size="13" /> Clear All Filters
                     </a>

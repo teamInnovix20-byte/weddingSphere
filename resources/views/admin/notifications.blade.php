@@ -24,7 +24,7 @@
     $readCount = $counts['all']['total'] - $counts['all']['unread'];
 @endphp
 
-<div class="space-y-5">
+<div class="space-y-5" data-admin-async>
     <x-admin.page-header
         crumb="Notifications"
         title="Notifications"
@@ -44,7 +44,7 @@
     </x-admin.page-header>
 
     @if (session('status'))
-        <div role="status" class="rounded-xl border border-[#cfe3d1] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
+        <div role="status" data-async-flash class="rounded-xl border border-[#cfe3d1] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
             {{ session('status') }}
         </div>
     @endif
@@ -85,7 +85,7 @@
 
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
         {{-- Feed --}}
-        <div class="space-y-4">
+        <div class="space-y-4" data-async-region="feed" data-async-links>
             <div class="flex flex-col justify-between gap-3 rounded-xl border border-line/70 bg-white px-4 py-3 lg:flex-row lg:items-center">
                 <div class="flex flex-wrap gap-2" aria-label="Notification categories">
                     @foreach ($visibleCategories as $tab)

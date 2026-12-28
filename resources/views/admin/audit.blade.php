@@ -75,7 +75,7 @@
     $number = fn (int|float|null $value): string => number_format((int) $value);
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ============ Breadcrumb + title + header actions ============ --}}
     <x-admin.page-header
@@ -101,6 +101,7 @@
             <div id="exportMenu" role="menu" hidden
                  class="absolute right-0 top-full z-30 mt-1.5 w-[250px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.18)] ring-1 ring-line/70">
                 <a role="menuitem" href="{{ route('admin.audit.export', $exportFilters) }}"
+                   data-async-sync="export-csv"
                    class="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-chip">
                     <x-admin.icon name="download" :size="13" class="mt-0.5 text-wine" />
                     <span><strong class="block text-[11px] font-semibold text-ink">CSV &mdash; current filtered view</strong><span class="block text-[9.5px] text-muted">Up to 500 matching records, oldest first</span></span>
@@ -161,13 +162,13 @@
     </section>
 
     {{-- ============ Search + filters (real GET form) ============ --}}
-    <form id="auditFilterForm" method="GET" action="{{ route('admin.audit') }}" role="search"
+    <form id="auditFilterForm" method="GET" action="{{ route('admin.audit') }}" role="search" data-async-form data-async-autosubmit
           class="mt-3.5 flex flex-col gap-1.5 rounded-xl bg-white p-1.5 shadow-[0_1px_3px_rgba(92,19,46,.06)] lg:flex-row lg:flex-wrap lg:items-center">
-        <input type="hidden" name="range" value="{{ $filters['range'] }}">
+        <input type="hidden" name="range" value="{{ $filters['range'] }}" data-async-sync="range-input">
 
         <label class="flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-chip-2 px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10 lg:min-w-[200px]">
             <x-admin.icon name="search" :size="14" class="text-muted" />
-            <input id="auditSearch" name="q" value="{{ $filters['q'] }}" type="search" autocomplete="off" aria-label="Search audit logs"
+            <input id="auditSearch" name="q" value="{{ $filters['q'] }}" type="search" data-async-debounce="300" autocomplete="off" aria-label="Search audit logs"
                    placeholder="Search audit logs by administrator, activity, IP address, or record..."
                    class="min-w-0 flex-1 border-0 bg-transparent text-[11px] text-ink outline-none placeholder:text-muted-2">
         </label>
@@ -208,10 +209,10 @@
                     <x-admin.icon name="calendar" :size="13" class="text-muted" />
                     <span class="shrink-0 font-medium text-muted">Date Range</span>
                     <span class="text-muted-2">&middot;</span>
-                    <span id="rangeLabel" class="min-w-0 flex-1 truncate">{{ $rangeLabels[$filters['range']] ?? 'Past 30 Days' }}</span>
+                    <span id="rangeLabel" data-async-sync="range-label" data-async-sync-text class="min-w-0 flex-1 truncate">{{ $rangeLabels[$filters['range']] ?? 'Past 30 Days' }}</span>
                     <x-admin.icon name="chevron-down" :size="11" class="text-muted" />
                 </button>
-                <ul id="rangeMenu" role="listbox" aria-label="Date range" hidden
+                <ul id="rangeMenu" role="listbox" aria-label="Date range" hidden data-async-region="range-menu" data-async-links
                     class="absolute right-0 top-full z-30 mt-1.5 w-[230px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.18)] ring-1 ring-line/70">
                     @foreach ($rangeLabels as $key => $label)
                         @php $rangeActive = $filters['range'] === $key; @endphp
@@ -228,7 +229,7 @@
                 </ul>
             </div>
 
-            <a id="fReset" href="{{ route('admin.audit') }}" aria-label="Reset filters" title="Reset filters"
+            <a id="fReset" href="{{ route('admin.audit') }}" data-async-link data-async-reset aria-label="Reset filters" title="Reset filters"
                class="inline-flex size-8 items-center justify-center justify-self-start rounded-lg bg-chip-2 text-[#4a3a3f] transition hover:bg-[#efdfdc] hover:text-wine active:rotate-180 sm:justify-self-auto">
                 <x-admin.icon name="rotate" :size="14" />
             </a>
@@ -236,7 +237,7 @@
     </form>
 
     {{-- ============ Audit records table ============ --}}
-    <section class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Audit log entries">
+    <section data-async-region="results" data-async-links class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Audit log entries">
         <div class="overflow-x-auto">
             <div class="xl:min-w-[1080px]">
 
@@ -513,7 +514,7 @@
             <h2 class="mt-1.5 text-[14.5px] font-semibold leading-tight text-ink">Quick Audit Filters</h2>
             <p class="mt-1 text-[10.5px] text-muted">Quickly find important security and administrative activities.</p>
 
-            <div class="mt-3 flex flex-wrap gap-2" id="presetList">
+            <div class="mt-3 flex flex-wrap gap-2" id="presetList" data-async-region="presets" data-async-links>
                 @foreach ($presets as $preset)
                     @php
                         $presetActive = $filters['q'] === $preset['params']['q']
@@ -567,38 +568,16 @@
     }
 
     /* ======================================================================
-       Filters: the form is a real GET request to admin.audit
+       Menus close cleanly after async updates
        ====================================================================== */
-    var filterForm = $('#auditFilterForm');
-    var searchInput = $('#auditSearch');
-    var searchTimer;
-
-    function submitFilters() {
-        if (!filterForm) return;
-        if (typeof filterForm.requestSubmit === 'function') {
-            filterForm.requestSubmit();
-        } else {
-            filterForm.submit();
-        }
-    }
-
-    if (searchInput) {
-        searchInput.addEventListener('input', function () {
-            clearTimeout(searchTimer);
-            searchTimer = setTimeout(submitFilters, 300);
-        });
-    }
-
-    ['fSeverity', 'fDomain', 'fActor'].forEach(function (id) {
-        var select = document.getElementById(id);
-        if (select) select.addEventListener('change', submitFilters);
-    });
-
-    /* ======================================================================
-       Range and export menus
-       ====================================================================== */
-    var rangeBtn = $('#rangeBtn'), rangeMenu = $('#rangeMenu');
+    var rangeBtn = $('#rangeBtn');
     var exportBtn = $('#exportBtn'), exportMenu = $('#exportMenu');
+
+    // The date-range menu lives inside a swappable async region, so resolve
+    // the current node instead of keeping a reference to a detached menu.
+    function getRangeMenu() {
+        return $('#rangeMenu');
+    }
 
     function setMenu(button, menu, open) {
         if (!button || !menu) return;
@@ -607,16 +586,23 @@
     }
 
     function closeMenus() {
-        setMenu(rangeBtn, rangeMenu, false);
+        setMenu(rangeBtn, getRangeMenu(), false);
         setMenu(exportBtn, exportMenu, false);
     }
 
-    if (rangeBtn && rangeMenu) {
+    document.addEventListener('admin:async:updated', function () {
+        closeMenus();
+        resetVerificationUi();
+    });
+
+    if (rangeBtn) {
         rangeBtn.addEventListener('click', function (event) {
             event.stopPropagation();
-            var open = rangeMenu.hidden;
+            var menu = getRangeMenu();
+            if (!menu) return;
+            var open = menu.hidden;
             closeMenus();
-            setMenu(rangeBtn, rangeMenu, open);
+            setMenu(rangeBtn, menu, open);
         });
     }
 
@@ -634,8 +620,9 @@
     }
 
     document.addEventListener('click', function (event) {
-        if (rangeBtn && rangeMenu && !rangeBtn.contains(event.target) && !rangeMenu.contains(event.target)) {
-            setMenu(rangeBtn, rangeMenu, false);
+        var menu = getRangeMenu();
+        if (rangeBtn && menu && !rangeBtn.contains(event.target) && !menu.contains(event.target)) {
+            setMenu(rangeBtn, menu, false);
         }
         if (exportBtn && exportMenu && !exportBtn.contains(event.target) && !exportMenu.contains(event.target)) {
             setMenu(exportBtn, exportMenu, false);
@@ -647,23 +634,19 @@
     });
 
     /* ======================================================================
-       Expand / collapse record details
+       Expand / collapse record details (delegated so async swaps work)
        ====================================================================== */
-    var rows = $('#auditRows');
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('#auditRows [data-expand]');
+        if (!button) return;
 
-    if (rows) {
-        rows.addEventListener('click', function (event) {
-            var button = event.target.closest('[data-expand]');
-            if (!button) return;
+        var open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
 
-            var open = button.getAttribute('aria-expanded') !== 'true';
-            button.setAttribute('aria-expanded', String(open));
-
-            var row = button.closest('[data-row]');
-            var panel = row ? row.querySelector('[data-detail]') : null;
-            if (panel) panel.hidden = !open;
-        });
-    }
+        var row = button.closest('[data-row]');
+        var panel = row ? row.querySelector('[data-detail]') : null;
+        if (panel) panel.hidden = !open;
+    });
 
     /* ======================================================================
        Hash-chain verification (real endpoint, no page-load work)
@@ -677,6 +660,8 @@
     var issuesEl = $('#verifyIssues');
     var checkedAtEl = $('#verifyCheckedAt');
     var detailEl = $('#verifyDetail');
+    var verifyController = null;
+    var verifyGeneration = 0;
 
     var badgeBase = 'inline-flex items-center gap-1 rounded-full px-2 py-[2px] text-[8.5px] font-bold ';
     var dotBase = 'inline-block size-[5px] rounded-full ';
@@ -737,6 +722,27 @@
         });
     }
 
+    function resetVerificationUi() {
+        verifyGeneration++;
+
+        if (verifyController) {
+            try { verifyController.abort(); } catch (e) { /* ignore */ }
+            verifyController = null;
+        }
+
+        if (verifyBtn) verifyBtn.disabled = false;
+        if (verifyLabel) verifyLabel.textContent = 'Verify Audit Integrity';
+
+        setVerifyState(
+            'idle',
+            'Not yet verified',
+            '\u2014',
+            'Not yet verified \u2014 no verification has been run on this page.'
+        );
+        if (checkedAtEl) checkedAtEl.textContent = '\u2014';
+        markRows(false, null);
+    }
+
     if (verifyBtn && verifyLabel) {
         verifyBtn.addEventListener('click', function () {
             if (verifyBtn.disabled) return;
@@ -744,19 +750,26 @@
             verifyBtn.disabled = true;
             verifyLabel.textContent = 'Verifying records\u2026';
 
+            var generation = verifyGeneration;
+            var controller = new AbortController();
+            verifyController = controller;
+
             fetch(verifyUrl, {
                 method: 'GET',
                 headers: {
                     'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                signal: controller.signal
             })
                 .then(function (response) {
+                    if (generation !== verifyGeneration) return undefined;
                     if (!response.ok) throw new Error('verification_unavailable');
                     return response.json();
                 })
                 .then(function (data) {
+                    if (generation !== verifyGeneration) return;
                     if (!data || typeof data !== 'object' || typeof data.valid !== 'boolean') {
                         throw new Error('malformed_response');
                     }
@@ -812,7 +825,9 @@
 
                     if (checkedAtEl) checkedAtEl.textContent = formatVerifiedAt(data.verified_at);
                 })
-                .catch(function () {
+                .catch(function (error) {
+                    if (generation !== verifyGeneration) return;
+                    if (error && error.name === 'AbortError') return;
                     // Never surface exception details or claim success; an
                     // unsuccessful attempt must not leave stale "Verified" rows.
                     setVerifyState(
@@ -826,6 +841,8 @@
                     toast('Audit integrity could not be verified right now. Please try again.');
                 })
                 .finally(function () {
+                    if (generation !== verifyGeneration) return;
+                    if (verifyController === controller) verifyController = null;
                     verifyBtn.disabled = false;
                     verifyLabel.textContent = 'Verify Audit Integrity';
                 });

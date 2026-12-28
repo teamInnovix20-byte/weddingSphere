@@ -39,7 +39,7 @@
     $openEditOnError = $errors->any() && old('_form_action') === 'edit';
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ============ Page header ============ --}}
     <x-admin.page-header
@@ -48,6 +48,7 @@
         description="Manage vendor classifications and categories across WeddingSphere.">
         <a href="{{ route('admin.categories.export', $exportQuery) }}"
            data-export-link
+           data-async-sync="export"
            data-export-base="{{ route('admin.categories.export') }}"
            class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f2ede5] px-3.5 text-[11.5px] font-semibold text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9]">
             <x-admin.icon name="download" :size="14" class="text-muted" /> Export CSV
@@ -58,14 +59,16 @@
         </button>
     </x-admin.page-header>
 
+    <div data-order-feedback-slot></div>
+
     @if (session('status'))
-        <div role="status" class="mt-4 rounded-xl border border-[#cfe3d4] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
+        <div role="status" data-async-flash class="mt-4 rounded-xl border border-[#cfe3d4] bg-[#e8efe9] px-4 py-3 text-[11.5px] font-medium text-[#2f7544]">
             {{ session('status') }}
         </div>
     @endif
 
     @if ($errors->any())
-        <div role="alert" class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
+        <div role="alert" data-async-flash class="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]">
             {{ $errors->first() }}
         </div>
     @endif
@@ -113,7 +116,7 @@
     </section>
 
     {{-- ============ Classification tabs ============ --}}
-    <div class="mt-5 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Category classification">
+    <div data-async-region="tabs" data-async-links class="mt-5 flex gap-1 overflow-x-auto rounded-xl bg-white p-2 shadow-[0_1px_3px_rgba(92,19,46,.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Category classification">
         @foreach ($tabs as [$key, $label, $count])
             @php
                 $tabQuery = array_filter([
@@ -136,15 +139,17 @@
     </div>
 
     {{-- ============ Search + filters ============ --}}
-    <form id="catFilters" method="GET" action="{{ route('admin.categories') }}"
+    <form id="catFilters" method="GET" action="{{ route('admin.categories') }}" data-async-form data-async-autosubmit
           class="mt-4 flex flex-col gap-2.5 rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(92,19,46,.06)] lg:flex-row lg:items-center">
-        @if ($filters['classification'] !== 'all')
-            <input type="hidden" name="classification" value="{{ $filters['classification'] }}">
-        @endif
+        <span data-async-region="classification-input" class="hidden">
+            @if ($filters['classification'] !== 'all')
+                <input type="hidden" name="classification" value="{{ $filters['classification'] }}">
+            @endif
+        </span>
 
         <label class="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-[#f6f3ec] px-3 transition focus-within:bg-white focus-within:ring-[3px] focus-within:ring-wine/10">
             <x-admin.icon name="search" :size="15" class="text-muted" />
-            <input id="catSearch" name="q" value="{{ $filters['q'] }}" type="search"
+            <input id="catSearch" name="q" value="{{ $filters['q'] }}" type="search" data-async-debounce="500"
                    placeholder="Search by category name, slug, or description..."
                    class="min-w-0 flex-1 border-0 bg-transparent text-[12px] text-ink outline-none placeholder:text-muted-2">
         </label>
@@ -170,7 +175,7 @@
                 <x-admin.icon name="list-filter" :size="14" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
             </div>
 
-            <a href="{{ route('admin.categories') }}" aria-label="Reset filters" title="Reset filters"
+            <a href="{{ route('admin.categories') }}" data-async-link data-async-reset aria-label="Reset filters" title="Reset filters"
                class="inline-flex size-10 items-center justify-center rounded-lg bg-[#f6f3ec] text-[#4a3a3f] transition hover:bg-[#f1ece3] hover:text-wine">
                 <x-admin.icon name="rotate" :size="15" />
             </a>
@@ -179,7 +184,7 @@
     </form>
 
     {{-- ============ Categories table ============ --}}
-    <section class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Vendor categories directory">
+    <section data-async-region="results" data-async-links class="mt-4 overflow-hidden rounded-2xl bg-bg-soft shadow-[0_1px_3px_rgba(92,19,46,.05)]" aria-label="Vendor categories directory">
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <p class="text-[11px] font-semibold text-ink">
                 {{ $categories->total() }} {{ $categories->total() === 1 ? 'category' : 'categories' }}
@@ -210,7 +215,7 @@
                             $clsStyle = $classificationStyles[$category->classification] ?? 'bg-chip text-muted';
                             $clsLabel = ucfirst($category->classification);
                         @endphp
-                        <tr class="transition-colors hover:bg-[#fffaf8]">
+                        <tr data-category-row="{{ $category->getKey() }}" data-sort-order="{{ $category->sort_order }}" class="transition-colors hover:bg-[#fffaf8]">
                             <td class="px-4 py-3.5">
                                 <div class="flex items-center gap-3">
                                     <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-chip text-wine">
@@ -240,8 +245,8 @@
                             </td>
                             <td class="px-4 py-3.5">
                                 <div class="flex items-center justify-center gap-1">
-                                    <span class="min-w-[28px] text-center text-[11px] font-medium text-muted">{{ $category->sort_order }}</span>
-                                    <form method="POST" action="{{ route('admin.categories.order.update', $category->getKey()) }}" class="inline">
+                                    <span data-category-order class="min-w-[28px] text-center text-[11px] font-medium text-muted">{{ $category->sort_order }}</span>
+                                    <form method="POST" action="{{ route('admin.categories.order.update', $category->getKey()) }}" data-async-order-form class="inline">
                                         @csrf
                                         <input type="hidden" name="direction" value="up">
                                         <button type="submit" aria-label="Move {{ $category->name }} up" title="Move up"
@@ -249,7 +254,7 @@
                                             <x-admin.icon name="arrow-up" :size="11" />
                                         </button>
                                     </form>
-                                    <form method="POST" action="{{ route('admin.categories.order.update', $category->getKey()) }}" class="inline">
+                                    <form method="POST" action="{{ route('admin.categories.order.update', $category->getKey()) }}" data-async-order-form class="inline">
                                         @csrf
                                         <input type="hidden" name="direction" value="down">
                                         <button type="submit" aria-label="Move {{ $category->name }} down" title="Move down"
@@ -569,29 +574,29 @@
         exportLink.setAttribute('href', qs ? base + '?' + qs : base);
     }
 
-    if (form) {
-        form.querySelectorAll('select').forEach(function (select) {
-            select.addEventListener('change', function () {
-                syncExportLink();
-                form.submit();
-            });
-        });
-
-        var search = document.getElementById('catSearch');
-        var timer;
-        if (search) {
-            search.addEventListener('input', function () {
-                syncExportLink();
-                clearTimeout(timer);
-                timer = setTimeout(function () { form.submit(); }, 500);
-            });
-            search.addEventListener('search', syncExportLink);
+    document.addEventListener('change', function (event) {
+        if (event.target && event.target.closest && event.target.closest('#catFilters')) {
+            syncExportLink();
         }
-    }
+    });
 
-    if (exportLink) {
-        exportLink.addEventListener('click', syncExportLink);
-    }
+    document.addEventListener('input', function (event) {
+        if (!event.target) return;
+        if (event.target.id === 'catSearch') syncExportLink();
+        if (event.target.id === 'createCatName') updateSlugPreview();
+    });
+
+    document.addEventListener('search', function (event) {
+        if (event.target && event.target.id === 'catSearch') syncExportLink();
+    });
+
+    document.addEventListener('click', function (event) {
+        if (event.target && event.target.closest && event.target.closest('[data-export-link]')) {
+            syncExportLink();
+        }
+    });
+
+    document.addEventListener('admin:async:updated', syncExportLink);
 
     // Live slug preview for Add Category
     var createName = document.getElementById('createCatName');
@@ -608,7 +613,6 @@
         slugPreview.textContent = slug || '—';
     }
     if (createName) {
-        createName.addEventListener('input', updateSlugPreview);
         updateSlugPreview();
     }
 
@@ -630,59 +634,57 @@
 
     var createDialog = document.getElementById('createCategoryDialog');
     wireBackdrop(createDialog);
-    document.querySelectorAll('[data-create-category-open]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            if (createDialog && !createDialog.open) createDialog.showModal();
-        });
+    document.addEventListener('click', function (event) {
+        var createBtn = event.target.closest && event.target.closest('[data-create-category-open]');
+        if (!createBtn || !createDialog) return;
+        if (!createDialog.open) createDialog.showModal();
     });
 
     var editDialog = document.getElementById('editCategoryDialog');
     wireBackdrop(editDialog);
-    document.querySelectorAll('[data-edit-category-open]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            if (!editDialog) return;
-            document.getElementById('editCategoryForm').setAttribute('action', btn.dataset.updateUrl || '#');
-            document.getElementById('editCatSlug').textContent = btn.dataset.slug || '—';
-            document.getElementById('editCatClassification').textContent = btn.dataset.classification || '—';
-            document.getElementById('editCatName').value = btn.dataset.name || '';
-            document.getElementById('editCatDescription').value = btn.dataset.description || '';
-            document.getElementById('editCatIcon').value = btn.dataset.icon || 'award';
-            document.getElementById('editCatOrder').value = btn.dataset.sortOrder || '0';
-            if (!editDialog.open) editDialog.showModal();
-        });
+    document.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-edit-category-open]');
+        if (!btn || !editDialog) return;
+        document.getElementById('editCategoryForm').setAttribute('action', btn.dataset.updateUrl || '#');
+        document.getElementById('editCatSlug').textContent = btn.dataset.slug || '—';
+        document.getElementById('editCatClassification').textContent = btn.dataset.classification || '—';
+        document.getElementById('editCatName').value = btn.dataset.name || '';
+        document.getElementById('editCatDescription').value = btn.dataset.description || '';
+        document.getElementById('editCatIcon').value = btn.dataset.icon || 'award';
+        document.getElementById('editCatOrder').value = btn.dataset.sortOrder || '0';
+        if (!editDialog.open) editDialog.showModal();
     });
 
     var statusDialog = document.getElementById('categoryStatusDialog');
     wireBackdrop(statusDialog);
-    document.querySelectorAll('[data-status-category-open]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            if (!statusDialog) return;
-            var target = btn.dataset.targetStatus;
-            var listings = Number(btn.dataset.listings || 0);
-            var name = btn.dataset.name || 'this category';
+    document.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-status-category-open]');
+        if (!btn || !statusDialog) return;
+        var target = btn.dataset.targetStatus;
+        var listings = Number(btn.dataset.listings || 0);
+        var name = btn.dataset.name || 'this category';
 
-            document.getElementById('categoryStatusForm').setAttribute('action', btn.dataset.statusUrl || '#');
-            document.getElementById('categoryStatusTarget').value = target;
-            document.getElementById('categoryStatusName').textContent = name;
+        document.getElementById('categoryStatusForm').setAttribute('action', btn.dataset.statusUrl || '#');
+        document.getElementById('categoryStatusTarget').value = target;
+        document.getElementById('categoryStatusName').textContent = name;
 
-            var titleEl = document.getElementById('categoryStatusDialog-title');
-            var impactEl = document.getElementById('categoryStatusImpact');
-            var submitBtn = document.getElementById('categoryStatusSubmit');
+        var titleEl = document.getElementById('categoryStatusDialog-title');
+        var impactEl = document.getElementById('categoryStatusImpact');
+        var submitBtn = document.getElementById('categoryStatusSubmit');
 
-            if (target === 'inactive') {
-                if (titleEl) titleEl.textContent = 'Deactivate category?';
-                impactEl.textContent = 'This removes "' + name + '" from new vendor selections. All ' + listings + ' existing vendor listing(s) and historical records remain intact and visible according to existing vendor rules.';
-                submitBtn.textContent = 'Deactivate Category';
-                submitBtn.className = 'inline-flex h-9 items-center justify-center rounded-lg bg-[#b3303f] px-4 text-[11.5px] font-semibold text-white transition hover:bg-[#992734]';
-            } else {
-                if (titleEl) titleEl.textContent = 'Activate category?';
-                impactEl.textContent = 'This makes "' + name + '" available again for new vendor onboarding and public category browsing.';
-                submitBtn.textContent = 'Activate Category';
-                submitBtn.className = 'inline-flex h-9 items-center justify-center rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:bg-wine';
-            }
+        if (target === 'inactive') {
+            if (titleEl) titleEl.textContent = 'Deactivate category?';
+            impactEl.textContent = 'This removes "' + name + '" from new vendor selections. All ' + listings + ' existing vendor listing(s) and historical records remain intact and visible according to existing vendor rules.';
+            submitBtn.textContent = 'Deactivate Category';
+            submitBtn.className = 'inline-flex h-9 items-center justify-center rounded-lg bg-[#b3303f] px-4 text-[11.5px] font-semibold text-white transition hover:bg-[#992734]';
+        } else {
+            if (titleEl) titleEl.textContent = 'Activate category?';
+            impactEl.textContent = 'This makes "' + name + '" available again for new vendor onboarding and public category browsing.';
+            submitBtn.textContent = 'Activate Category';
+            submitBtn.className = 'inline-flex h-9 items-center justify-center rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:bg-wine';
+        }
 
-            if (!statusDialog.open) statusDialog.showModal();
-        });
+        if (!statusDialog.open) statusDialog.showModal();
     });
 
     @if ($openCreateOnError)
