@@ -123,8 +123,8 @@ return [
             'icon' => 'receipt',
         ],
         'regulatory_ruling' => [
-            'label' => 'Admin Regulatory Rulings',
-            'short_label' => 'Regulatory Rulings',
+            'label' => 'Admin Regulatory Documents',
+            'short_label' => 'Regulatory Documents',
             'default_authority' => 'WeddingSphere Compliance Office',
             'icon' => 'scale',
         ],
@@ -173,52 +173,6 @@ return [
         'Sri Lanka Police Headquarters',
         'Inland Revenue Department (IRD)',
         'Local Municipal Council / Pradeshiya Sabha',
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | External Government Gateways (Integration Boundary Only)
-    |--------------------------------------------------------------------------
-    |
-    | None of these statutory APIs are configured in WeddingSphere yet.
-    | Setting real credentials/connector classes in a future release will
-    | allow individual gateways to report live configuration status without
-    | altering the Document Vault UI.
-    |
-    */
-    'government_gateways' => [
-        [
-            'key' => 'drc_eroc',
-            'name' => 'DRC Companies Act Portal (e-ROC)',
-            'description' => 'e-ROC business registration (PV / PB / GA) lookup interface',
-            'configured' => false,
-            'status' => 'not_configured',
-            'connector' => null,
-        ],
-        [
-            'key' => 'caa_drone',
-            'name' => 'Civil Aviation Authority Drone Registry',
-            'description' => 'Commercial drone operator & airspace authorization registry',
-            'configured' => false,
-            'status' => 'not_configured',
-            'connector' => null,
-        ],
-        [
-            'key' => 'ird_ramis',
-            'name' => 'Inland Revenue Department (RAMIS)',
-            'description' => 'TIN & WHT tax compliance verification endpoint',
-            'configured' => false,
-            'status' => 'not_configured',
-            'connector' => null,
-        ],
-        [
-            'key' => 'sltda_registry',
-            'name' => 'SLTDA Tourist Board Registry',
-            'description' => 'Registered hospitality venue & heritage estate directory',
-            'configured' => false,
-            'status' => 'not_configured',
-            'connector' => null,
-        ],
     ],
 
 ];

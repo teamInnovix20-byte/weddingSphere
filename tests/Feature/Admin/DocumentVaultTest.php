@@ -114,7 +114,7 @@ class DocumentVaultTest extends TestCase
         }
     }
 
-    public function test_empty_database_renders_honest_zero_kpis_empty_state_unconfigured_gateways_and_async_contract(): void
+    public function test_empty_database_renders_honest_zero_kpis_empty_state_and_async_contract(): void
     {
         $admin = $this->createAdmin();
 
@@ -124,8 +124,17 @@ class DocumentVaultTest extends TestCase
 
         $response->assertSee('Artisan Legal & Regulatory Document Vault');
         $response->assertSee('Your Document Vault is currently empty');
-        $response->assertSee('0 / 4');
-        $response->assertSee('Not Configured');
+        $response->assertSee('Admin Regulatory Documents');
+        $response->assertSee('Upload Admin Regulatory Documents');
+        $response->assertDontSee('Regulatory Rulings');
+        $response->assertDontSee('Upload Regulatory Ruling');
+        $response->assertDontSee('Government Gateway Status');
+        $response->assertDontSee('DRC Companies Act Portal (e-ROC)');
+        $response->assertDontSee('Civil Aviation Authority Drone Registry');
+        $response->assertDontSee('Inland Revenue Department (RAMIS)');
+        $response->assertDontSee('SLTDA Tourist Board Registry');
+        $response->assertDontSee('0 / 4');
+        $response->assertDontSee('gateways configured');
         $response->assertDontSee('Bulk Re-submission');
         $response->assertDontSee('Zero-Knowledge Proof');
         $response->assertDontSee('National Cloud Sub-ledger');
@@ -314,6 +323,34 @@ class DocumentVaultTest extends TestCase
         $this->assertNotNull($v2->archived_at);
         $this->assertTrue(Storage::disk('local')->exists($v2->path));
         $this->assertTrue(app(AuditLogger::class)->verifyChain()['valid']);
+    }
+
+    public function test_regulatory_ruling_category_key_renders_as_admin_regulatory_documents_and_uploads_work(): void
+    {
+        $admin = $this->createAdmin();
+        $file = UploadedFile::fake()->createWithContent('circular-2026.pdf', "%PDF-1.4\ncircular body");
+
+        $this->actingAs($admin)->post(route('admin.document-vault.store'), [
+            'title' => 'Official Circular 2026',
+            'category' => 'regulatory_ruling',
+            'classification' => 'internal',
+            'file' => $file,
+        ])->assertRedirect();
+
+        $doc = VaultDocument::query()->where('category', 'regulatory_ruling')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('admin.document-vault', ['category' => 'regulatory_ruling']))
+            ->assertOk()
+            ->assertSee('Official Circular 2026')
+            ->assertSee('Admin Regulatory Documents')
+            ->assertDontSee('Regulatory Rulings');
+
+        $this->actingAs($admin)
+            ->get(route('admin.document-vault.show', 'vault-'.$doc->id))
+            ->assertOk()
+            ->assertSee('Official Circular 2026')
+            ->assertSee('Admin Regulatory Documents');
     }
 
     public function test_vendor_application_documents_cannot_be_archived_or_replaced_via_vault(): void

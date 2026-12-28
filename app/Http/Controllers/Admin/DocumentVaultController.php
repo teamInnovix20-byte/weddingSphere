@@ -71,9 +71,6 @@ class DocumentVaultController extends Controller
             $this->queryParamsForPagination($filters),
         );
 
-        $gateways = config('document_vault.government_gateways', []);
-        $configuredGateways = collect($gateways)->where('configured', true)->count();
-
         $vendors = Vendor::query()
             ->select(['id', 'business_name', 'location'])
             ->orderBy('business_name')
@@ -102,9 +99,6 @@ class DocumentVaultController extends Controller
                 'superseded' => 'Superseded Versions',
                 'archived' => 'Archived (Admin Uploads)',
             ],
-            'gateways' => $gateways,
-            'configuredGatewaysCount' => $configuredGateways,
-            'totalGatewaysCount' => count($gateways),
             'vendors' => $vendors,
             'maxUploadMb' => (int) ceil(((int) config('document_vault.max_upload_kb', 10240)) / 1024),
             'zipMaxFiles' => (int) config('document_vault.zip_max_files', 50),

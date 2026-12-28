@@ -63,7 +63,7 @@
     <x-admin.page-header
         crumb="Integrity & Compliance / Document Vault"
         title="Artisan Legal & Regulatory Document Vault"
-        description="Centralized compliance repository aggregating vendor verification documents alongside Admin-managed regulatory rulings in private storage.">
+        description="Centralized compliance repository aggregating vendor verification documents alongside Admin-managed regulatory documents in private storage.">
         <a href="{{ route('admin.document-vault.export', $exportQuery) }}"
            data-export-link
            data-async-sync="export"
@@ -78,7 +78,7 @@
         </button>
         <button type="button" data-vault-upload-open
                 class="inline-flex h-9 items-center gap-2 rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-            <x-admin.icon name="circle-plus" :size="14" /> Upload Regulatory Ruling
+            <x-admin.icon name="circle-plus" :size="14" /> Upload Admin Regulatory Documents
         </button>
     </x-admin.page-header>
 
@@ -442,7 +442,7 @@
                                     @if ($hasActiveFilters)
                                         Try clearing the search term, switching category tabs, or resetting your filters.
                                     @else
-                                        Vendor verification documents uploaded during onboarding appear here automatically, or you can upload an Admin-managed regulatory ruling.
+                                        Vendor verification documents uploaded during onboarding appear here automatically, or you can upload an Admin regulatory document.
                                     @endif
                                 </p>
                                 <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -454,7 +454,7 @@
                                     @endif
                                     <button type="button" data-vault-upload-open
                                             class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine-dark px-4 text-[11.5px] font-semibold text-white transition hover:bg-wine">
-                                        <x-admin.icon name="circle-plus" :size="13" /> Upload Regulatory Ruling
+                                        <x-admin.icon name="circle-plus" :size="13" /> Upload Admin Regulatory Documents
                                     </button>
                                 </div>
                             </td>
@@ -497,8 +497,8 @@
         </div>
     </section>
 
-    {{-- ============ Bottom Panels: Expiry Engine + Government Gateway Boundary ============ --}}
-    <div class="mt-5 grid gap-4 xl:grid-cols-[1.25fr_1fr]">
+    {{-- ============ Bottom Panel: Expiry & Renewal Monitoring ============ --}}
+    <div class="mt-5">
 
         {{-- Expiry & Renewal Monitoring --}}
         <section data-async-region="expiry-panel" class="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Expiry and renewal monitoring">
@@ -560,51 +560,15 @@
                 </span>
             </div>
         </section>
-
-        {{-- Government Gateway Sync Status (Honest Integration Boundary) --}}
-        <section class="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Government gateway integration status">
-            <div class="flex items-start gap-2.5">
-                <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-gold-bg text-gold-ink">
-                    <x-admin.icon name="server" :size="16" />
-                </span>
-                <div>
-                    <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Government Gateway Status</h2>
-                    <p class="mt-0.5 text-[10.5px] text-muted">External statutory API connectors are not configured in this environment.</p>
-                </div>
-            </div>
-
-            <ul class="mt-4 space-y-2.5">
-                @foreach ($gateways as $gw)
-                    <li class="flex items-center justify-between gap-3 rounded-xl bg-bg-soft/70 px-3.5 py-2.5">
-                        <div class="min-w-0">
-                            <p class="truncate text-[11.5px] font-semibold text-ink">{{ $gw['name'] }}</p>
-                            <p class="truncate text-[10px] text-muted">{{ $gw['description'] }}</p>
-                        </div>
-                        <span class="shrink-0 rounded-full bg-chip px-2.5 py-0.5 text-[9.5px] font-bold text-muted">
-                            {{ ! empty($gw['configured']) ? 'Configured' : 'Not Configured' }}
-                        </span>
-                    </li>
-                @endforeach
-            </ul>
-
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-3 text-[10px] text-muted">
-                <span>
-                    <strong class="font-semibold text-ink">{{ $configuredGatewaysCount }} / {{ $totalGatewaysCount }}</strong> gateways configured
-                </span>
-                <a href="{{ route('admin.audit') }}" class="inline-flex items-center gap-1 font-semibold text-wine hover:text-wine-dark">
-                    View Audit Logs <x-admin.icon name="arrow-right" :size="11" />
-                </a>
-            </div>
-        </section>
     </div>
 
 </div>
 
-{{-- ============ Upload Regulatory Ruling Dialog ============ --}}
+{{-- ============ Upload Admin Regulatory Documents Dialog ============ --}}
 <x-admin.dialog
     id="vaultUploadDialog"
-    title="Upload Regulatory Document"
-    description="Files are stored privately on the local disk with generated UUID filenames and SHA-256 checksums. PDF, JPG, JPEG, or PNG up to {{ $maxUploadMb }} MB."
+    title="Upload Admin Regulatory Documents"
+    description="Store official government circulars, regulatory notices, compliance documents, and reference documents privately on the local disk with UUID filenames and SHA-256 checksums. PDF, JPG, JPEG, or PNG up to {{ $maxUploadMb }} MB."
     width="560">
     <x-slot:body>
         <form id="vaultUploadForm" method="POST" action="{{ route('admin.document-vault.store') }}" enctype="multipart/form-data" class="space-y-3">
