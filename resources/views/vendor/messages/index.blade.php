@@ -8,8 +8,8 @@
     <x-ws.page-header
         eyebrow="Client Conversations"
         title="Messages"
-        subtitle="Private one-to-one chats with couples who contacted your storefront. Booking inquiries stay on the Client Inquiries &amp; Chat page.">
-        <x-ws.btn variant="outline" href="{{ route('vendor.inquiries') }}" icon="clipboard-check">Client Inquiries &amp; Chat</x-ws.btn>
+        subtitle="Private one-to-one chats with couples who contacted your storefront. Booking inquiries stay on the Bookings &amp; Inquiries page.">
+        <x-ws.btn variant="outline" href="{{ route('vendor.bookings') }}" icon="clipboard-check">Bookings &amp; Inquiries</x-ws.btn>
     </x-ws.page-header>
 
     @if (session('status'))
@@ -82,8 +82,8 @@
                     <p class="mt-1 max-w-[360px] text-[12px] leading-relaxed text-muted">
                         Choose a chat from the list, or open a couple's inquiry and select <strong>Message couple</strong> to start a new conversation.
                     </p>
-                    <x-ws.btn variant="soft" class="mt-4" href="{{ route('vendor.inquiries') }}" icon="clipboard-check">
-                        View Client Inquiries
+                    <x-ws.btn variant="soft" class="mt-4" href="{{ route('vendor.bookings') }}" icon="clipboard-check">
+                        View Bookings &amp; Inquiries
                     </x-ws.btn>
                 </div>
             @endif

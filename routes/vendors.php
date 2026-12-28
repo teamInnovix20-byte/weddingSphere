@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\VendorRegistrationController;
 use App\Http\Controllers\ExploreVendorsController;
+use App\Http\Controllers\VendorBookingRequestController;
 use App\Http\Controllers\VendorChatController;
 use App\Http\Controllers\VendorDashboardController;
 use App\Http\Controllers\VendorInvoicesController;
@@ -188,3 +189,14 @@ Route::post('/vendor/applications/{application}/documents', [VendorDashboardCont
 Route::patch('/vendor/inquiries/{inquiry}', [VendorDashboardController::class, 'updateInquiry'])
     ->middleware('auth')
     ->name('vendor.inquiries.update');
+
+// Dedicated booking request approval & confirmation workflow
+Route::patch('/vendor/booking-requests/{booking:reference_code}/accept', [VendorBookingRequestController::class, 'accept'])
+    ->middleware('auth')
+    ->name('vendor.booking-requests.accept');
+Route::patch('/vendor/booking-requests/{booking:reference_code}/reject', [VendorBookingRequestController::class, 'reject'])
+    ->middleware('auth')
+    ->name('vendor.booking-requests.reject');
+Route::patch('/vendor/booking-requests/{booking:reference_code}/confirm', [VendorBookingRequestController::class, 'confirm'])
+    ->middleware('auth')
+    ->name('vendor.booking-requests.confirm');

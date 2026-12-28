@@ -38,8 +38,8 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <x-ws.btn variant="outline" size="md" href="{{ route('vendor.inquiries') }}" icon="message">
-                    Open Client Chat
+                <x-ws.btn variant="outline" size="md" href="{{ route('vendor.messages') }}" icon="message">
+                    Open Messages
                 </x-ws.btn>
                 <x-ws.btn variant="primary" size="md" href="{{ route('vendor.dashboard') }}#master-availability" icon="calendar">
                     View Master Calendar
@@ -47,6 +47,128 @@
             </div>
         </div>
     </x-ws.card>
+
+    {{-- Selected Inquiry Dossier (opened via ?inquiry=ID) --}}
+    @if ($selectedInquiry)
+        @php
+            $selBadge = match ($selectedInquiry->status) {
+                'confirmed' => ['label' => 'Confirmed & Date Locked', 'tone' => 'green'],
+                'declined' => ['label' => 'Declined', 'tone' => 'red'],
+                default => ['label' => 'Pending Decision', 'tone' => 'gold'],
+            };
+        @endphp
+        <x-ws.card class="p-6" id="inquiry-detail" aria-labelledby="selected-inquiry-heading">
+            <div class="flex flex-col justify-between gap-4 border-b border-line/70 pb-5 sm:flex-row sm:items-start">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 id="selected-inquiry-heading" class="font-serif text-[23px] font-bold text-ink">{{ $selectedInquiry->couple_name }}</h2>
+                        <span class="rounded bg-chip px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-wine-dark">
+                            {{ $selectedInquiry->reference_code ?: 'WS-INQ-#'.$selectedInquiry->id }}
+                        </span>
+                        <x-ws.badge :tone="$selBadge['tone']">{{ $selBadge['label'] }}</x-ws.badge>
+                    </div>
+                    <p class="mt-1 text-[12px] text-muted">
+                        Received {{ $selectedInquiry->created_at?->diffForHumans() ?? 'recently' }}
+                        @if ($ownedVendorsCount > 1 && $selectedInquiry->vendor)
+                            &bull; Storefront: <strong class="text-ink">{{ $selectedInquiry->vendor->business_name }}</strong>
+                        @endif
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($selectedInquiry->status !== 'confirmed')
+                        <form method="POST" action="{{ route('vendor.inquiries.update', $selectedInquiry) }}">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="confirmed">
+                            <button type="submit" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[12px] font-semibold text-white transition hover:bg-wine cursor-pointer">
+                                <x-ws.icon name="check" :size="13" /> Confirm &amp; Lock Date
+                            </button>
+                        </form>
+                    @endif
+
+                    @if ($selectedInquiry->status !== 'declined')
+                        <form method="POST" action="{{ route('vendor.inquiries.update', $selectedInquiry) }}">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="declined">
+                            <button type="submit" class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 text-[12px] font-semibold text-muted transition hover:border-[#b3303f]/40 hover:text-[#b3303f] cursor-pointer">
+                                Decline
+                            </button>
+                        </form>
+                    @endif
+
+                    <a href="{{ route('vendor.bookings', $statusFilter !== 'all' ? ['status' => $statusFilter] : []) }}"
+                       class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 text-[12px] font-semibold text-muted transition hover:border-wine/40 hover:text-wine-dark">
+                        Close
+                    </a>
+                </div>
+            </div>
+
+            <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="rounded-xl border border-line/70 bg-bg-soft/70 p-3.5">
+                    <span class="block text-[9.5px] font-bold uppercase tracking-[.08em] text-muted-2">Wedding Date</span>
+                    <strong class="mt-1 block text-[13px] font-semibold text-ink">
+                        {{ $selectedInquiry->wedding_date ? $selectedInquiry->wedding_date->format('D, M d, Y') : 'Flexible / TBD' }}
+                    </strong>
+                </div>
+                <div class="rounded-xl border border-line/70 bg-bg-soft/70 p-3.5">
+                    <span class="block text-[9.5px] font-bold uppercase tracking-[.08em] text-muted-2">Event Venue</span>
+                    <strong class="mt-1 block truncate text-[13px] font-semibold text-ink">
+                        {{ $selectedInquiry->event_venue ?: 'Not specified yet' }}
+                    </strong>
+                </div>
+                <div class="rounded-xl border border-line/70 bg-bg-soft/70 p-3.5">
+                    <span class="block text-[9.5px] font-bold uppercase tracking-[.08em] text-muted-2">Selected Package</span>
+                    <strong class="mt-1 block truncate text-[13px] font-semibold text-ink">
+                        {{ $selectedInquiry->package_name ?: ($selectedInquiry->package_tier ? $selectedInquiry->package_tier.' Package' : 'Custom Quote') }}
+                    </strong>
+                </div>
+                <div class="rounded-xl border border-line/70 bg-bg-soft/70 p-3.5">
+                    <span class="block text-[9.5px] font-bold uppercase tracking-[.08em] text-muted-2">Quoted Package Value</span>
+                    <strong class="mt-1 block text-[13px] font-bold text-wine-dark">
+                        {{ $selectedInquiry->package_price !== null ? 'LKR '.number_format((float) $selectedInquiry->package_price) : 'Custom' }}
+                    </strong>
+                </div>
+            </div>
+
+            <div class="mt-6 space-y-3">
+                <span class="block text-[10px] font-bold uppercase tracking-[.08em] text-muted-2">Client Message</span>
+                <div class="rounded-2xl rounded-tl-xs border border-line/80 bg-[#fffdfb] p-4 shadow-2xs">
+                    <p class="text-[13px] leading-relaxed text-ink whitespace-pre-line">{{ $selectedInquiry->message }}</p>
+                    <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-line/60 pt-2.5 text-[11px] text-muted">
+                        <span>Email: <strong class="text-ink">{{ $selectedInquiry->email }}</strong></span>
+                        <span>&bull; Phone / WhatsApp: <strong class="text-ink">{{ $selectedInquiry->phone }}</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/70 bg-bg-soft/75 p-4">
+                <div>
+                    <p class="text-[12.5px] font-semibold text-ink">Respond directly to {{ $selectedInquiry->couple_name }}</p>
+                    <p class="text-[11px] text-muted">Send a tailored quote follow-up, schedule a consultation call, or confirm ceremony logistics.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($selectedInquiry->user_id)
+                        <a href="{{ route('vendor.messages', ['couple' => $selectedInquiry->user_id, 'inquiry' => $selectedInquiry->id]) }}"
+                           data-chat-open-couple="{{ $selectedInquiry->user_id }}"
+                           data-chat-open-inquiry="{{ $selectedInquiry->id }}"
+                           class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine px-3.5 text-[12px] font-semibold text-white transition hover:bg-wine-hover">
+                            <x-ws.icon name="message" :size="14" /> Message couple
+                        </a>
+                    @endif
+                    <a href="mailto:{{ $selectedInquiry->email }}?subject={{ rawurlencode('WeddingSphere Inquiry '.($selectedInquiry->reference_code ?: 'WS-INQ-#'.$selectedInquiry->id).' — '.$vendor->business_name) }}"
+                       class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-wine-dark px-3.5 text-[12px] font-semibold text-white transition hover:bg-wine">
+                        <x-ws.icon name="mail" :size="14" /> Email Couple
+                    </a>
+                    <a href="tel:{{ preg_replace('/[^0-9+]/', '', (string) $selectedInquiry->phone) }}"
+                       class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 text-[12px] font-semibold text-ink transition hover:border-wine/40 hover:text-wine-dark">
+                        <x-ws.icon name="phone" :size="14" /> Call Client
+                    </a>
+                </div>
+            </div>
+        </x-ws.card>
+    @endif
 
     {{-- KPI Summary Row --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -197,10 +319,24 @@
                                         </form>
                                     @endif
 
-                                    <a href="{{ route('vendor.inquiries', ['inquiry' => $inquiry->id]) }}"
-                                       class="inline-flex h-8 items-center gap-1 rounded-lg bg-chip px-2.5 text-[11px] font-semibold text-wine-dark transition hover:bg-wine hover:text-white">
-                                        Message
+                                    <a href="{{ route('vendor.bookings', array_filter(['inquiry' => $inquiry->id, 'status' => $statusFilter !== 'all' ? $statusFilter : null])) }}#inquiry-detail"
+                                       class="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[11px] font-semibold text-muted transition hover:border-wine/40 hover:text-wine-dark">
+                                        Details
                                     </a>
+
+                                    @if ($inquiry->user_id)
+                                        <a href="{{ route('vendor.messages', ['couple' => $inquiry->user_id, 'inquiry' => $inquiry->id]) }}"
+                                           data-chat-open-couple="{{ $inquiry->user_id }}"
+                                           data-chat-open-inquiry="{{ $inquiry->id }}"
+                                           class="inline-flex h-8 items-center gap-1 rounded-lg bg-chip px-2.5 text-[11px] font-semibold text-wine-dark transition hover:bg-wine hover:text-white">
+                                            <x-ws.icon name="message" :size="12" /> Message couple
+                                        </a>
+                                    @else
+                                        <a href="mailto:{{ $inquiry->email }}?subject={{ rawurlencode('WeddingSphere Inquiry '.($inquiry->reference_code ?: 'WS-INQ-#'.$inquiry->id)) }}"
+                                           class="inline-flex h-8 items-center gap-1 rounded-lg bg-chip px-2.5 text-[11px] font-semibold text-wine-dark transition hover:bg-wine hover:text-white">
+                                            <x-ws.icon name="mail" :size="12" /> Email
+                                        </a>
+                                    @endif
                                 </div>
                             </div>
                         </div>

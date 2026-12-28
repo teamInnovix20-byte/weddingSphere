@@ -288,7 +288,7 @@ Couple-, vendor- and admin-side notifications share Laravel's built-in database 
 * **Not included yet** — email delivery, text/WhatsApp delivery, and genuine booking/payout notification triggers (blocked until the bookings and payouts modules are persisted; `system` alerts, preferences and artisan chat alerts are wired). New categories automatically light up their tab and are styled by the same tone maps.
 
 ### 3.6. Artisan Chat
-Private one-to-one messaging between a couple and an approved vendor storefront (separate from booking inquiries, which stay on the vendor's Client Inquiries & Chat page):
+Private one-to-one messaging between a couple and an approved vendor storefront (separate from booking requests and inquiries, which stay on the vendor's consolidated `/vendor/bookings` page; the legacy `/vendor/inquiries` URL redirects there with its `?inquiry=` selection):
 
 * **Tables** — `conversations` (unique `(couple_id, vendor_id)`, `couple_last_read_message_id`, `vendor_last_read_message_id`, `last_message_at`), `messages` (`conversation_id`, `sender_id`, nullable `body`) and `message_attachments` (`message_id`, `disk`, `path`, `original_name`, `mime_type`, `size`). Models: `Conversation`, `Message`, `MessageAttachment`; `User::conversations()` / `Vendor::conversations()` relations.
 * **Access & drafts** — `ConversationPolicy` and portal checks in `ManagesChatPortal` keep each thread scoped to its couple and the vendor owner; wrong portal roles get 403 and non-participants/other vendors get 404. Couples draft against any approved, publicly visible vendor slug; vendors draft only from a `VendorInquiry` owned by their storefront (`vendor_id`) and linked to a signed-in couple (`user_id`), optionally passing `inquiry`.

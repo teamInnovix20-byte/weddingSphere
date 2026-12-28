@@ -5,265 +5,170 @@
 
 @section('content')
 @php
-    try {
-        $bookingsUrl = route('workspace.bookings.index');
-        $paymentSuccessUrl = route('workspace.bookings.payment-success');
-        $invoicesUrl = route('workspace.bookings.invoices');
-    } catch (\Throwable $e) {
-        $bookingsUrl = '/workspace/bookings';
-        $paymentSuccessUrl = '/workspace/bookings/payment-success';
-        $invoicesUrl = '/workspace/bookings/invoices';
-    }
+    $currency = $booking?->currency ?: 'LKR';
+    $lkr = fn (float|int|string|null $n) => $currency.' '.number_format((float) ($n ?? 0));
 @endphp
 
-<div class="mx-auto max-w-[1400px] space-y-5" id="checkout-app"
-     data-checkout-app
-     data-bookings-url="{{ $bookingsUrl }}"
-     data-payment-success-url="{{ $paymentSuccessUrl }}"
-     data-invoices-url="{{ $invoicesUrl }}">
+<div class="mx-auto max-w-[1400px] space-y-5">
+    @if ($guardState !== null)
+        <x-ws.card class="mx-auto max-w-xl px-6 py-12 text-center">
+            <span class="mx-auto flex size-14 items-center justify-center rounded-full {{ $guardState === 'already_paid' ? 'bg-[#dcf3dc] text-[#1f5a2c]' : 'bg-[#fdeef0] text-[#9c2b2e]' }}">
+                <x-ws.icon :name="$guardState === 'already_paid' ? 'circle-check' : 'lock'" :size="24" />
+            </span>
 
-    {{-- Loading skeleton --}}
-    <div id="checkout-loading" class="space-y-5" aria-hidden="true">
-        <div class="animate-pulse rounded-2xl border border-line/70 bg-white p-6">
-            <div class="h-3 w-48 rounded bg-[#f3e7e4]"></div>
-            <div class="mt-4 h-8 w-2/3 rounded bg-[#f3e7e4]"></div>
-            <div class="mt-2 h-3 w-1/2 rounded bg-[#f3e7e4]"></div>
-        </div>
-        <div class="grid gap-5 xl:grid-cols-[minmax(0,420px)_1fr]">
-            <div class="h-72 animate-pulse rounded-2xl border border-line/70 bg-white"></div>
-            <div class="h-96 animate-pulse rounded-2xl border border-line/70 bg-white"></div>
-        </div>
-    </div>
+            @if ($guardState === 'not_found')
+                <h1 class="mt-4 font-serif text-[26px] font-semibold text-wine-dark">Booking Not Found</h1>
+                <p class="mt-2 text-[12.5px] text-muted">
+                    We could not find booking reference <b class="font-mono">{{ $ref ?: '—' }}</b> under your account.
+                </p>
+            @elseif ($guardState === 'pending')
+                <h1 class="mt-4 font-serif text-[26px] font-semibold text-wine-dark">Waiting for Vendor Approval</h1>
+                <p class="mt-2 text-[12.5px] text-muted">
+                    Payment is not available until the vendor accepts booking <b class="font-mono">{{ $booking->reference_code }}</b>.
+                </p>
+            @elseif ($guardState === 'rejected')
+                <h1 class="mt-4 font-serif text-[26px] font-semibold text-wine-dark">Booking Request Declined</h1>
+                <p class="mt-2 text-[12.5px] text-muted">
+                    This request was declined and cannot be paid.
+                    @if ($booking->rejection_reason)
+                        <br><b class="text-[#9c2b2e]">Reason:</b> {{ $booking->rejection_reason }}
+                    @endif
+                </p>
+            @elseif ($guardState === 'already_paid')
+                <h1 class="mt-4 font-serif text-[26px] font-semibold text-wine-dark">Deposit Already Recorded</h1>
+                <p class="mt-2 text-[12.5px] text-muted">
+                    The 20% deposit for <b class="font-mono">{{ $booking->reference_code }}</b> has already been recorded. Duplicate payments are blocked.
+                </p>
+            @else
+                <h1 class="mt-4 font-serif text-[26px] font-semibold text-wine-dark">Payment Unavailable</h1>
+                <p class="mt-2 text-[12.5px] text-muted">This booking is not currently eligible for deposit payment.</p>
+            @endif
 
-    {{-- Guard / blocked / not found state --}}
-    <div id="checkout-guard" class="hidden"></div>
-
-    {{-- Payment content (only for accepted unpaid bookings) --}}
-    <div id="checkout-content" class="hidden space-y-5">
+            <div class="mt-6 flex flex-wrap justify-center gap-2.5">
+                @if ($guardState === 'already_paid' && $booking?->depositPayment)
+                    <x-ws.btn variant="primary" icon="receipt" :href="route('workspace.bookings.payment-success', ['ref' => $booking->reference_code, 'txn' => $booking->depositPayment->transaction_reference])">
+                        View Receipt
+                    </x-ws.btn>
+                    <x-ws.btn variant="outline" :href="route('workspace.bookings.invoices', ['ref' => $booking->reference_code])">View Invoice</x-ws.btn>
+                @endif
+                <x-ws.btn :variant="$guardState === 'already_paid' ? 'soft' : 'primary'" :href="route('workspace.bookings.index')">Back to My Bookings</x-ws.btn>
+            </div>
+        </x-ws.card>
+    @else
+        {{-- Accepted unpaid booking checkout --}}
         <x-ws.card class="relative overflow-hidden bg-gradient-to-r from-white via-white to-[#fdf0d4] p-5 sm:p-6">
-            <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-                <div class="min-w-0">
-                    <p class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-2">
-                        <a href="{{ $bookingsUrl }}" class="hover:text-wine">My Bookings</a>
-                        <span>/</span>
-                        <span class="font-semibold text-wine" id="co-ref-breadcrumb">WS-BK-0000</span>
-                        <span>/</span>
-                        <span class="text-ink">Pay Deposit</span>
-                    </p>
-                    <x-ws.badge tone="gold" icon="shield-check" class="mt-2 normal-case">Demo payment · No real money is taken</x-ws.badge>
-                    <h1 class="mt-2 font-serif text-[27px] font-semibold leading-tight text-wine-dark sm:text-[32px]">Escrow Milestone 1: Reservation Deposit</h1>
+            <p class="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-2">
+                <a href="{{ route('workspace.bookings.index') }}" class="hover:text-wine">My Bookings</a>
+                <span>/</span>
+                <span class="font-mono font-semibold text-wine">{{ $booking->reference_code }}</span>
+                <span>/</span>
+                <span class="text-ink">Record Deposit</span>
+            </p>
+            <div class="mt-2 flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                <div>
+                    <x-ws.badge tone="gold" icon="shield-check" class="normal-case">Core workflow record · No real money is charged</x-ws.badge>
+                    <h1 class="mt-2 font-serif text-[27px] font-semibold leading-tight text-wine-dark sm:text-[32px]">Record Reservation Deposit (20%)</h1>
                     <p class="mt-1 text-[12px] text-muted">
-                        Couple: <b class="text-ink" id="co-customer">—</b> · Event: <b class="text-ink" id="co-event-heading">—</b> (<span id="co-date-heading">—</span>)
+                        Couple: <b class="text-ink">{{ $booking->customer_name }}</b> · Event: <b class="text-ink">{{ $booking->event_name }}</b> ({{ $booking->event_date?->format('M j, Y') }})
                     </p>
                 </div>
                 <div class="flex shrink-0 items-center gap-3 rounded-xl bg-[#fbf3f1] px-4 py-3">
                     <span class="flex size-9 items-center justify-center rounded-full bg-[#fdebc9] text-[#8a6410]"><x-ws.icon name="lock" :size="17" /></span>
                     <div>
-                        <p class="text-[9px] font-bold uppercase tracking-[.08em] text-muted">Deposit due now (20%)</p>
-                        <p class="font-serif text-[20px] font-semibold text-wine-dark" id="co-deposit-chip">—</p>
+                        <p class="text-[9px] font-bold uppercase tracking-[.08em] text-muted">Deposit Due (20%)</p>
+                        <p class="font-serif text-[22px] font-semibold text-wine-dark">{{ $lkr($booking->deposit_amount) }}</p>
                     </div>
                 </div>
             </div>
-            <ul class="mt-4 flex flex-col gap-2 rounded-lg bg-[#fbf3f1] px-4 py-2 text-[10.5px] text-muted sm:flex-row sm:items-center sm:gap-5">
-                <li class="inline-flex items-center gap-1.5 font-medium text-[#2f7544]"><x-ws.icon name="circle-check" :size="12" /> Booking accepted by the vendor</li>
-                <li class="inline-flex items-center gap-1.5"><x-ws.icon name="lock" :size="12" /> Payment amount matches My Bookings</li>
-                <li class="inline-flex items-center gap-1.5"><x-ws.icon name="shield-check" :size="12" /> Demo only · No real charge is made</li>
-            </ul>
         </x-ws.card>
 
-        <form id="checkout-form" class="grid items-start gap-5 xl:grid-cols-[minmax(0,420px)_1fr]" novalidate>
-            {{-- Left column --}}
-            <div class="space-y-5">
-                <x-ws.card class="p-4">
-                    <div class="flex gap-3">
-                        <div class="relative size-[72px] shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#b9803a] to-[#5c3a1a]">
-                            <span class="absolute inset-0 flex items-center justify-center font-serif text-[16px] font-semibold text-white/90" id="co-vendor-initials">WS</span>
-                            <img id="co-vendor-img" alt="" class="relative size-full object-cover">
-                        </div>
-                        <div class="min-w-0">
-                            <p class="text-[9px] font-bold uppercase tracking-[.08em] text-[#8a6410]" id="co-vendor-cat">Vendor</p>
-                            <h3 class="font-serif text-[16px] font-semibold leading-tight text-wine-dark" id="co-vendor-name">—</h3>
-                            <p class="text-[11px] text-muted" id="co-vendor-tagline">—</p>
-                        </div>
-                    </div>
-                    <div class="mt-3 rounded-lg bg-[#fbf3f1] p-3 text-[11px]">
-                        <div class="flex justify-between gap-3">
-                            <span><span class="text-muted">Selected package</span><br><b class="text-ink" id="co-package-name">—</b></span>
-                            <span class="shrink-0 text-right text-muted">Ref: <b class="font-mono text-wine" id="co-ref">—</b></span>
-                        </div>
-                        <div class="mt-2 flex flex-wrap gap-1.5" id="co-addons"></div>
-                    </div>
-                    <dl class="mt-3 grid gap-1.5 text-[11px] sm:grid-cols-2">
-                        <div class="rounded-lg border border-line/70 px-3 py-2">
-                            <dt class="inline-flex items-center gap-1.5 text-[10px] text-muted"><x-ws.icon name="calendar" :size="11" /> Wedding date</dt>
-                            <dd class="mt-0.5 font-semibold text-ink" id="co-date-detail">—</dd>
-                        </div>
-                        <div class="rounded-lg border border-line/70 px-3 py-2">
-                            <dt class="inline-flex items-center gap-1.5 text-[10px] text-muted"><x-ws.icon name="map-pin" :size="11" /> Venue</dt>
-                            <dd class="mt-0.5 font-semibold text-ink" id="co-venue">—</dd>
-                        </div>
-                    </dl>
-                </x-ws.card>
+        @if ($errors->any())
+            <div role="alert" class="rounded-xl border border-[#f2c6c9] bg-[#fdeef0] px-4 py-3 text-[12px] font-medium text-[#9c2b2e]">
+                {{ $errors->first() }}
+            </div>
+        @endif
 
-                <x-ws.card class="p-4 sm:p-5">
-                    <div class="flex items-start justify-between gap-2">
-                        <x-ws.section-title title="Payment Plan" sub="How the booking amount is split" />
-                        <x-ws.badge tone="green" class="normal-case">Accepted</x-ws.badge>
-                    </div>
-                    <div class="mt-4 space-y-2.5">
-                        <div class="rounded-xl border border-wine/15 bg-[#fff5f3] p-3.5">
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <x-ws.badge tone="wine" class="normal-case">Milestone 1 · Due Now</x-ws.badge>
-                                    <p class="mt-1.5 text-[13px] font-bold text-ink">Reservation deposit (20%)</p>
-                                </div>
-                                <p class="font-serif text-[17px] font-semibold text-wine-dark" id="co-deposit-amount">—</p>
-                            </div>
-                            <p class="mt-1 text-[10.5px] leading-relaxed text-muted">Paying this deposit confirms your booking with the vendor for the selected date.</p>
-                        </div>
-                        <div class="rounded-xl bg-[#fbf1ef] p-3.5">
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <x-ws.badge tone="gray" class="normal-case">Milestone 2 · Later</x-ws.badge>
-                                    <p class="mt-1.5 text-[13px] font-bold text-ink">Remaining balance (80%)</p>
-                                </div>
-                                <p class="font-serif text-[17px] font-semibold text-ink" id="co-balance-amount">—</p>
-                            </div>
-                            <p class="mt-1 text-[10.5px] leading-relaxed text-muted">Shown in your invoice and paid separately. It is not charged in this step.</p>
-                        </div>
-                    </div>
+        <form method="POST" action="{{ route('workspace.bookings.deposit.store', $booking) }}" class="grid items-start gap-5 xl:grid-cols-[minmax(0,420px)_1fr]">
+            @csrf
 
-                    <dl class="mt-3 space-y-1.5 rounded-xl bg-[#f6ebe8] p-4 text-[11.5px]">
-                        <div class="flex justify-between gap-3"><dt class="text-muted">Total booking amount</dt><dd class="font-semibold text-ink" id="co-total-amount">—</dd></div>
-                        <div class="flex justify-between gap-3"><dt class="text-muted">Balance due later</dt><dd class="font-semibold text-ink">− <span id="co-balance-detail">—</span></dd></div>
-                        <div class="flex justify-between gap-3"><dt class="text-[#2f7544]">Processing fee</dt><dd class="font-bold text-[#2f7544]">LKR 0 (waived)</dd></div>
-                        <div class="flex items-end justify-between gap-3 border-t border-line pt-3">
-                            <dt><span class="font-serif text-[16px] font-semibold text-wine-dark">Total payable now</span><br><span class="text-[9.5px] text-muted">Demo deposit payment</span></dt>
-                            <dd class="font-serif text-[26px] font-semibold text-wine-dark" id="co-payable-amount">—</dd>
-                        </div>
+            {{-- Left column summary --}}
+            <div class="space-y-4">
+                <x-ws.card class="p-5">
+                    <p class="text-[9.5px] font-bold uppercase tracking-[.08em] text-[#8a6410]">{{ $booking->vendor_category_snapshot }}</p>
+                    <h2 class="mt-1 font-serif text-[20px] font-semibold text-wine-dark">{{ $booking->vendor_name_snapshot }}</h2>
+                    <p class="mt-1 text-[12px] font-medium text-ink">{{ $booking->package_name_snapshot }}</p>
+                    <p class="mt-1 font-mono text-[11px] text-muted">Ref: {{ $booking->reference_code }}</p>
+
+                    <dl class="mt-4 space-y-2 border-t border-line/70 pt-3 text-[12px]">
+                        <div class="flex justify-between"><dt class="text-muted">Event Date</dt><dd class="font-semibold text-ink">{{ $booking->event_date?->format('M j, Y') }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-muted">Venue</dt><dd class="font-semibold text-ink">{{ $booking->venue_name }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-muted">Total Amount</dt><dd class="font-semibold text-ink">{{ $lkr($booking->total_amount) }}</dd></div>
+                        <div class="flex justify-between rounded-lg bg-[#fff5f3] px-3 py-2 font-bold text-wine-dark"><dt>Deposit Due Now (20%)</dt><dd>{{ $lkr($booking->deposit_amount) }}</dd></div>
+                        <div class="flex justify-between text-[11.5px]"><dt class="text-muted">Remaining Balance (80%)</dt><dd class="font-semibold text-ink">{{ $lkr($booking->balance_amount) }}</dd></div>
                     </dl>
                 </x-ws.card>
             </div>
 
-            {{-- Right column --}}
-            <div class="space-y-5">
-                <x-ws.card class="p-5 sm:p-6">
-                    <div class="flex items-start justify-between gap-3">
-                        <x-ws.section-title title="Choose Payment Method" sub="Pick how you would like to pay the deposit in this demo." />
-                        <span class="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-[#2f7544]"><x-ws.icon name="lock" :size="11" /> Demo checkout</span>
-                    </div>
+            {{-- Right column form --}}
+            <x-ws.card class="space-y-5 p-5 sm:p-6">
+                <x-ws.section-title title="Select Payment Method" sub="Core demo mode — no card numbers or CVV are ever collected or stored." />
 
-                    <div class="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment method" id="checkout-methods">
-                        <button type="button" role="radio" data-method="card" data-tag="Card" aria-checked="true"
-                                class="group rounded-xl border border-wine/25 bg-[#fff5f3] p-4 text-left ring-1 ring-wine/10 transition">
+                <div class="grid gap-3 sm:grid-cols-3">
+                    @foreach ($methods as $key => $m)
+                        <label class="cursor-pointer rounded-xl border border-line/80 bg-[#fbf1ef] p-4 transition has-[:checked]:border-wine has-[:checked]:bg-[#fff5f3] has-[:checked]:ring-1 has-[:checked]:ring-wine/20">
+                            <input type="radio" name="method" value="{{ $key }}" @checked(old('method', 'bank_transfer') === $key) class="sr-only">
                             <div class="flex items-start justify-between gap-2">
-                                <span class="flex size-8 items-center justify-center rounded-lg bg-wine-dark text-white"><x-ws.icon name="credit-card" :size="15" /></span>
-                                <span data-method-tag class="inline-flex items-center rounded-full bg-wine-dark px-2 py-[3px] text-[9.5px] font-bold uppercase text-white">Selected</span>
+                                <span class="flex size-8 items-center justify-center rounded-lg bg-wine-dark text-white"><x-ws.icon :name="$m['icon']" :size="15" /></span>
+                                <x-ws.badge tone="gray" class="normal-case">{{ $m['tag'] }}</x-ws.badge>
                             </div>
-                            <p class="mt-3 text-[13px] font-bold text-ink">Visa / Mastercard</p>
-                            <p class="text-[10.5px] leading-relaxed text-muted">Pay with a local or international card (simulated).</p>
-                            <p class="mt-2 flex flex-wrap gap-1.5"><x-ws.badge tone="outline" class="normal-case">Visa</x-ws.badge><x-ws.badge tone="outline" class="normal-case">Mastercard</x-ws.badge></p>
-                        </button>
-                        <button type="button" role="radio" data-method="ceft" data-tag="Bank" aria-checked="false"
-                                class="group rounded-xl border border-transparent bg-[#fbf1ef] p-4 text-left transition hover:border-wine/20">
-                            <div class="flex items-start justify-between gap-2">
-                                <span class="flex size-8 items-center justify-center rounded-lg bg-wine-dark text-white"><x-ws.icon name="landmark" :size="15" /></span>
-                                <span data-method-tag class="inline-flex items-center rounded-full bg-[#efe5e3] px-2 py-[3px] text-[9.5px] font-bold uppercase text-[#4a3a3f]">Bank</span>
-                            </div>
-                            <p class="mt-3 text-[13px] font-bold text-ink">Bank Transfer</p>
-                            <p class="text-[10.5px] leading-relaxed text-muted">Direct bank transfer using your booking reference (simulated).</p>
-                            <p class="mt-2 flex flex-wrap gap-1.5"><x-ws.badge tone="outline" class="normal-case">Local banks</x-ws.badge></p>
-                        </button>
-                        <button type="button" role="radio" data-method="qr" data-tag="QR" aria-checked="false"
-                                class="group rounded-xl border border-transparent bg-[#fbf1ef] p-4 text-left transition hover:border-wine/20">
-                            <div class="flex items-start justify-between gap-2">
-                                <span class="flex size-8 items-center justify-center rounded-lg bg-wine-dark text-white"><x-ws.icon name="qr-code" :size="15" /></span>
-                                <span data-method-tag class="inline-flex items-center rounded-full bg-[#efe5e3] px-2 py-[3px] text-[9.5px] font-bold uppercase text-[#4a3a3f]">QR</span>
-                            </div>
-                            <p class="mt-3 text-[13px] font-bold text-ink">QR Payment</p>
-                            <p class="text-[10.5px] leading-relaxed text-muted">Scan a QR code with a banking app (simulated).</p>
-                            <p class="mt-2 flex flex-wrap gap-1.5"><x-ws.badge tone="outline" class="normal-case">Mobile banking</x-ws.badge></p>
-                        </button>
-                        <button type="button" role="radio" data-method="intl" data-tag="Global" aria-checked="false"
-                                class="group rounded-xl border border-transparent bg-[#fbf1ef] p-4 text-left transition hover:border-wine/20">
-                            <div class="flex items-start justify-between gap-2">
-                                <span class="flex size-8 items-center justify-center rounded-lg bg-wine-dark text-white"><x-ws.icon name="globe" :size="15" /></span>
-                                <span data-method-tag class="inline-flex items-center rounded-full bg-[#efe5e3] px-2 py-[3px] text-[9.5px] font-bold uppercase text-[#4a3a3f]">Global</span>
-                            </div>
-                            <p class="mt-3 text-[13px] font-bold text-ink">International Card</p>
-                            <p class="text-[10.5px] leading-relaxed text-muted">Pay from overseas with currency conversion (simulated).</p>
-                            <p class="mt-2 flex flex-wrap gap-1.5"><x-ws.badge tone="outline" class="normal-case">Multi-currency</x-ws.badge></p>
-                        </button>
-                    </div>
+                            <p class="mt-3 text-[12.5px] font-bold text-ink">{{ $m['label'] }}</p>
+                            <p class="mt-1 text-[10.5px] leading-relaxed text-muted">{{ $m['sub'] }}</p>
+                        </label>
+                    @endforeach
+                </div>
 
-                    <div class="mt-4 flex items-start gap-3 rounded-xl bg-[#fdf1d6] p-4">
-                        <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#fbe3a8] text-[#8a6410]"><x-ws.icon name="shield" :size="15" /></span>
-                        <div>
-                            <p class="text-[12.5px] font-bold text-ink">This is a demo payment</p>
-                            <p class="text-[10.5px] leading-relaxed text-muted">No real card details are needed and no money is sent anywhere. Clicking confirm safely records the payment in this browser so you can see the full workflow.</p>
-                        </div>
-                    </div>
+                <div class="rounded-xl bg-[#fdf1d6] p-4 text-[11.5px] leading-relaxed text-[#7a5a14]">
+                    <b>Honest demo notice:</b> Online payment gateway integration is deferred. Submitting this form records your 20% deposit locally in the database so you can complete the confirmation, invoice, and vendor confirmation workflow. No real charge occurs.
+                </div>
 
-                    <div id="co-error-summary" role="alert" class="mt-4 hidden rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[11.5px] font-medium text-[#b3303f]"></div>
-
-                    <h3 class="mt-5 text-[13px] font-bold text-ink">Payer Details</h3>
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                        <div>
-                            <label for="co-payer-name" class="mb-1 block text-[10.5px] font-semibold text-muted">Full name <span class="text-[#c43d4b]">*</span></label>
-                            <input id="co-payer-name" type="text" autocomplete="name"
-                                   class="h-11 w-full rounded-lg bg-[#fbf1ef] px-3 text-[12.5px] font-medium text-ink outline-none focus:ring-2 focus:ring-wine/15">
-                            <p data-co-error="payerName" class="mt-1 hidden text-[10.5px] font-medium text-[#c43d4b]"></p>
-                        </div>
-                        <div>
-                            <label for="co-payer-email" class="mb-1 block text-[10.5px] font-semibold text-muted">Email for receipt <span class="text-[#c43d4b]">*</span></label>
-                            <input id="co-payer-email" type="email" autocomplete="email"
-                                   class="h-11 w-full rounded-lg bg-[#fbf1ef] px-3 text-[12.5px] font-medium text-ink outline-none focus:ring-2 focus:ring-wine/15">
-                            <p data-co-error="payerEmail" class="mt-1 hidden text-[10.5px] font-medium text-[#c43d4b]"></p>
-                        </div>
-                        <div>
-                            <label for="co-payer-phone" class="mb-1 block text-[10.5px] font-semibold text-muted">Phone number <span class="text-[#c43d4b]">*</span></label>
-                            <input id="co-payer-phone" type="tel" autocomplete="tel"
-                                   class="h-11 w-full rounded-lg bg-[#fbf1ef] px-3 text-[12.5px] font-medium text-ink outline-none focus:ring-2 focus:ring-wine/15">
-                            <p data-co-error="payerPhone" class="mt-1 hidden text-[10.5px] font-medium text-[#c43d4b]"></p>
-                        </div>
-                        <div>
-                            <label for="co-city" class="mb-1 block text-[10.5px] font-semibold text-muted">Billing city <span class="font-normal">(optional)</span></label>
-                            <input id="co-city" type="text" autocomplete="address-level2"
-                                   class="h-11 w-full rounded-lg bg-[#fbf1ef] px-3 text-[12.5px] font-medium text-ink outline-none focus:ring-2 focus:ring-wine/15">
-                        </div>
-                    </div>
-
-                    <label class="mt-4 flex cursor-pointer items-start gap-2.5 text-[11px] leading-relaxed text-muted">
-                        <input id="co-terms" type="checkbox" class="mt-0.5 size-4 shrink-0 accent-[#732f46]">
-                        <span>I confirm that I want to pay the deposit of <b class="text-ink" id="co-terms-amount">—</b> for booking <b class="text-ink" id="co-terms-ref">—</b>. I understand this is a simulated payment for this demo.</span>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="block text-[12px]">
+                        <span class="mb-1 block font-semibold text-ink">Payer Name *</span>
+                        <input name="payer_name" required value="{{ old('payer_name', $booking->customer_name) }}"
+                               class="h-11 w-full rounded-lg border border-line/70 bg-field px-3 outline-none focus:border-wine/40 focus:bg-white">
                     </label>
-                    <p data-co-error="terms" class="mt-1.5 hidden text-[10.5px] font-medium text-[#c43d4b]"></p>
+                    <label class="block text-[12px]">
+                        <span class="mb-1 block font-semibold text-ink">Email for Receipt *</span>
+                        <input name="payer_email" type="email" required value="{{ old('payer_email', $booking->customer_email) }}"
+                               class="h-11 w-full rounded-lg border border-line/70 bg-field px-3 outline-none focus:border-wine/40 focus:bg-white">
+                    </label>
+                    <label class="block text-[12px]">
+                        <span class="mb-1 block font-semibold text-ink">Phone Number *</span>
+                        <input name="payer_phone" required value="{{ old('payer_phone', $booking->customer_phone) }}"
+                               class="h-11 w-full rounded-lg border border-line/70 bg-field px-3 outline-none focus:border-wine/40 focus:bg-white">
+                    </label>
+                    <label class="block text-[12px]">
+                        <span class="mb-1 block font-semibold text-ink">Bank / Slip Reference (optional)</span>
+                        <input name="payer_reference" value="{{ old('payer_reference') }}" placeholder="e.g. CEFT-20261227"
+                               class="h-11 w-full rounded-lg border border-line/70 bg-field px-3 outline-none focus:border-wine/40 focus:bg-white">
+                    </label>
+                </div>
 
-                    <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-                        <button type="submit" id="co-pay-btn"
-                                class="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-wine-dark px-4 text-[13px] font-semibold text-white transition hover:bg-wine-hover hover:shadow-lg hover:shadow-wine/25 disabled:cursor-not-allowed disabled:opacity-60">
-                            <x-ws.icon name="lock" :size="14" /> <span id="co-pay-label">Confirm Payment</span>
-                        </button>
-                        <a href="{{ $bookingsUrl }}" class="flex h-12 items-center justify-center rounded-lg bg-chip-2 px-6 text-[13px] font-semibold text-ink transition hover:bg-[#efdfdc]">Cancel &amp; Return</a>
-                    </div>
-                </x-ws.card>
-            </div>
+                <label class="flex cursor-pointer items-start gap-2.5 text-[11.5px] text-muted">
+                    <input type="checkbox" name="terms_accepted" value="1" required class="mt-0.5 size-4 accent-wine-dark">
+                    <span>I confirm recording the deposit of <b class="text-ink">{{ $lkr($booking->deposit_amount) }}</b> for <b class="text-ink">{{ $booking->reference_code }}</b>. I understand no real payment gateway charge is performed in this core workflow.</span>
+                </label>
+
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <button type="submit" class="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-wine-dark px-4 text-[13px] font-semibold text-white transition hover:bg-wine-hover cursor-pointer">
+                        <x-ws.icon name="lock" :size="14" /> Confirm Deposit Record ({{ $lkr($booking->deposit_amount) }})
+                    </button>
+                    <a href="{{ route('workspace.bookings.index') }}" class="flex h-12 items-center justify-center rounded-lg bg-chip-2 px-6 text-[13px] font-semibold text-ink hover:bg-[#efdfdc]">
+                        Cancel &amp; Return
+                    </a>
+                </div>
+            </x-ws.card>
         </form>
-
-        <div class="grid gap-3 md:grid-cols-3">
-            <x-ws.card class="flex gap-3 p-4" hover>
-                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fbf1ef] text-wine"><x-ws.icon name="circle-check" :size="16" /></span>
-                <div><p class="text-[12.5px] font-bold text-ink">Booking already accepted</p><p class="text-[10.5px] leading-relaxed text-muted">Payment opens only after the vendor accepts your request.</p></div>
-            </x-ws.card>
-            <x-ws.card class="flex gap-3 p-4" hover>
-                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fbf1ef] text-wine"><x-ws.icon name="shield-check" :size="16" /></span>
-                <div><p class="text-[12.5px] font-bold text-ink">One payment only</p><p class="text-[10.5px] leading-relaxed text-muted">Once paid, the deposit button is replaced with your receipt and invoice.</p></div>
-            </x-ws.card>
-            <x-ws.card class="flex gap-3 p-4" hover>
-                <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fbf1ef] text-wine"><x-ws.icon name="receipt" :size="16" /></span>
-                <div><p class="text-[12.5px] font-bold text-ink">Records update together</p><p class="text-[10.5px] leading-relaxed text-muted">My Bookings, the confirmation page and invoices all use the same reference.</p></div>
-            </x-ws.card>
-        </div>
-    </div>
+    @endif
 </div>
 @endsection

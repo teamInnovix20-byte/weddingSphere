@@ -688,11 +688,15 @@ class ChatTest extends TestCase
             ->assertSee(route('vendor.messages.live'), false)
             ->assertSee(route('vendor.messages.start'), false);
 
-        // Vendor inquiries page links to a draft chat with the linked couple.
+        // Legacy inquiries URL redirects to the consolidated bookings page, where the inquiry dossier links to a draft chat.
         $this->actingAs($vendorOwner)
             ->get(route('vendor.inquiries', ['inquiry' => $inquiry->id]))
+            ->assertRedirect(route('vendor.bookings', ['inquiry' => $inquiry->id]));
+
+        $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['inquiry' => $inquiry->id]))
             ->assertOk()
-            ->assertSee('Client Inquiries &amp; Chat', false)
+            ->assertSee('Booking Requests &amp; Inquiries', false)
             ->assertSee('Message couple')
             ->assertSee('data-chat-open-couple="'.$couple->id.'"', false)
             ->assertSee('data-chat-open-inquiry="'.$inquiry->id.'"', false);

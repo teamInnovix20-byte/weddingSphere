@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\BookingOversightController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CoupleManagementController;
 use App\Http\Controllers\Admin\NotificationController;
@@ -111,6 +112,24 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::post('/admin/users/{user}/status', [UserManagementController::class, 'updateStatus'])
         ->whereNumber('user')
         ->name('admin.users.status.update');
+
+    // Bookings oversight: authoritative PR #61 bookings directory, dossier, invoice print, CSV export and private oversight controls.
+    Route::get('/admin/bookings', [BookingOversightController::class, 'index'])
+        ->name('admin.bookings');
+    Route::get('/admin/bookings/export', [BookingOversightController::class, 'export'])
+        ->name('admin.bookings.export');
+    Route::get('/admin/bookings/{booking:reference_code}', [BookingOversightController::class, 'show'])
+        ->name('admin.bookings.show');
+    Route::get('/admin/bookings/{booking:reference_code}/invoice', [BookingOversightController::class, 'printInvoice'])
+        ->name('admin.bookings.invoice');
+    Route::post('/admin/bookings/{booking:reference_code}/notes', [BookingOversightController::class, 'storeNote'])
+        ->name('admin.bookings.notes.store');
+    Route::post('/admin/bookings/{booking:reference_code}/flag', [BookingOversightController::class, 'flag'])
+        ->name('admin.bookings.flag');
+    Route::post('/admin/bookings/{booking:reference_code}/flag/resolve', [BookingOversightController::class, 'resolveFlag'])
+        ->name('admin.bookings.flag.resolve');
+    Route::post('/admin/bookings/{booking:reference_code}/cancel', [BookingOversightController::class, 'cancel'])
+        ->name('admin.bookings.cancel');
 
     // Audit ledger: real records, hash-chain verification and CSV export.
     Route::get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit');

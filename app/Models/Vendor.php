@@ -659,4 +659,12 @@ class Vendor extends Model
     {
         return $this->hasMany(VendorPayout::class);
     }
+
+    /**
+     * Couple booking requests directed to this vendor storefront.
+     */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Models\Booking;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorActivationCheck;
@@ -28,7 +29,7 @@ class AdminAuthorizationTest extends TestCase
     {
         $adminRoutes = $this->adminRoutes();
 
-        $this->assertCount(41, $adminRoutes);
+        $this->assertCount(49, $adminRoutes);
         $this->assertEqualsCanonicalizing([
             'admin.overview',
             'admin.analytics',
@@ -67,6 +68,14 @@ class AdminAuthorizationTest extends TestCase
             'admin.users.export',
             'admin.users.show',
             'admin.users.status.update',
+            'admin.bookings',
+            'admin.bookings.export',
+            'admin.bookings.show',
+            'admin.bookings.invoice',
+            'admin.bookings.notes.store',
+            'admin.bookings.flag',
+            'admin.bookings.flag.resolve',
+            'admin.bookings.cancel',
             'admin.audit',
             'admin.audit.verify',
             'admin.audit.export',
@@ -380,6 +389,30 @@ class AdminAuthorizationTest extends TestCase
             ],
         );
 
+        $booking = Booking::query()->create([
+            'reference_code' => 'WS-BK-2026-AUTH',
+            'user_id' => $couple->getKey(),
+            'vendor_id' => $vendor->getKey(),
+            'vendor_name_snapshot' => $vendor->business_name,
+            'vendor_category_snapshot' => 'Photography',
+            'package_name_snapshot' => 'Authorization Package',
+            'package_price_snapshot' => 100000,
+            'addons' => [],
+            'event_date' => now()->addMonths(2)->toDateString(),
+            'event_name' => 'Poruwa Ceremony',
+            'venue_name' => 'Colombo',
+            'customer_name' => $couple->name,
+            'customer_email' => $couple->email,
+            'customer_phone' => '+94 77 111 2222',
+            'addons_total' => 0,
+            'total_amount' => 100000,
+            'deposit_amount' => 20000,
+            'balance_amount' => 80000,
+            'currency' => 'LKR',
+            'status' => Booking::STATUS_PENDING_APPROVAL,
+            'payment_status' => Booking::PAYMENT_UNPAID,
+        ]);
+
         return [
             'admin' => $admin,
             'couple' => $couple,
@@ -392,6 +425,7 @@ class AdminAuthorizationTest extends TestCase
             'document' => $document->getKey(),
             'category' => $category->getKey(),
             'user' => $couple->getKey(),
+            'booking' => $booking->reference_code,
             'area' => array_key_first(VendorActivationCheck::AREAS),
             'notification' => (string) Str::uuid(),
         ];

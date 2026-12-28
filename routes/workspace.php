@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\GuestController;
@@ -106,11 +107,19 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     });
 
     Route::prefix('bookings')->name('bookings.')->group(function () {
-        Route::get('/', [MyBookingsController::class, 'index'])->name('index');
-        Route::get('/checkout', [WorkspaceController::class, 'checkout'])->name('checkout');
-        Route::get('/payment-success', [WorkspaceController::class, 'paymentSuccess'])->name('payment-success');
-        Route::get('/invoices', [WorkspaceController::class, 'invoices'])->name('invoices');
+        Route::get('/', [BookingController::class, 'index'])->name('index');
+        Route::get('/request', [BookingController::class, 'create'])->name('request');
+        Route::post('/', [BookingController::class, 'store'])->name('store');
+        Route::get('/checkout', [BookingController::class, 'checkout'])->name('checkout');
+        Route::get('/payment-success', [BookingController::class, 'paymentSuccess'])->name('payment-success');
+        Route::get('/invoices', [BookingController::class, 'invoices'])->name('invoices');
+        Route::get('/invoices/export', [BookingController::class, 'exportInvoices'])->name('invoices.export');
+        Route::get('/invoices/{payment:invoice_number}/print', [BookingController::class, 'printInvoice'])->name('invoices.print');
         Route::get('/review', [WorkspaceController::class, 'review'])->name('review');
+        Route::get('/{booking:reference_code}', [BookingController::class, 'show'])->name('show');
+        Route::post('/{booking:reference_code}/deposit', [BookingController::class, 'payDeposit'])->name('deposit.store');
+        Route::post('/{booking:reference_code}/dismiss-notice', [BookingController::class, 'dismissNotice'])->name('dismiss-notice');
+        Route::delete('/{booking:reference_code}', [BookingController::class, 'cancel'])->name('cancel');
     });
 
     Route::get('/messages', [ChatController::class, 'index'])->name('messages');

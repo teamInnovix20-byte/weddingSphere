@@ -464,10 +464,10 @@
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-2">
                                 <strong class="text-[12.5px] font-semibold text-ink">Client Messaging &amp; Reputation</strong>
-                                <a href="{{ route('vendor.inquiries') }}" class="text-[10.5px] font-semibold text-wine-dark hover:underline">Open Chat &rarr;</a>
+                                <a href="{{ route('vendor.messages') }}" class="text-[10.5px] font-semibold text-wine-dark hover:underline">Open Messages &rarr;</a>
                             </div>
                             <p class="mt-0.5 text-[11.5px] text-muted">
-                                {{ $inquiryStats['total'] }} total client inquiry thread(s) &bull; {{ number_format((float) $vendor->rating, 2) }}&#9733; rating ({{ $vendor->reviews_count }} reviews).
+                                {{ $inquiryStats['total'] }} total client inquiries &bull; {{ number_format((float) $vendor->rating, 2) }}&#9733; rating ({{ $vendor->reviews_count }} reviews).
                             </p>
                         </div>
                     </div>

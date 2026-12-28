@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Booking;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
 use App\Models\VendorInquiry;
@@ -12,6 +13,7 @@ use App\Services\VendorApplicationDocumentService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -186,9 +188,18 @@ class VendorDashboardController extends Controller
             ->limit(2)
             ->get();
 
+        $vendorBookingRequests = Booking::query()
+            ->with(['vendor:id,business_name,slug', 'depositPayment'])
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(30)
+            ->get();
+
         return view('vendor.dashboard', [
             'user' => $user,
             'vendor' => $vendor,
+            'vendorBookingRequests' => $vendorBookingRequests,
             'application' => $application,
             'latestDocument' => $latestDocument,
             'documentRequestNote' => $documentRequestNote,
@@ -569,6 +580,15 @@ class VendorDashboardController extends Controller
                 return $inq->package_price !== null ? round((float) $inq->package_price * 0.20, 2) : 0.0;
             });
 
+        $selectedId = $request->integer('inquiry');
+        $selectedInquiry = $selectedId > 0
+            ? VendorInquiry::query()
+                ->with('vendor:id,business_name,slug')
+                ->whereIn('vendor_id', $ownedVendorIds)
+                ->whereKey($selectedId)
+                ->first()
+            : null;
+
         $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
             ? $vendor->vendor_type
             : 'portfolio';
@@ -579,6 +599,7 @@ class VendorDashboardController extends Controller
             'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
             'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
             'inquiries' => $inquiries,
+            'selectedInquiry' => $selectedInquiry,
             'inquiryStats' => $inquiryStats,
             'ownedVendorsCount' => $ownedVendorIds->count(),
             'statusFilter' => $statusFilter,
@@ -588,47 +609,21 @@ class VendorDashboardController extends Controller
     }
 
     /**
-     * Render the dedicated Client Inquiries & Chat page.
+     * Legacy Client Inquiries & Chat URL: consolidated into Booking Requests & Inquiries
+     * (inquiries + booking approvals) while chat lives on the dedicated Messages page.
      */
-    public function clientInquiries(Request $request): View|RedirectResponse
+    public function clientInquiries(Request $request): RedirectResponse
     {
-        $user = $request->user();
-        $vendor = $user?->vendor;
-
-        if (! $vendor) {
+        if (! $request->user()?->vendor) {
             return redirect()->route('vendor.register');
         }
 
-        $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
-        $inquiryStats = $this->ownedInquiryStats($ownedVendorIds);
+        $inquiryId = $request->integer('inquiry');
 
-        $inquiries = VendorInquiry::query()
-            ->with('vendor:id,business_name,slug')
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->latest()
-            ->limit(50)
-            ->get();
-
-        $selectedId = $request->integer('inquiry');
-        $selectedInquiry = $selectedId > 0
-            ? ($inquiries->firstWhere('id', $selectedId) ?? $inquiries->first())
-            : $inquiries->first();
-
-        $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
-            ? $vendor->vendor_type
-            : 'portfolio';
-
-        return view('vendor.inquiries', [
-            'user' => $user,
-            'vendor' => $vendor,
-            'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
-            'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
-            'inquiries' => $inquiries,
-            'selectedInquiry' => $selectedInquiry,
-            'inquiryStats' => $inquiryStats,
-            'ownedVendorsCount' => $ownedVendorIds->count(),
-            'isPubliclyVisible' => $vendor->isPubliclyVisible(),
-        ]);
+        return redirect()->route('vendor.bookings', array_filter([
+            'inquiry' => $inquiryId > 0 ? $inquiryId : null,
+            'status' => $request->query('status'),
+        ]));
     }
 
     /**
@@ -681,7 +676,7 @@ class VendorDashboardController extends Controller
     /**
      * Compute aggregate inquiry counts for all storefronts owned by a vendor user.
      *
-     * @param  \Illuminate\Support\Collection<int, int>  $ownedVendorIds
+     * @param  Collection<int, int>  $ownedVendorIds
      * @return array{total: int, new: int, confirmed: int, declined: int}
      */
     private function ownedInquiryStats($ownedVendorIds): array
