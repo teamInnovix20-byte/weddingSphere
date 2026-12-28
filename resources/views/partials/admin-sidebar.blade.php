@@ -18,8 +18,8 @@
         ]],
         ['title' => 'Commerce & Transactions', 'items' => [
             ['label' => 'Bookings Oversight', 'icon' => 'calendar-check', 'route' => 'admin.bookings'],
-            ['label' => 'Payment Management', 'icon' => 'landmark', 'route' => null],
-            ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'route' => null],
+            ['label' => 'Payment Management', 'icon' => 'landmark', 'route' => 'admin.payments'],
+            ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'route' => 'admin.invoices-payouts'],
         ]],
         ['title' => 'Integrity & Compliance', 'items' => [
             ['label' => 'Reviews & Reports', 'icon' => 'message-alert', 'route' => null, 'badge' => '3', 'badgeTone' => 'red'],

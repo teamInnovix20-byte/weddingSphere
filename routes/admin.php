@@ -5,7 +5,9 @@ use App\Http\Controllers\Admin\BookingOversightController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CoupleManagementController;
 use App\Http\Controllers\Admin\DocumentVaultController;
+use App\Http\Controllers\Admin\InvoicesPayoutsController;
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\PaymentManagementController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
 use App\Http\Controllers\Admin\VendorApplicationController;
@@ -131,6 +133,33 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
         ->name('admin.bookings.flag.resolve');
     Route::post('/admin/bookings/{booking:reference_code}/cancel', [BookingOversightController::class, 'cancel'])
         ->name('admin.bookings.cancel');
+
+    // Payment Management: read-only ledger of recorded PR #61 booking deposit payments.
+    Route::get('/admin/payments', [PaymentManagementController::class, 'index'])
+        ->name('admin.payments');
+    Route::get('/admin/payments/export', [PaymentManagementController::class, 'exportCsv'])
+        ->name('admin.payments.export');
+    Route::get('/admin/payments/{payment:transaction_reference}', [PaymentManagementController::class, 'show'])
+        ->name('admin.payments.show');
+
+    // Tax Invoices & Payouts: separate Admin destination for account VAT invoices and vendor payout records.
+    Route::get('/admin/invoices-payouts', [InvoicesPayoutsController::class, 'index'])
+        ->name('admin.invoices-payouts');
+    Route::get('/admin/invoices-payouts/invoices/export', [InvoicesPayoutsController::class, 'exportInvoices'])
+        ->name('admin.invoices-payouts.invoices.export');
+    Route::get('/admin/invoices-payouts/invoices/{invoice:number}', [InvoicesPayoutsController::class, 'showInvoice'])
+        ->name('admin.invoices-payouts.invoices.show');
+    Route::get('/admin/invoices-payouts/invoices/{invoice:number}/download', [InvoicesPayoutsController::class, 'downloadInvoice'])
+        ->name('admin.invoices-payouts.invoices.download');
+    Route::post('/admin/invoices-payouts/billing-profiles/{user}/vat-verify', [InvoicesPayoutsController::class, 'updateVatVerification'])
+        ->whereNumber('user')
+        ->name('admin.invoices-payouts.vat-verify');
+    Route::get('/admin/invoices-payouts/payouts/export', [InvoicesPayoutsController::class, 'exportPayouts'])
+        ->name('admin.invoices-payouts.payouts.export');
+    Route::get('/admin/invoices-payouts/payouts/{payout:payout_reference}', [InvoicesPayoutsController::class, 'showPayout'])
+        ->name('admin.invoices-payouts.payouts.show');
+    Route::post('/admin/invoices-payouts/payouts/{payout:payout_reference}/settle', [InvoicesPayoutsController::class, 'recordSettlement'])
+        ->name('admin.invoices-payouts.payouts.settle');
 
     // Document Vault: hybrid compliance repository reusing existing private files alongside Admin-managed uploads.
     Route::get('/admin/document-vault', [DocumentVaultController::class, 'index'])
