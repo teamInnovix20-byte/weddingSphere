@@ -26,6 +26,7 @@
         : strtoupper(mb_substr($displayName, 0, 2));
 
     $isAuthorizedRentalVendor = \App\Http\Middleware\EnsureAuthorizedRentalVendor::isAuthorized($authUser);
+    $isAuthorizedServiceVendor = \App\Http\Middleware\EnsureAuthorizedServiceVendor::isAuthorized($authUser);
 
     $navItems = [
         ['name' => 'Overview / Dashboard',        'icon' => 'layout-grid',   'url' => $link('vendor.dashboard'), 'route' => 'vendor.dashboard'],
@@ -33,7 +34,9 @@
         ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.calendar'), 'route' => 'vendor.calendar*'],
     ];
 
-    if ($vendorType === 'service') {
+    if ($isAuthorizedServiceVendor) {
+        $navItems[] = ['name' => 'Services & Roster', 'icon' => 'music', 'url' => $link('vendor.services'), 'route' => 'vendor.services*'];
+    } elseif ($vendorType === 'service') {
         $navItems[] = ['name' => 'Services & Equipment', 'icon' => 'music', 'url' => $link('vendor.dashboard').'#vendor-modules', 'route' => null];
     } elseif ($vendorType === 'portfolio') {
         $navItems[] = ['name' => 'Portfolio & Gallery', 'icon' => 'images', 'url' => $link('vendor.portfolio'), 'route' => 'vendor.portfolio*'];

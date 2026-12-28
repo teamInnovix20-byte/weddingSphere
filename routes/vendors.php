@@ -9,6 +9,7 @@ use App\Http\Controllers\VendorInvoicesController;
 use App\Http\Controllers\VendorNotificationController;
 use App\Http\Controllers\VendorPackageController;
 use App\Http\Controllers\VendorRentalInventoryController;
+use App\Http\Controllers\VendorServiceRosterController;
 use Illuminate\Support\Facades\Route;
 
 // Public vendor directory & interactive endpoints
@@ -139,6 +140,39 @@ Route::middleware(['auth', 'rental.vendor'])->group(function (): void {
 
     Route::put('/vendor/rental/delivery-settings', [VendorRentalInventoryController::class, 'updateDeliverySettings'])->name('vendor.rental.delivery-settings.update');
     Route::post('/vendor/rental/delivery-estimate', [VendorRentalInventoryController::class, 'estimateDelivery'])->name('vendor.rental.delivery-estimate');
+});
+
+// Service & Roster Management module — restricted server-side to service.vendor@weddingsphere.lk
+Route::middleware(['auth', 'service.vendor'])->group(function (): void {
+    Route::get('/vendor/services', [VendorServiceRosterController::class, 'index'])->name('vendor.services');
+    Route::get('/vendor/services/export-rider', [VendorServiceRosterController::class, 'exportTechnicalRider'])->name('vendor.services.export-rider');
+
+    Route::post('/vendor/services/packages', [VendorServiceRosterController::class, 'storePackage'])->name('vendor.services.packages.store');
+    Route::put('/vendor/services/packages/{package}', [VendorServiceRosterController::class, 'updatePackage'])->name('vendor.services.packages.update');
+    Route::patch('/vendor/services/packages/{package}/status', [VendorServiceRosterController::class, 'updatePackageStatus'])->name('vendor.services.packages.status');
+    Route::patch('/vendor/services/packages/{package}/setlist', [VendorServiceRosterController::class, 'updatePackageSetlist'])->name('vendor.services.packages.setlist');
+    Route::patch('/vendor/services/packages/{package}/restore', [VendorServiceRosterController::class, 'restorePackage'])->name('vendor.services.packages.restore');
+    Route::delete('/vendor/services/packages/{package}', [VendorServiceRosterController::class, 'destroyPackage'])->name('vendor.services.packages.destroy');
+
+    Route::post('/vendor/services/roster', [VendorServiceRosterController::class, 'storeRosterMember'])->name('vendor.services.roster.store');
+    Route::put('/vendor/services/roster/{member}', [VendorServiceRosterController::class, 'updateRosterMember'])->name('vendor.services.roster.update');
+    Route::patch('/vendor/services/roster/{member}/availability', [VendorServiceRosterController::class, 'updateRosterAvailability'])->name('vendor.services.roster.availability');
+    Route::patch('/vendor/services/roster/{member}/restore', [VendorServiceRosterController::class, 'restoreRosterMember'])->name('vendor.services.roster.restore');
+    Route::delete('/vendor/services/roster/{member}', [VendorServiceRosterController::class, 'destroyRosterMember'])->name('vendor.services.roster.destroy');
+
+    Route::post('/vendor/services/assignments', [VendorServiceRosterController::class, 'storeEventAssignment'])->name('vendor.services.assignments.store');
+    Route::put('/vendor/services/assignments/{assignment}', [VendorServiceRosterController::class, 'updateEventAssignment'])->name('vendor.services.assignments.update');
+    Route::patch('/vendor/services/assignments/{assignment}/status', [VendorServiceRosterController::class, 'updateEventAssignmentStatus'])->name('vendor.services.assignments.status');
+    Route::post('/vendor/services/performers/{eventPerformer}/replace', [VendorServiceRosterController::class, 'replaceEventPerformer'])->name('vendor.services.performers.replace');
+
+    Route::put('/vendor/services/technical-requirements', [VendorServiceRosterController::class, 'saveTechnicalRequirement'])->name('vendor.services.technical.save');
+    Route::post('/vendor/services/audio-channels', [VendorServiceRosterController::class, 'storeAudioChannel'])->name('vendor.services.audio.store');
+    Route::put('/vendor/services/audio-channels/{channel}', [VendorServiceRosterController::class, 'updateAudioChannel'])->name('vendor.services.audio.update');
+    Route::delete('/vendor/services/audio-channels/{channel}', [VendorServiceRosterController::class, 'destroyAudioChannel'])->name('vendor.services.audio.destroy');
+
+    Route::post('/vendor/services/schedules', [VendorServiceRosterController::class, 'storeScheduleCue'])->name('vendor.services.schedules.store');
+    Route::put('/vendor/services/schedules/{schedule}', [VendorServiceRosterController::class, 'updateScheduleCue'])->name('vendor.services.schedules.update');
+    Route::delete('/vendor/services/schedules/{schedule}', [VendorServiceRosterController::class, 'destroyScheduleCue'])->name('vendor.services.schedules.destroy');
 });
 Route::get('/vendor/portfolio', [VendorDashboardController::class, 'portfolio'])
     ->middleware('auth')
