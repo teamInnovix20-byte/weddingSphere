@@ -134,7 +134,7 @@ class VendorRentalInventoryController extends Controller
 
         $invSearch = trim((string) $request->query('q', ''));
         $invCategory = (string) $request->query('category', 'all');
-        $invStatus = (string) $request->query('status', 'all');
+        $invStatus = $this->normalizeInventoryStatus((string) $request->query('status', 'all'));
         $invSort = (string) $request->query('sort', 'name_asc');
         $invView = (string) $request->query('view', 'list');
         $showArchived = $request->boolean('show_archived');
@@ -716,6 +716,196 @@ class VendorRentalInventoryController extends Controller
     }
 
     /**
+     * Return a monthly per-day reservation & maintenance calendar for a single vendor-owned equipment item.
+     */
+    public function equipmentCalendar(Request $request, RentalEquipment $equipment): JsonResponse
+    {
+        $vendor = $this->resolveVendor($request);
+        abort_unless((int) $equipment->vendor_id === (int) $vendor->id, 403);
+
+        $rawMonth = trim((string) $request->query('month', ''));
+        try {
+            $calendarMonth = preg_match('/^\d{4}-\d{2}$/', $rawMonth)
+                ? Carbon::createFromFormat('Y-m-d', $rawMonth.'-01')->startOfMonth()
+                : now()->startOfMonth();
+        } catch (\Throwable) {
+            $calendarMonth = now()->startOfMonth();
+        }
+
+        $monthStart = $calendarMonth->copy()->startOfMonth()->toDateString();
+        $monthEnd = $calendarMonth->copy()->endOfMonth()->toDateString();
+        $now = now();
+        $today = $now->toDateString();
+
+        // Active confirmed reservations & non-expired pending holds overlapping this month for this equipment
+        $reservationItems = RentalReservationItem::query()
+            ->with(['reservation:id,vendor_id,booking_reference,event_name,client_name,venue,start_date,end_date,status,hold_expires_at'])
+            ->where('rental_equipment_id', $equipment->id)
+            ->whereHas('reservation', function ($q) use ($vendor, $monthStart, $monthEnd, $now): void {
+                $q->where('vendor_id', $vendor->id)
+                    ->whereDate('start_date', '<=', $monthEnd)
+                    ->whereDate('end_date', '>=', $monthStart)
+                    ->where(function ($statusQuery) use ($now): void {
+                        $statusQuery->where('status', 'confirmed')
+                            ->orWhere(function ($pendingQuery) use ($now): void {
+                                $pendingQuery->where('status', 'pending')
+                                    ->where(function ($expQuery) use ($now): void {
+                                        $expQuery->whereNull('hold_expires_at')
+                                            ->orWhere('hold_expires_at', '>', $now);
+                                    });
+                            });
+                    });
+            })
+            ->get();
+
+        // Active scheduled / in-progress maintenance logs overlapping this month for this equipment
+        $maintenanceLogs = RentalMaintenanceLog::query()
+            ->where('vendor_id', $vendor->id)
+            ->where('rental_equipment_id', $equipment->id)
+            ->whereIn('status', ['scheduled', 'in_progress'])
+            ->whereDate('start_date', '<=', $monthEnd)
+            ->whereDate('end_date', '>=', $monthStart)
+            ->orderBy('start_date')
+            ->get();
+
+        $totalQty = max(0, (int) $equipment->total_quantity);
+        $daysInMonth = $calendarMonth->daysInMonth;
+        $days = [];
+
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $dateObj = $calendarMonth->copy()->day($day);
+            $dateStr = $dateObj->toDateString();
+
+            $confirmedQty = 0;
+            $pendingQty = 0;
+            $logMaintQty = 0;
+            $events = [];
+
+            foreach ($reservationItems as $item) {
+                $res = $item->reservation;
+                if (! $res || ! $res->start_date || ! $res->end_date) {
+                    continue;
+                }
+                if ($res->start_date->toDateString() <= $dateStr && $res->end_date->toDateString() >= $dateStr) {
+                    $qty = (int) $item->quantity;
+                    if ($res->status === 'confirmed') {
+                        $confirmedQty += $qty;
+                    } else {
+                        $pendingQty += $qty;
+                    }
+                    $events[] = [
+                        'type' => $res->status === 'confirmed' ? 'confirmed' : 'pending',
+                        'title' => $res->event_name,
+                        'subtitle' => $res->client_name ?: ($res->venue ?: $res->booking_reference),
+                        'booking_reference' => $res->booking_reference,
+                        'venue' => $res->venue,
+                        'quantity' => $qty,
+                        'status_label' => $res->status === 'confirmed' ? 'Confirmed' : 'Pending Hold',
+                        'date_range' => $res->start_date->equalTo($res->end_date)
+                            ? $res->start_date->format('d M Y')
+                            : $res->start_date->format('d M').' – '.$res->end_date->format('d M Y'),
+                        'url' => route('vendor.rental', ['tab' => 'reservations', 'reservation' => $res->id]),
+                    ];
+                }
+            }
+
+            foreach ($maintenanceLogs as $log) {
+                if (! $log->start_date || ! $log->end_date) {
+                    continue;
+                }
+                if ($log->start_date->toDateString() <= $dateStr && $log->end_date->toDateString() >= $dateStr) {
+                    $qty = (int) $log->quantity;
+                    $logMaintQty += $qty;
+                    $events[] = [
+                        'type' => 'maintenance',
+                        'title' => $log->typeLabel(),
+                        'subtitle' => $log->notes ?: 'Scheduled equipment maintenance',
+                        'booking_reference' => null,
+                        'venue' => null,
+                        'quantity' => $qty,
+                        'status_label' => $log->status === 'in_progress' ? 'In Maintenance' : 'Scheduled Maint.',
+                        'date_range' => $log->start_date->equalTo($log->end_date)
+                            ? $log->start_date->format('d M Y')
+                            : $log->start_date->format('d M').' – '.$log->end_date->format('d M Y'),
+                        'url' => null,
+                    ];
+                }
+            }
+
+            if ($logMaintQty > 0) {
+                $maintQty = min($totalQty, $logMaintQty);
+            } elseif ($dateStr === $today && (int) $equipment->maintenance_quantity > 0) {
+                $maintQty = min($totalQty, (int) $equipment->maintenance_quantity);
+                $events[] = [
+                    'type' => 'maintenance',
+                    'title' => 'Depot Maintenance',
+                    'subtitle' => 'Marked under maintenance in inventory',
+                    'booking_reference' => null,
+                    'venue' => null,
+                    'quantity' => $maintQty,
+                    'status_label' => 'Maintenance',
+                    'date_range' => $dateObj->format('d M Y'),
+                    'url' => null,
+                ];
+            } else {
+                $maintQty = 0;
+            }
+
+            $reservedQty = $confirmedQty + $pendingQty;
+            $availableQty = max(0, $totalQty - $reservedQty - $maintQty);
+
+            if ($availableQty <= 0 && ($reservedQty > 0 || $maintQty > 0 || $totalQty === 0)) {
+                $state = 'blocked';
+            } elseif ($maintQty > 0 && $confirmedQty === 0 && $pendingQty === 0) {
+                $state = 'maintenance';
+            } elseif ($confirmedQty > 0) {
+                $state = 'confirmed';
+            } elseif ($pendingQty > 0) {
+                $state = 'pending';
+            } elseif ($maintQty > 0) {
+                $state = 'maintenance';
+            } else {
+                $state = 'open';
+            }
+
+            $days[] = [
+                'day' => $day,
+                'date' => $dateStr,
+                'formatted_date' => $dateObj->format('l, d F Y'),
+                'is_today' => $dateStr === $today,
+                'is_past' => $dateStr < $today,
+                'total' => $totalQty,
+                'confirmed' => $confirmedQty,
+                'pending' => $pendingQty,
+                'reserved' => $reservedQty,
+                'maintenance' => $maintQty,
+                'available' => $availableQty,
+                'state' => $state,
+                'events' => $events,
+            ];
+        }
+
+        return response()->json([
+            'equipment' => [
+                'id' => $equipment->id,
+                'name' => $equipment->name,
+                'sku' => $equipment->sku,
+                'total_quantity' => $totalQty,
+                'unit_label' => $equipment->unit_label,
+            ],
+            'month' => $calendarMonth->format('Y-m'),
+            'month_label' => $calendarMonth->format('F Y'),
+            'prev_month' => $calendarMonth->copy()->subMonth()->format('Y-m'),
+            'next_month' => $calendarMonth->copy()->addMonth()->format('Y-m'),
+            'today_month' => now()->format('Y-m'),
+            'today' => $today,
+            'start_offset' => $calendarMonth->dayOfWeekIso - 1,
+            'days_in_month' => $daysInMonth,
+            'days' => $days,
+        ]);
+    }
+
+    /**
      * Export the vendor's filtered equipment inventory with date-range availability as CSV.
      */
     public function exportInventory(Request $request): StreamedResponse
@@ -730,7 +920,7 @@ class VendorRentalInventoryController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         $category = (string) $request->query('category', 'all');
-        $status = (string) $request->query('status', 'all');
+        $status = $this->normalizeInventoryStatus((string) $request->query('status', 'all'));
         $showArchived = $request->boolean('show_archived');
 
         $equipmentList = $vendor->rentalEquipment()
@@ -1550,7 +1740,17 @@ class VendorRentalInventoryController extends Controller
     }
 
     /**
-     * Apply search, category, and stock-status filters consistently for both table view and CSV export.
+     * Normalize inventory stock/KPI status filter values.
+     */
+    private function normalizeInventoryStatus(string $status): string
+    {
+        $valid = ['all', 'on_rent', 'maintenance', 'available', 'low_stock', 'unavailable', 'attention'];
+
+        return in_array($status, $valid, true) ? $status : 'all';
+    }
+
+    /**
+     * Apply search, category, and stock/KPI filters consistently for both table/grid views and CSV export.
      *
      * @param  Collection<int, RentalEquipment>  $equipmentList
      * @param  array<int, array<string, mixed>>  $metrics
@@ -1573,7 +1773,19 @@ class VendorRentalInventoryController extends Controller
                 $metric = $metrics[$eq->id] ?? null;
                 $itemStatus = $metric['status'] ?? 'available';
 
-                if ($status === 'attention') {
+                if ($status === 'on_rent') {
+                    if (($metric['reserved'] ?? 0) <= 0) {
+                        return false;
+                    }
+                } elseif ($status === 'maintenance') {
+                    if (($metric['maintenance'] ?? 0) <= 0) {
+                        return false;
+                    }
+                } elseif ($status === 'available') {
+                    if (($metric['available'] ?? 0) <= 0) {
+                        return false;
+                    }
+                } elseif ($status === 'attention') {
                     if (! in_array($itemStatus, ['low_stock', 'unavailable'], true)) {
                         return false;
                     }

@@ -112,6 +112,7 @@ Route::middleware(['auth', 'rental.vendor'])->group(function (): void {
     Route::delete('/vendor/rental/categories/{category}', [VendorRentalInventoryController::class, 'destroyCategory'])->name('vendor.rental.categories.destroy');
 
     Route::post('/vendor/rental/equipment', [VendorRentalInventoryController::class, 'storeEquipment'])->name('vendor.rental.equipment.store');
+    Route::get('/vendor/rental/equipment/{equipment}/calendar', [VendorRentalInventoryController::class, 'equipmentCalendar'])->name('vendor.rental.equipment.calendar');
     Route::put('/vendor/rental/equipment/{equipment}', [VendorRentalInventoryController::class, 'updateEquipment'])->name('vendor.rental.equipment.update');
     Route::patch('/vendor/rental/equipment/{equipment}/restore', [VendorRentalInventoryController::class, 'restoreEquipment'])->name('vendor.rental.equipment.restore');
     Route::delete('/vendor/rental/equipment/{equipment}', [VendorRentalInventoryController::class, 'destroyEquipment'])->name('vendor.rental.equipment.destroy');

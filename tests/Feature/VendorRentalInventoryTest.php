@@ -719,6 +719,392 @@ class VendorRentalInventoryTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_interactive_kpi_cards_filter_equipment_accurately_across_views_filters_pagination_and_csv_export(): void
+    {
+        [$user, $vendor] = $this->makeVendor('rental.vendor@weddingsphere.lk', 'rental', 'Lanka Royal Marquee & Lighting Hire');
+
+        $start = now()->addDays(20)->toDateString();
+        $end = now()->addDays(22)->toDateString();
+
+        // 1. Mixed item: total=10, reserved=6, maintenance=2, available=2 (low_stock_threshold=2 => belongs to ALL 4 KPIs!)
+        $mixed = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Line Array Speaker Rig',
+            'sku' => 'KPI-MIX-01',
+            'category' => 'sound-systems',
+            'unit_label' => 'sets',
+            'total_quantity' => 10,
+            'low_stock_threshold' => 2,
+            'daily_rate' => 45000,
+        ]);
+
+        // 2. Fully rented item: total=4, reserved=4, maintenance=0, available=0 (belongs to Total & On rent only)
+        $fullyRented = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Clear-Span Marquee Tent',
+            'sku' => 'KPI-RNT-02',
+            'category' => 'marquees',
+            'unit_label' => 'sets',
+            'total_quantity' => 4,
+            'low_stock_threshold' => 1,
+            'daily_rate' => 75000,
+        ]);
+
+        // 3. Fully in maintenance item: total=2, reserved=0, maintenance=2, available=0 (belongs to Total & Maintenance only)
+        $inMaint = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Silent Diesel Generator 45kVA',
+            'sku' => 'KPI-MNT-03',
+            'category' => 'generators',
+            'unit_label' => 'units',
+            'total_quantity' => 2,
+            'low_stock_threshold' => 1,
+            'daily_rate' => 38000,
+        ]);
+
+        // 4. Idle available item: total=20, reserved=0, maintenance=0, available=20 (belongs to Total & Available only)
+        $idle = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Mahogany Chiavari Chairs',
+            'sku' => 'KPI-AVL-04',
+            'category' => 'furniture',
+            'unit_label' => 'pcs',
+            'total_quantity' => 20,
+            'low_stock_threshold' => 5,
+            'daily_rate' => 450,
+        ]);
+
+        // 5. Archived item: must never appear in active KPI filters
+        RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Retired Halogen Floodlight',
+            'sku' => 'KPI-ARC-05',
+            'category' => 'lighting',
+            'unit_label' => 'units',
+            'total_quantity' => 5,
+            'daily_rate' => 1500,
+            'is_archived' => true,
+            'archived_at' => now(),
+        ]);
+
+        // Confirmed reservation covering [start, end]: 6 mixed + 4 marquee
+        $reservation = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-KPI-2026-01',
+            'event_name' => 'Colombo Grand Ballroom Gala',
+            'client_name' => 'Nimali & Tharindu',
+            'venue' => 'Shangri-La Colombo',
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'confirmed',
+        ]);
+
+        RentalReservationItem::create([
+            'rental_reservation_id' => $reservation->id,
+            'rental_equipment_id' => $mixed->id,
+            'quantity' => 6,
+            'unit_rate' => 45000,
+            'line_total' => 810000,
+        ]);
+
+        RentalReservationItem::create([
+            'rental_reservation_id' => $reservation->id,
+            'rental_equipment_id' => $fullyRented->id,
+            'quantity' => 4,
+            'unit_rate' => 75000,
+            'line_total' => 900000,
+        ]);
+
+        // Scheduled maintenance logs covering [start, end]: 2 mixed + 2 generator
+        RentalMaintenanceLog::create([
+            'vendor_id' => $vendor->id,
+            'rental_equipment_id' => $mixed->id,
+            'maintenance_type' => 'calibration',
+            'quantity' => 2,
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'scheduled',
+        ]);
+
+        RentalMaintenanceLog::create([
+            'vendor_id' => $vendor->id,
+            'rental_equipment_id' => $inMaint->id,
+            'maintenance_type' => 'repair',
+            'quantity' => 2,
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'in_progress',
+        ]);
+
+        // Expected overall KPI totals across all active items: total=36, on_rent=10, maintenance=4, available=22
+        $expectedKpis = [
+            'total_units' => 36,
+            'on_rent_units' => 10,
+            'maintenance_units' => 4,
+            'available_units' => 22,
+        ];
+
+        $baseQuery = [
+            'tab' => 'inventory',
+            'start_date' => $start,
+            'end_date' => $end,
+        ];
+
+        // 1. Total units (default / reset): all 4 active items, Total units card active
+        $totalRes = $this->actingAs($user)->get(route('vendor.rental', $baseQuery));
+        $totalRes->assertOk()
+            ->assertSee('data-kpi-card="all"', false)
+            ->assertSee('data-kpi-active="true"', false)
+            ->assertDontSee('data-active-kpi-indicator', false)
+            ->assertViewHas('inventoryKpis', fn (array $kpis) => $kpis['total_units'] === 36
+                && $kpis['on_rent_units'] === 10
+                && $kpis['maintenance_units'] === 4
+                && $kpis['available_units'] === 22)
+            ->assertViewHas('equipmentPaginator', function ($paginator): bool {
+                $skus = collect($paginator->items())->pluck('sku')->sort()->values()->all();
+
+                return $skus === ['KPI-AVL-04', 'KPI-MIX-01', 'KPI-MNT-03', 'KPI-RNT-02'];
+            });
+
+        // 2. On rent KPI: mixed + fullyRented; KPI totals remain unchanged; active indicator shown
+        $onRentRes = $this->actingAs($user)->get(route('vendor.rental', array_merge($baseQuery, ['status' => 'on_rent'])));
+        $onRentRes->assertOk()
+            ->assertSee('data-active-kpi-indicator', false)
+            ->assertSee('Filtered by: On rent')
+            ->assertViewHas('inventoryKpis', fn (array $kpis) => array_intersect_key($kpis, $expectedKpis) === $expectedKpis)
+            ->assertViewHas('equipmentPaginator', function ($paginator): bool {
+                $skus = collect($paginator->items())->pluck('sku')->sort()->values()->all();
+
+                return $skus === ['KPI-MIX-01', 'KPI-RNT-02'];
+            });
+
+        // 3. Maintenance KPI in Grid view: mixed + inMaint; KPI totals remain unchanged
+        $maintRes = $this->actingAs($user)->get(route('vendor.rental', array_merge($baseQuery, [
+            'status' => 'maintenance',
+            'view' => 'grid',
+        ])));
+        $maintRes->assertOk()
+            ->assertSee('Filtered by: Maintenance')
+            ->assertViewHas('invFilters', fn (array $f) => $f['status'] === 'maintenance' && $f['view'] === 'grid')
+            ->assertViewHas('inventoryKpis', fn (array $kpis) => array_intersect_key($kpis, $expectedKpis) === $expectedKpis)
+            ->assertViewHas('equipmentPaginator', function ($paginator): bool {
+                $skus = collect($paginator->items())->pluck('sku')->sort()->values()->all();
+
+                return $skus === ['KPI-MIX-01', 'KPI-MNT-03'];
+            });
+
+        // 4. Available KPI: mixed (available=2 even though low_stock) + idle (available=20); excludes fullyRented & inMaint
+        $availRes = $this->actingAs($user)->get(route('vendor.rental', array_merge($baseQuery, ['status' => 'available'])));
+        $availRes->assertOk()
+            ->assertSee('Filtered by: Available')
+            ->assertViewHas('inventoryKpis', fn (array $kpis) => array_intersect_key($kpis, $expectedKpis) === $expectedKpis)
+            ->assertViewHas('equipmentPaginator', function ($paginator): bool {
+                $skus = collect($paginator->items())->pluck('sku')->sort()->values()->all();
+
+                return $skus === ['KPI-AVL-04', 'KPI-MIX-01'];
+            });
+
+        // 5. KPI links preserve date range, search, category, sort, view and reset pagination (no page=2)
+        $preservedRes = $this->actingAs($user)->get(route('vendor.rental', array_merge($baseQuery, [
+            'q' => 'Speaker',
+            'category' => 'sound-systems',
+            'sort' => 'rate_desc',
+            'view' => 'grid',
+            'page' => 2,
+            'status' => 'on_rent',
+        ])));
+        $preservedRes->assertOk();
+        $html = $preservedRes->getContent();
+        $this->assertStringContainsString('q=Speaker', $html);
+        $this->assertStringContainsString('category=sound-systems', $html);
+        $this->assertStringContainsString('sort=rate_desc', $html);
+        $this->assertStringContainsString('view=grid', $html);
+        $this->assertStringNotContainsString('page=2&amp;status=maintenance', $html);
+        $this->assertStringNotContainsString('status=maintenance&amp;page=2', $html);
+
+        // 6. CSV export respects each KPI filter over the selected date range
+        $onRentCsv = $this->actingAs($user)
+            ->get(route('vendor.rental.export', array_merge($baseQuery, ['status' => 'on_rent'])))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertStringContainsString('KPI-MIX-01', $onRentCsv);
+        $this->assertStringContainsString('KPI-RNT-02', $onRentCsv);
+        $this->assertStringNotContainsString('KPI-MNT-03', $onRentCsv);
+        $this->assertStringNotContainsString('KPI-AVL-04', $onRentCsv);
+
+        $maintCsv = $this->actingAs($user)
+            ->get(route('vendor.rental.export', array_merge($baseQuery, ['status' => 'maintenance'])))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertStringContainsString('KPI-MIX-01', $maintCsv);
+        $this->assertStringContainsString('KPI-MNT-03', $maintCsv);
+        $this->assertStringNotContainsString('KPI-RNT-02', $maintCsv);
+        $this->assertStringNotContainsString('KPI-AVL-04', $maintCsv);
+
+        $availCsv = $this->actingAs($user)
+            ->get(route('vendor.rental.export', array_merge($baseQuery, ['status' => 'available'])))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertStringContainsString('KPI-MIX-01', $availCsv);
+        $this->assertStringContainsString('KPI-AVL-04', $availCsv);
+        $this->assertStringNotContainsString('KPI-RNT-02', $availCsv);
+        $this->assertStringNotContainsString('KPI-MNT-03', $availCsv);
+
+        // 7. Empty state when KPI filter matches no items in an unrelated future range
+        $emptyFutureStart = now()->addDays(60)->toDateString();
+        $emptyFutureEnd = now()->addDays(62)->toDateString();
+        $this->actingAs($user)
+            ->get(route('vendor.rental', [
+                'tab' => 'inventory',
+                'start_date' => $emptyFutureStart,
+                'end_date' => $emptyFutureEnd,
+                'status' => 'maintenance',
+            ]))
+            ->assertOk()
+            ->assertSee('No equipment under maintenance')
+            ->assertSee('Show all active equipment');
+    }
+
+    public function test_equipment_details_modal_calendar_endpoint_returns_accurate_daily_schedule_and_enforces_authorization(): void
+    {
+        [$user, $vendor] = $this->makeVendor('rental.vendor@weddingsphere.lk', 'rental', 'Lanka Royal Marquee & Lighting Hire');
+        [$otherUser, $otherVendor] = $this->makeVendor('other.rental2@weddingsphere.lk', 'rental', 'Other Hire');
+
+        $equipment = RentalEquipment::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Audio Flight Cases',
+            'sku' => 'STG-009',
+            'category' => 'staging',
+            'unit_label' => 'units',
+            'total_quantity' => 12,
+            'daily_rate' => 4500,
+        ]);
+
+        $otherEquipment = RentalEquipment::create([
+            'vendor_id' => $otherVendor->id,
+            'name' => 'Other Vendor Speaker',
+            'sku' => 'OTH-001',
+            'category' => 'sound-systems',
+            'unit_label' => 'sets',
+            'total_quantity' => 4,
+            'daily_rate' => 15000,
+        ]);
+
+        $targetMonth = now()->addMonth()->startOfMonth();
+        $monthParam = $targetMonth->format('Y-m');
+        $confirmedDay = $targetMonth->copy()->day(10)->toDateString();
+        $pendingDay = $targetMonth->copy()->day(15)->toDateString();
+        $blockedDay = $targetMonth->copy()->day(20)->toDateString();
+        $expiredDay = $targetMonth->copy()->day(22)->toDateString();
+
+        // Confirmed reservation: 4 units on day 10
+        $confirmedRes = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-CAL-01',
+            'event_name' => 'Dilini & Shehan',
+            'client_name' => 'Dilini & Shehan',
+            'venue' => 'Galle Face Hotel',
+            'start_date' => $confirmedDay,
+            'end_date' => $confirmedDay,
+            'status' => 'confirmed',
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $confirmedRes->id,
+            'rental_equipment_id' => $equipment->id,
+            'quantity' => 4,
+            'unit_rate' => 4500,
+            'line_total' => 18000,
+        ]);
+
+        // Valid pending hold: 3 units on day 15
+        $pendingRes = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-CAL-02',
+            'event_name' => 'Kandy Garden Hold',
+            'start_date' => $pendingDay,
+            'end_date' => $pendingDay,
+            'status' => 'pending',
+            'hold_expires_at' => now()->addHours(24),
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $pendingRes->id,
+            'rental_equipment_id' => $equipment->id,
+            'quantity' => 3,
+            'unit_rate' => 4500,
+            'line_total' => 13500,
+        ]);
+
+        // Expired pending hold: must NOT block day 22
+        $expiredRes = RentalReservation::create([
+            'vendor_id' => $vendor->id,
+            'booking_reference' => 'WS-CAL-EXP',
+            'event_name' => 'Expired Hold Event',
+            'start_date' => $expiredDay,
+            'end_date' => $expiredDay,
+            'status' => 'pending',
+            'hold_expires_at' => now()->subHours(2),
+        ]);
+        RentalReservationItem::create([
+            'rental_reservation_id' => $expiredRes->id,
+            'rental_equipment_id' => $equipment->id,
+            'quantity' => 12,
+            'unit_rate' => 4500,
+            'line_total' => 54000,
+        ]);
+
+        // Maintenance blocking all 12 units on day 20
+        RentalMaintenanceLog::create([
+            'vendor_id' => $vendor->id,
+            'rental_equipment_id' => $equipment->id,
+            'maintenance_type' => 'inspection',
+            'quantity' => 12,
+            'start_date' => $blockedDay,
+            'end_date' => $blockedDay,
+            'status' => 'scheduled',
+            'notes' => 'Full latch & foam overhaul',
+        ]);
+
+        // Security checks: guest redirects, unauthorized vendor 403, cross-vendor equipment 403
+        $this->get(route('vendor.rental.equipment.calendar', $equipment))->assertRedirect(route('login'));
+        $this->actingAs($otherUser)->get(route('vendor.rental.equipment.calendar', $equipment))->assertForbidden();
+        $this->actingAs($user)->get(route('vendor.rental.equipment.calendar', $otherEquipment))->assertForbidden();
+
+        // Modal markup & calendar URL present on /vendor/rental
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'inventory']))
+            ->assertOk()
+            ->assertSee('data-equipment-calendar', false)
+            ->assertSee('viewEqCalGrid', false)
+            ->assertSee(route('vendor.rental.equipment.calendar', $equipment), false);
+
+        // Calendar JSON payload accuracy
+        $response = $this->actingAs($user)
+            ->getJson(route('vendor.rental.equipment.calendar', ['equipment' => $equipment->id, 'month' => $monthParam]))
+            ->assertOk()
+            ->assertJsonPath('equipment.sku', 'STG-009')
+            ->assertJsonPath('month', $monthParam);
+
+        $daysByDate = collect($response->json('days'))->keyBy('date');
+
+        $this->assertSame('confirmed', $daysByDate[$confirmedDay]['state']);
+        $this->assertSame(4, $daysByDate[$confirmedDay]['confirmed']);
+        $this->assertSame(8, $daysByDate[$confirmedDay]['available']);
+        $this->assertSame('Dilini & Shehan', $daysByDate[$confirmedDay]['events'][0]['title']);
+
+        $this->assertSame('pending', $daysByDate[$pendingDay]['state']);
+        $this->assertSame(3, $daysByDate[$pendingDay]['pending']);
+        $this->assertSame(9, $daysByDate[$pendingDay]['available']);
+
+        $this->assertSame('blocked', $daysByDate[$blockedDay]['state']);
+        $this->assertSame(12, $daysByDate[$blockedDay]['maintenance']);
+        $this->assertSame(0, $daysByDate[$blockedDay]['available']);
+
+        // Expired hold must be open with full 12 available
+        $this->assertSame('open', $daysByDate[$expiredDay]['state']);
+        $this->assertSame(0, $daysByDate[$expiredDay]['reserved']);
+        $this->assertSame(12, $daysByDate[$expiredDay]['available']);
+    }
+
     /**
      * @return array{0: User, 1: Vendor}
      */

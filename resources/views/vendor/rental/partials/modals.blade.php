@@ -114,10 +114,10 @@
     </div>
 </div>
 
-{{-- 2. VIEW EQUIPMENT DETAILS MODAL --}}
+{{-- 2. VIEW EQUIPMENT DETAILS MODAL (WITH INTERACTIVE RESERVATION CALENDAR) --}}
 <div id="viewEquipmentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="viewEqTitle">
-    <div class="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-2xl border border-line bg-white shadow-2xl">
-        <div class="flex items-center justify-between border-b border-line/70 bg-bg-soft/75 px-5 py-4">
+    <div class="max-h-[92vh] w-full max-w-[820px] overflow-y-auto rounded-2xl border border-line bg-white shadow-2xl">
+        <div class="sticky top-0 z-10 flex items-center justify-between border-b border-line/70 bg-bg-soft/95 px-5 py-4 backdrop-blur-xs">
             <div>
                 <span id="viewEqSku" class="font-mono text-[11px] font-bold text-wine-dark"></span>
                 <h3 id="viewEqTitle" class="font-serif text-[20px] font-semibold text-ink">Equipment details</h3>
@@ -126,38 +126,154 @@
                 <x-ws.icon name="x" :size="16" />
             </button>
         </div>
-        <div class="space-y-4 p-5 text-[12.5px]">
-            <div class="flex items-center gap-4">
-                <img
-                    id="viewEqImage"
-                    src="{{ asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}"
-                    alt=""
-                    onerror="this.onerror=null;this.src='{{ asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}';"
-                    class="h-24 w-32 aspect-[4/3] shrink-0 rounded-xl border border-line bg-bg-soft object-cover"
-                    decoding="async"
-                >
-                <div class="min-w-0">
-                    <p id="viewEqCategory" class="text-[11px] font-semibold uppercase tracking-wide text-wine"></p>
-                    <p id="viewEqBrandModel" class="mt-0.5 text-[12.5px] text-muted"></p>
-                    <p id="viewEqRate" class="mt-1.5 font-serif text-[19px] font-semibold text-wine-dark"></p>
+        <div class="space-y-5 p-5 text-[12.5px]">
+            {{-- Top Summary Row --}}
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
+                <div class="flex items-center gap-4">
+                    <img
+                        id="viewEqImage"
+                        src="{{ asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}"
+                        alt=""
+                        onerror="this.onerror=null;this.src='{{ asset(\App\Models\RentalEquipment::FALLBACK_WAREHOUSE_IMAGE) }}';"
+                        class="h-24 w-32 aspect-[4/3] shrink-0 rounded-xl border border-line bg-bg-soft object-cover"
+                        decoding="async"
+                    >
+                    <div class="min-w-0">
+                        <p id="viewEqCategory" class="text-[11px] font-semibold uppercase tracking-wide text-wine"></p>
+                        <p id="viewEqBrandModel" class="mt-0.5 text-[12.5px] text-muted"></p>
+                        <p id="viewEqRate" class="mt-1.5 font-serif text-[19px] font-semibold text-wine-dark"></p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-4 gap-2 rounded-xl border border-line/70 bg-bg-soft/60 p-3 text-center">
+                    <div><span class="block text-[10.5px] text-muted">Total</span><strong id="viewEqTotal" class="text-[14px] text-ink"></strong></div>
+                    <div><span class="block text-[10.5px] text-muted">Reserved</span><strong id="viewEqReserved" class="text-[14px] text-ink"></strong></div>
+                    <div><span class="block text-[10.5px] text-muted">Maint.</span><strong id="viewEqMaint" class="text-[14px] text-[#b3262f]"></strong></div>
+                    <div><span class="block text-[10.5px] text-muted">Available</span><strong id="viewEqAvail" class="text-[14px] text-[#2f7544]"></strong></div>
                 </div>
             </div>
-            <div class="grid grid-cols-4 gap-2 rounded-xl border border-line/70 bg-bg-soft/60 p-3 text-center">
-                <div><span class="block text-[10.5px] text-muted">Total</span><strong id="viewEqTotal" class="text-[14px] text-ink"></strong></div>
-                <div><span class="block text-[10.5px] text-muted">Reserved</span><strong id="viewEqReserved" class="text-[14px] text-ink"></strong></div>
-                <div><span class="block text-[10.5px] text-muted">Maint.</span><strong id="viewEqMaint" class="text-[14px] text-[#b3262f]"></strong></div>
-                <div><span class="block text-[10.5px] text-muted">Available</span><strong id="viewEqAvail" class="text-[14px] text-[#2f7544]"></strong></div>
+
+            <div class="grid grid-cols-1 gap-3 border-b border-line/70 pb-4 sm:grid-cols-2">
+                <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Power &amp; load specification</p>
+                    <p id="viewEqPower" class="mt-1 text-ink"></p>
+                </div>
+                <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Technical specifications</p>
+                    <p id="viewEqSpecs" class="mt-1 leading-relaxed text-muted"></p>
+                </div>
             </div>
-            <div>
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Power &amp; load specification</p>
-                <p id="viewEqPower" class="mt-1 text-ink"></p>
-            </div>
-            <div>
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Technical specifications</p>
-                <p id="viewEqSpecs" class="mt-1 leading-relaxed text-muted"></p>
-            </div>
+
+            {{-- Interactive Equipment Reservation Calendar --}}
+            <section aria-label="Equipment reservation calendar" data-equipment-calendar class="space-y-3.5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h4 id="viewEqCalMonthLabel" class="font-serif text-[21px] font-semibold leading-tight text-ink">
+                            {{ \Carbon\Carbon::parse($startDate)->format('F Y') }}
+                        </h4>
+                        <p class="mt-0.5 text-[11.5px] text-muted">
+                            Click any date to inspect bookings or pre-fill a reservation for this equipment.
+                        </p>
+                    </div>
+                    <div class="inline-flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            id="viewEqCalPrev"
+                            class="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-wine/40 hover:bg-bg-soft hover:text-wine-dark cursor-pointer"
+                        >
+                            <x-ws.icon name="chevron-left" :size="13" />
+                            Prev
+                        </button>
+                        <button
+                            type="button"
+                            id="viewEqCalToday"
+                            class="inline-flex items-center rounded-lg border border-line bg-bg-soft px-3 py-1.5 text-[11.5px] font-semibold text-wine-dark transition hover:bg-chip cursor-pointer"
+                        >
+                            Today
+                        </button>
+                        <button
+                            type="button"
+                            id="viewEqCalNext"
+                            class="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-wine/40 hover:bg-bg-soft hover:text-wine-dark cursor-pointer"
+                        >
+                            Next
+                            <x-ws.icon name="chevron-right" :size="13" />
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Legend matching WeddingSphere Master Booking Calendar --}}
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line/70 pb-3 text-[11.5px] text-muted">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="size-2.5 rounded-full bg-wine-dark" aria-hidden="true"></span>
+                        Fully Booked / Maintenance
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="size-2.5 rounded-full bg-[#2f7544]" aria-hidden="true"></span>
+                        Confirmed Reservation
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="size-2.5 rounded-full bg-[#8a6410]" aria-hidden="true"></span>
+                        Pending Hold
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="size-2.5 rounded-full border border-line bg-white" aria-hidden="true"></span>
+                        Open Slot
+                    </span>
+                </div>
+
+                {{-- Loading & Error Banner --}}
+                <div id="viewEqCalLoading" class="hidden rounded-xl border border-line/70 bg-bg-soft/60 px-4 py-8 text-center text-[12px] text-muted">
+                    Loading equipment reservation calendar&hellip;
+                </div>
+                <div id="viewEqCalError" class="hidden rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-3 text-[12px] text-[#7a1f28]">
+                    Unable to load reservation calendar right now. Please try again.
+                </div>
+
+                {{-- 7-Column Calendar Grid (MON–SUN) --}}
+                <div id="viewEqCalBody" class="overflow-x-auto">
+                    <div class="min-w-[540px]">
+                        <div class="grid grid-cols-7 gap-2 pb-1.5 text-center text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                            <span>Mon</span>
+                            <span>Tue</span>
+                            <span>Wed</span>
+                            <span>Thu</span>
+                            <span>Fri</span>
+                            <span>Sat</span>
+                            <span>Sun</span>
+                        </div>
+                        <div id="viewEqCalGrid" class="grid grid-cols-7 gap-2"></div>
+                    </div>
+                </div>
+
+                {{-- Selected Date Breakdown & Quick Reserve Bar --}}
+                <div id="viewEqCalDayPanel" class="hidden rounded-xl border border-line bg-bg-soft/65 p-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p id="viewEqCalDayTitle" class="font-serif text-[15px] font-semibold text-ink"></p>
+                            <p id="viewEqCalDayStock" class="mt-0.5 text-[11.5px] text-muted"></p>
+                        </div>
+                        <button
+                            type="button"
+                            id="viewEqCalReserveDayBtn"
+                            class="hidden items-center gap-1.5 rounded-lg bg-wine px-3 py-1.5 text-[11.5px] font-semibold text-white transition hover:bg-wine-hover cursor-pointer"
+                        >
+                            <x-ws.icon name="calendar-check" :size="13" />
+                            Reserve for this date
+                        </button>
+                    </div>
+                    <div id="viewEqCalDayEvents" class="mt-2.5 space-y-1.5"></div>
+                </div>
+            </section>
         </div>
-        <div class="flex justify-end border-t border-line/70 bg-[#fcf7f5] px-5 py-3.5">
+        <div class="sticky bottom-0 flex items-center justify-between gap-2 border-t border-line/70 bg-[#fcf7f5] px-5 py-3.5">
+            <button
+                type="button"
+                id="viewEqReserveFooterBtn"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-wine px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-wine-hover cursor-pointer"
+            >
+                <x-ws.icon name="calendar-check" :size="14" />
+                Reserve equipment
+            </button>
             <x-ws.btn variant="outline" size="sm" data-close-modal>Close</x-ws.btn>
         </div>
     </div>
