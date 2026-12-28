@@ -573,6 +573,14 @@ class Vendor extends Model
     }
 
     /**
+     * Signed-in profile views of this storefront (Reports > Venue Search).
+     */
+    public function views(): HasMany
+    {
+        return $this->hasMany(VendorView::class);
+    }
+
+    /**
      * Verified couple reviews for this vendor.
      */
     public function reviews(): HasMany

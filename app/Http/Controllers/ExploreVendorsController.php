@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Vendor;
 use App\Models\VendorCategory;
+use App\Models\VendorCompare;
 use App\Models\VendorInquiry;
+use App\Models\VendorSearch;
+use App\Models\VendorView;
 use App\Notifications\InquiryReceived;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -173,6 +176,8 @@ class ExploreVendorsController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
+        $this->recordVendorSearch($request, $filters, (int) $vendors->total());
+
         $activeCategoryMeta = null;
         if ($filters['category']) {
             $legacyActiveMeta = Vendor::DIRECTORY_CATEGORIES[$filters['category']] ?? null;
@@ -223,6 +228,8 @@ class ExploreVendorsController extends Controller
     public function show(Request $request, Vendor $vendor): View|JsonResponse
     {
         abort_unless($vendor->isPubliclyVisible(), 404);
+
+        $this->recordVendorView($request, $vendor);
 
         $date = $this->parseDate($request->query('date'));
         $isAvailable = $date
@@ -386,6 +393,8 @@ class ExploreVendorsController extends Controller
             })
             ->values();
 
+        $this->recordVendorCompare($request, $ordered->pluck('id')->all());
+
         return response()->json(['vendors' => $ordered]);
     }
 
@@ -491,6 +500,7 @@ class ExploreVendorsController extends Controller
             $record = VendorInquiry::create([
                 'vendor_id' => $vendor->id,
                 'user_id' => $request->user()?->id,
+                'wedding_id' => $request->user()?->weddings()->latest('wedding_date')->value('id'),
                 'couple_name' => trim($validated['couple_name']),
                 'email' => strtolower(trim($validated['email'])),
                 'phone' => trim($validated['phone']),
@@ -549,6 +559,124 @@ class ExploreVendorsController extends Controller
         return back()
             ->with('inquiry_success', $successMsg)
             ->with('inquiry_reference', $inquiry->reference_code);
+    }
+
+    /**
+     * Record a signed-in user's vendor-directory search for Reports > Venue Search.
+     * Tracking must never break the directory, so failures are ignored.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function recordVendorSearch(Request $request, array $filters, int $resultsCount): void
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return;
+        }
+
+        $meaningful = array_filter([
+            'q' => trim((string) ($filters['q'] ?? '')),
+            'category' => $filters['category'] ?? null,
+            'location' => ($filters['location'] ?? 'all') !== 'all' ? $filters['location'] : null,
+            'date' => $filters['date'] ?? null,
+            'max_budget' => isset($filters['max_budget']) && (float) $filters['max_budget'] < self::BUDGET_MAX ? (float) $filters['max_budget'] : null,
+            'top_rated' => ! empty($filters['top_rated']) ? true : null,
+            'specialty' => trim((string) ($filters['specialty'] ?? '')) !== '' ? trim((string) $filters['specialty']) : null,
+            'available_only' => ! empty($filters['available_only']) ? true : null,
+            'saved_only' => ! empty($filters['saved_only']) ? true : null,
+        ], fn ($value): bool => $value !== null && $value !== '' && $value !== false);
+
+        if ($meaningful === []) {
+            return;
+        }
+
+        try {
+            $query = trim((string) ($filters['q'] ?? ''));
+            $recordedFilters = array_diff_key($meaningful, ['q' => true]);
+
+            $recent = VendorSearch::query()
+                ->where('user_id', $user->id)
+                ->where('created_at', '>=', now()->subMinutes(30))
+                ->latest('created_at')
+                ->latest('id')
+                ->first();
+
+            if ($recent !== null
+                && (string) ($recent->query ?? '') === $query
+                && (array) ($recent->filters ?? []) == $recordedFilters) {
+                return;
+            }
+
+            VendorSearch::create([
+                'user_id' => $user->id,
+                'wedding_id' => $user->weddings()->latest('wedding_date')->value('id'),
+                'query' => $query !== '' ? $query : null,
+                'filters' => $recordedFilters !== [] ? $recordedFilters : null,
+                'results_count' => $resultsCount,
+            ]);
+        } catch (\Throwable) {
+            // Reports tracking is best-effort only.
+        }
+    }
+
+    /**
+     * Record a signed-in user's vendor profile view for Reports > Venue Search.
+     */
+    private function recordVendorView(Request $request, Vendor $vendor): void
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return;
+        }
+
+        try {
+            $now = now();
+            $view = VendorView::query()
+                ->where('user_id', $user->id)
+                ->where('vendor_id', $vendor->id)
+                ->first();
+
+            if ($view !== null) {
+                $view->forceFill([
+                    'view_count' => (int) $view->view_count + 1,
+                    'last_viewed_at' => $now,
+                ])->save();
+
+                return;
+            }
+
+            VendorView::create([
+                'user_id' => $user->id,
+                'vendor_id' => $vendor->id,
+                'view_count' => 1,
+                'first_viewed_at' => $now,
+                'last_viewed_at' => $now,
+            ]);
+        } catch (\Throwable) {
+            // Reports tracking is best-effort only.
+        }
+    }
+
+    /**
+     * Record a signed-in user's vendor comparison for Reports > Venue Search.
+     *
+     * @param  list<int>  $vendorIds
+     */
+    private function recordVendorCompare(Request $request, array $vendorIds): void
+    {
+        $user = $request->user();
+        if ($user === null || count($vendorIds) < 2) {
+            return;
+        }
+
+        try {
+            VendorCompare::create([
+                'user_id' => $user->id,
+                'vendor_ids' => array_values(array_map('intval', $vendorIds)),
+            ]);
+        } catch (\Throwable) {
+            // Reports tracking is best-effort only.
+        }
     }
 
     /**

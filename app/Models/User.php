@@ -224,6 +224,30 @@ class User extends Authenticatable
     }
 
     /**
+     * Vendor profile views recorded for this account (Reports > Venue Search).
+     */
+    public function vendorViews(): HasMany
+    {
+        return $this->hasMany(VendorView::class);
+    }
+
+    /**
+     * Vendor directory searches recorded for this account (Reports > Venue Search).
+     */
+    public function vendorSearches(): HasMany
+    {
+        return $this->hasMany(VendorSearch::class);
+    }
+
+    /**
+     * Vendor comparisons recorded for this account (Reports > Venue Search).
+     */
+    public function vendorCompares(): HasMany
+    {
+        return $this->hasMany(VendorCompare::class);
+    }
+
+    /**
      * Quote/availability inquiries submitted by this user.
      */
     public function vendorInquiries(): HasMany
