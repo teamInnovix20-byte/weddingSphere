@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'rental.vendor' => \App\Http\Middleware\EnsureAuthorizedRentalVendor::class,
+            'service.vendor' => \App\Http\Middleware\EnsureAuthorizedServiceVendor::class,
         ]);
 
         $middleware->web(append: [
