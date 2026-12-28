@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BookingOversightController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CoupleManagementController;
+use App\Http\Controllers\Admin\DocumentVaultController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
@@ -130,6 +131,36 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
         ->name('admin.bookings.flag.resolve');
     Route::post('/admin/bookings/{booking:reference_code}/cancel', [BookingOversightController::class, 'cancel'])
         ->name('admin.bookings.cancel');
+
+    // Document Vault: hybrid compliance repository reusing existing private files alongside Admin-managed uploads.
+    Route::get('/admin/document-vault', [DocumentVaultController::class, 'index'])
+        ->name('admin.document-vault');
+    Route::get('/admin/document-vault/export', [DocumentVaultController::class, 'exportCsv'])
+        ->name('admin.document-vault.export');
+    Route::post('/admin/document-vault/export-zip', [DocumentVaultController::class, 'exportZip'])
+        ->name('admin.document-vault.export-zip');
+    Route::post('/admin/document-vault', [DocumentVaultController::class, 'store'])
+        ->name('admin.document-vault.store');
+    Route::post('/admin/document-vault/reminders/run', [DocumentVaultController::class, 'runReminders'])
+        ->name('admin.document-vault.reminders.run');
+    Route::get('/admin/document-vault/{key}', [DocumentVaultController::class, 'show'])
+        ->where('key', '[a-z][a-z0-9_]*-[1-9][0-9]*')
+        ->name('admin.document-vault.show');
+    Route::get('/admin/document-vault/{key}/preview', [DocumentVaultController::class, 'preview'])
+        ->where('key', '[a-z][a-z0-9_]*-[1-9][0-9]*')
+        ->name('admin.document-vault.preview');
+    Route::get('/admin/document-vault/{key}/download', [DocumentVaultController::class, 'download'])
+        ->where('key', '[a-z][a-z0-9_]*-[1-9][0-9]*')
+        ->name('admin.document-vault.download');
+    Route::put('/admin/document-vault/{key}/metadata', [DocumentVaultController::class, 'updateMetadata'])
+        ->where('key', '[a-z][a-z0-9_]*-[1-9][0-9]*')
+        ->name('admin.document-vault.metadata.update');
+    Route::post('/admin/document-vault/{key}/versions', [DocumentVaultController::class, 'uploadVersion'])
+        ->where('key', '[a-z][a-z0-9_]*-[1-9][0-9]*')
+        ->name('admin.document-vault.versions.store');
+    Route::post('/admin/document-vault/{key}/archive', [DocumentVaultController::class, 'archive'])
+        ->where('key', '[a-z][a-z0-9_]*-[1-9][0-9]*')
+        ->name('admin.document-vault.archive');
 
     // Audit ledger: real records, hash-chain verification and CSV export.
     Route::get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit');

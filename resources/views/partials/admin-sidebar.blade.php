@@ -23,7 +23,7 @@
         ]],
         ['title' => 'Integrity & Compliance', 'items' => [
             ['label' => 'Reviews & Reports', 'icon' => 'message-alert', 'route' => null, 'badge' => '3', 'badgeTone' => 'red'],
-            ['label' => 'Document Vault', 'icon' => 'shield-check', 'route' => null],
+            ['label' => 'Document Vault', 'icon' => 'shield-check', 'route' => 'admin.document-vault'],
             ['label' => 'System Activity & Audit Logs', 'icon' => 'history', 'route' => 'admin.audit'],
         ]],
         ['title' => 'System', 'items' => [

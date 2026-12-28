@@ -29,7 +29,7 @@ class AdminAuthorizationTest extends TestCase
     {
         $adminRoutes = $this->adminRoutes();
 
-        $this->assertCount(49, $adminRoutes);
+        $this->assertCount(60, $adminRoutes);
         $this->assertEqualsCanonicalizing([
             'admin.overview',
             'admin.analytics',
@@ -76,6 +76,17 @@ class AdminAuthorizationTest extends TestCase
             'admin.bookings.flag',
             'admin.bookings.flag.resolve',
             'admin.bookings.cancel',
+            'admin.document-vault',
+            'admin.document-vault.export',
+            'admin.document-vault.export-zip',
+            'admin.document-vault.store',
+            'admin.document-vault.reminders.run',
+            'admin.document-vault.show',
+            'admin.document-vault.preview',
+            'admin.document-vault.download',
+            'admin.document-vault.metadata.update',
+            'admin.document-vault.versions.store',
+            'admin.document-vault.archive',
             'admin.audit',
             'admin.audit.verify',
             'admin.audit.export',
@@ -423,6 +434,7 @@ class AdminAuthorizationTest extends TestCase
             'vendor' => $vendor,
             'application' => $application->getKey(),
             'document' => $document->getKey(),
+            'key' => 'app-'.$document->getKey(),
             'category' => $category->getKey(),
             'user' => $couple->getKey(),
             'booking' => $booking->reference_code,
