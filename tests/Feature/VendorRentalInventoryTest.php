@@ -1069,13 +1069,35 @@ class VendorRentalInventoryTest extends TestCase
         $this->actingAs($otherUser)->get(route('vendor.rental.equipment.calendar', $equipment))->assertForbidden();
         $this->actingAs($user)->get(route('vendor.rental.equipment.calendar', $otherEquipment))->assertForbidden();
 
-        // Modal markup & calendar URL present on /vendor/rental
+        // Modal markup & calendar URL present on /vendor/rental (both List and Grid views compile JSON safely)
         $this->actingAs($user)
             ->get(route('vendor.rental', ['tab' => 'inventory']))
             ->assertOk()
             ->assertSee('data-equipment-calendar', false)
             ->assertSee('viewEqCalGrid', false)
-            ->assertSee(json_encode(route('vendor.rental.equipment.calendar', $equipment)), false);
+            ->assertSee(trim(json_encode(route('vendor.rental.equipment.calendar', $equipment)), '"'), false)
+            ->assertDontSee('@json($payload)', false);
+
+        $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'inventory', 'view' => 'grid']))
+            ->assertOk()
+            ->assertSee(trim(json_encode(route('vendor.rental.equipment.calendar', $equipment)), '"'), false)
+            ->assertDontSee('@json($payload)', false);
+
+        // Reservations tab Edit reservation button compiles valid JSON payload (not literal @json directive)
+        $resPage = $this->actingAs($user)
+            ->get(route('vendor.rental', ['tab' => 'reservations', 'reservation' => $confirmedRes->id]))
+            ->assertOk()
+            ->assertSee('Edit reservation')
+            ->assertDontSee('@json($editResPayload)', false);
+
+        $this->assertMatchesRegularExpression('/data-edit-reservation="([^"]+)"/', $resPage->getContent());
+        preg_match('/data-edit-reservation="([^"]+)"/', $resPage->getContent(), $matches);
+        $decodedEditPayload = json_decode(html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'), true);
+        $this->assertIsArray($decodedEditPayload);
+        $this->assertSame('Dilini & Shehan', $decodedEditPayload['event_name']);
+        $this->assertSame(route('vendor.rental.reservations.update', $confirmedRes), $decodedEditPayload['update_url']);
+        $this->assertCount(1, $decodedEditPayload['items']);
 
         // Calendar JSON payload accuracy
         $response = $this->actingAs($user)
