@@ -328,14 +328,6 @@
                         </div>
                         <div data-cal-days class="mt-2 grid grid-cols-7 gap-1.5"></div>
                     </div>
-
-                    <div class="mt-4 flex items-start gap-2.5 rounded-xl bg-[#fbf5ef] px-4 py-3 text-[11.5px] leading-relaxed text-muted">
-                        <x-icon name="rotate-ccw" :size="14" class="mt-0.5 shrink-0 text-gold-ink" />
-                        <p>
-                            <strong class="font-semibold text-ink">Live Sync Active:</strong>
-                            Real-time calendar synchronized with WeddingSphere Planner OS. Dates booked by couples on our verified network are locked instantly to prevent double-booking. Click any available date above to pre-fill your booking request.
-                        </p>
-                    </div>
                 </section>
 
                 {{-- 5. COUPLE FEEDBACK — Verified Couple Testimonials --}}

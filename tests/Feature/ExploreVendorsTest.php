@@ -483,6 +483,7 @@ class ExploreVendorsTest extends TestCase
             ->assertSee('Curated Nuptial Visuals')
             ->assertSee('Coverage Packages & Tiers')
             ->assertSee('Real-Time Availability Calendar')
+            ->assertDontSee('Live Sync Active')
             ->assertSee('Verified Couple Testimonials')
             ->assertSee('Check Availability & Request Booking')
             ->assertSee('Studio Location')
