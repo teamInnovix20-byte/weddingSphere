@@ -3,7 +3,7 @@
     // Safe link helper: falls back to "#" until the route exists in routes/web.php
     $link = fn (string $name) => \Illuminate\Support\Facades\Route::has($name) ? route($name) : '#';
     // A page can choose its highlighted item with  @section('nav', 'My Bookings')
-    $currentNav = html_entity_decode(trim(View::yieldContent('nav')), ENT_QUOTES, 'UTF-8') ?: 'Guest Management';
+    $currentNav = html_entity_decode(trim(View::yieldContent('nav')), ENT_QUOTES, 'UTF-8');
 
     $sidebarUser = auth()->user();
     $chatUnread = ($sidebarUser !== null && $sidebarUser->role === 'couple')
@@ -74,13 +74,18 @@
                 ['name' => 'Wishlist', 'icon' => 'heart', 'url' => $link('workspace.wishlist')],
                 ['name' => 'Messages', 'icon' => 'mail', 'url' => $link('workspace.messages')],
                 ['name' => 'Reports', 'icon' => 'file-text', 'url' => $link('workspace.reports.index')],
-                ['name' => 'My Profile', 'icon' => 'user', 'url' => $link('profile.show')],
-                ['name' => 'Settings', 'icon' => 'settings', 'url' => url('/settings')],
+                ['name' => 'My Profile', 'icon' => 'user', 'url' => $link('profile.show'), 'route' => 'profile.*'],
+                ['name' => 'Settings', 'icon' => 'settings', 'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
             ];
         @endphp
 
         @foreach ($navItems as $item)
-            @php $isActive = $item['name'] === $currentNav; @endphp
+            @php
+                $routePatterns = ! empty($item['route']) ? (array) $item['route'] : [];
+                $isActive = $routePatterns !== []
+                    ? request()->routeIs(...$routePatterns)
+                    : ($item['name'] === $currentNav);
+            @endphp
             <a href="{{ $item['url'] }}"
                @if ($isActive) aria-current="page" @endif
                class="sidebar-nav-link group relative flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-all duration-150 {{ $isActive ? 'bg-wine text-white shadow-sm ring-1 ring-wine-dark/15' : 'text-[#4e3c42] hover:bg-[#f3e5e2] hover:text-wine' }}"
