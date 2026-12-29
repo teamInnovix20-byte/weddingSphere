@@ -14,10 +14,10 @@
     $draft = ($e['status'] ?? '') === 'draft';
     $statusTone = ['active' => 'bg-[#2f7544] text-white', 'planning' => 'bg-[#e0a030] text-white', 'draft' => 'bg-black/45 text-white'][$e['status']] ?? 'bg-black/45 text-white';
     $valTone = ['wine' => 'text-wine-dark', 'green' => 'text-[#2f7544]', 'gold' => 'text-[#c47a14]', 'ink' => 'text-ink'];
-    $barTone = ['wine' => 'bg-wine-dark', 'gold' => 'bg-[#8a5a1d]', 'gray' => 'bg-[#8a7a7e]'];
+    $barTone = ['wine' => 'bg-wine-dark', 'gold' => 'bg-[#8a5a1d]', 'gray' => 'bg-[#8a7a7e]', 'rose' => 'bg-[#c43d4b]'];
 @endphp
 <article data-event data-status="{{ $e['status'] }}" data-date="{{ $e['iso'] }}"
-         class="group overflow-hidden rounded-xl border border-line/80 bg-white shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:grid sm:grid-cols-[minmax(240px,36%)_1fr]">
+         class="group overflow-hidden rounded-xl border {{ ! empty($e['is_over_budget']) ? 'border-[#e7b7bd]' : 'border-line/80' }} bg-white shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:grid sm:grid-cols-[minmax(240px,36%)_1fr]">
 
     {{-- photo --}}
     <div class="relative min-h-52 overflow-hidden bg-gradient-to-br {{ $e['grad'] }} sm:min-h-[300px]">
@@ -50,29 +50,52 @@
         </dl>
 
         <div class="mt-4">
-            <div class="flex items-center justify-between text-[10.5px]"><span class="font-medium text-ink">{{ $e['bar'][0] }}</span><span class="font-semibold {{ $draft ? 'text-ink' : 'text-wine-dark' }}">{{ $e['bar'][1] }}</span></div>
+            <div class="flex items-center justify-between gap-2 text-[10.5px]">
+                <span class="font-medium text-ink">{{ $e['bar'][0] }}</span>
+                <span class="font-semibold {{ ! empty($e['is_over_budget']) ? 'text-[#b3262f]' : ($draft ? 'text-ink' : 'text-wine-dark') }}">{{ $e['bar'][1] }}</span>
+            </div>
             <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#f1e4e1]"><div class="h-full rounded-full {{ $barTone[$e['bar'][3]] ?? 'bg-wine-dark' }}" style="width: {{ $e['bar'][2] }}%"></div></div>
             @if (! $draft)
-                <p class="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[10.5px]"><span class="text-muted">Locked: {{ $e['locked'] }}</span><span class="font-medium text-[#c47a14]">Pending: {{ $e['pending'] }}</span></p>
+                <p class="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[10.5px]">
+                    <span class="text-muted">Locked: {{ $e['locked'] }}</span>
+                    <span class="font-medium {{ ! empty($e['is_over_budget']) ? 'text-[#b3262f]' : 'text-[#c47a14]' }}">{{ $e['pending'] }}</span>
+                </p>
             @endif
         </div>
 
         <div class="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
             <div class="flex flex-wrap items-center gap-2">
                 @if ($draft)
-                    <x-ws.btn variant="soft" size="sm" iconRight="arrow-right" onclick="showToast('Resuming setup…', 'info')">Resume Setup</x-ws.btn>
-                    <button type="button" data-delete-draft class="px-2 text-[11.5px] font-semibold text-[#c43d4b] hover:underline">Delete Draft</button>
+                    <x-ws.btn variant="soft" size="sm" href="{{ $e['workspace_url'] ?? '#' }}" iconRight="arrow-right">Open Workspace</x-ws.btn>
+                    @if (! empty($e['delete_url']))
+                        <form method="POST" action="{{ $e['delete_url'] }}" onsubmit="return confirm('Delete this draft event? This cannot be undone.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="px-2 text-[11.5px] font-semibold text-[#c43d4b] hover:underline cursor-pointer">Delete Draft</button>
+                        </form>
+                    @endif
                 @else
                     <x-ws.btn variant="primary" size="sm" href="{{ $e['workspace_url'] ?? '#' }}">View Full Workspace</x-ws.btn>
-                    <x-ws.btn variant="soft" size="sm" onclick="showToast('Opening event editor…', 'info')">{{ $e['edit_label'] ?? 'Edit' }}</x-ws.btn>
+                @endif
+
+                @if (! empty($e['budget_update_url']))
+                    <button type="button"
+                            data-open-budget-modal
+                            data-budget-action="{{ $e['budget_update_url'] }}"
+                            data-wedding-title="{{ $e['title'] }}"
+                            data-wedding-budget="{{ $e['total_budget'] ?? 0 }}"
+                            class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-chip px-3 text-[11.5px] font-semibold text-wine-dark transition hover:bg-[#ead8d5] cursor-pointer">
+                        <x-ws.icon name="wallet" :size="13" /> {{ $e['edit_label'] ?? 'Edit Budget Limit' }}
+                    </button>
                 @endif
             </div>
             <div class="flex items-center gap-1 text-muted">
-                @if ($draft)
-                    <span class="rounded-md p-1.5" title="Unpublished — hidden from guests"><x-ws.icon name="eye" :size="15" class="opacity-50" /></span>
-                @else
-                    <button type="button" class="rounded-md p-1.5 hover:bg-chip hover:text-wine" title="Duplicate event" onclick="showToast('Event duplicated as draft')"><x-ws.icon name="layers" :size="15" /></button>
-                    <button type="button" class="rounded-md p-1.5 hover:bg-chip hover:text-wine" title="More"><x-ws.icon name="more-vertical" :size="15" /></button>
+                @if (! empty($e['is_over_budget']))
+                    <span class="inline-flex items-center gap-1 rounded-full bg-[#fde3e3] px-2.5 py-0.5 text-[10px] font-bold text-[#9e2230]">
+                        <x-ws.icon name="circle-alert" :size="11" /> Over Budget
+                    </span>
+                @elseif ($draft)
+                    <span class="rounded-md p-1.5" title="Draft event"><x-ws.icon name="eye" :size="15" class="opacity-50" /></span>
                 @endif
             </div>
         </div>

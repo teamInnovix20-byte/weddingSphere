@@ -164,6 +164,13 @@ class ChatTest extends TestCase
             ->assertSee('Hello! Are you available for our Poruwa ceremony?')
             ->assertSee('We are expecting around 200 guests.')
             ->assertSee($vendor->business_name)
+            ->assertSee('data-chat-page', false)
+            ->assertSee('data-conversation-id="'.$conversation->id.'"', false)
+            ->assertSee('data-latest-message-id="'.(int) $conversation->messages()->max('id').'"', false)
+            ->assertSee(route('workspace.messages.live'), false)
+            ->assertSee(route('workspace.messages.list'), false)
+            ->assertSee(route('workspace.messages.thread', ['conversation' => '__ID__']), false)
+            ->assertSee(route('workspace.messages.read', ['conversation' => '__ID__']), false)
             ->assertDontSee('data-chat-dock', false);
 
         // Starting again with the same vendor reuses the single conversation.
@@ -294,6 +301,13 @@ class ChatTest extends TestCase
         $response->assertOk()
             ->assertSee('Hello from the couple')
             ->assertSee('Following up on our date')
+            ->assertSee('data-chat-page', false)
+            ->assertSee('data-conversation-id="'.$conversation->id.'"', false)
+            ->assertSee('data-latest-message-id="'.(int) $second->id.'"', false)
+            ->assertSee(route('vendor.messages.live'), false)
+            ->assertSee(route('vendor.messages.list'), false)
+            ->assertSee(route('vendor.messages.thread', ['conversation' => '__ID__']), false)
+            ->assertSee(route('vendor.messages.read', ['conversation' => '__ID__']), false)
             ->assertDontSee('data-chat-dock', false);
 
         $this->assertSame((int) $second->id, (int) $conversation->fresh()->vendor_last_read_message_id);

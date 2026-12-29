@@ -72,6 +72,16 @@ function initVendorProfile(root) {
     const packageSelect = $('[data-booking-package]');
     const totalEl = $('[data-summary-total]');
     const depositEl = $('[data-summary-deposit]');
+    const budgetWarningEl = $('[data-budget-warning]');
+    const budgetWarningTextEl = $('[data-budget-warning-text]');
+    const hasBudgetLimit = root.dataset.hasBudgetLimit === '1';
+    const remainingBudget = Number(root.dataset.remainingBudget || 0);
+
+    function formatLkr(amount) {
+        const rounded = Math.round(Math.abs(amount));
+        const formatted = `LKR ${rounded.toLocaleString('en-US')}`;
+        return amount < 0 ? `-${formatted}` : formatted;
+    }
 
     function updatePricingSummary() {
         if (!packageSelect) return;
@@ -80,6 +90,15 @@ function initVendorProfile(root) {
         const deposit = Math.round(price * 0.2);
         if (totalEl) totalEl.textContent = `LKR ${price.toLocaleString('en-US')}`;
         if (depositEl) depositEl.textContent = `LKR ${deposit.toLocaleString('en-US')}`;
+
+        if (budgetWarningEl && hasBudgetLimit) {
+            const isOver = price > remainingBudget;
+            budgetWarningEl.hidden = !isOver;
+            if (isOver && budgetWarningTextEl) {
+                const overBy = Math.max(0, price - remainingBudget);
+                budgetWarningTextEl.innerHTML = `This package (${formatLkr(price)}) exceeds your remaining budget (${formatLkr(remainingBudget)}) by <strong>${formatLkr(overBy)}</strong>. You can still send a request or <a href="/workspace/weddings" class="font-semibold underline">update your limit</a>.`;
+            }
+        }
     }
 
     tierTabs.forEach((tab) => {
@@ -407,9 +426,17 @@ function initVendorProfile(root) {
                 updateDateStatus(data.wedding_date);
                 renderCalendar();
             }
+            showToast(`Booking request ${data.reference_code || ''} saved!`);
+
+            if (data.redirect_url) {
+                window.setTimeout(() => {
+                    window.location.assign(data.redirect_url);
+                }, 700);
+                return;
+            }
+
             const msgField = $('[data-booking-message]', bookingForm);
             if (msgField) msgField.value = '';
-            showToast(`Booking request ${data.reference_code || ''} saved!`);
         } catch {
             if (errBox) {
                 errBox.textContent = 'Network error. Please try again.';

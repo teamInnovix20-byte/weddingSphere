@@ -7,6 +7,10 @@
     $defaultPackage = $packages[0] ?? null;
     $initialTotal = $defaultPackage['price'] ?? (float) $vendor->starting_price;
     $initialDeposit = round($initialTotal * 0.20);
+    $hasBudgetLimit = isset($budgetSummary) && (float) ($budgetSummary['total_budget'] ?? 0) > 0;
+    $remainingBudget = $hasBudgetLimit ? (float) $budgetSummary['remaining_budget'] : 0.0;
+    $initialOverBudget = $hasBudgetLimit && $initialTotal > $remainingBudget;
+    $initialOverBy = $initialOverBudget ? max(0, $initialTotal - $remainingBudget) : 0;
 @endphp
 
 @section('content')
@@ -16,6 +20,8 @@
      data-pending-dates='@json($pendingDates)'
      data-packages='@json($packages)'
      data-gallery='@json($gallery)'
+     data-has-budget-limit="{{ $hasBudgetLimit ? '1' : '0' }}"
+     data-remaining-budget="{{ $remainingBudget }}"
      class="pb-16 pt-6 sm:pt-8">
 
     <div class="ws-container">
@@ -546,10 +552,44 @@
                                 <span class="text-muted">Reservation Deposit (20%)</span>
                                 <strong data-summary-deposit class="font-bold">LKR {{ number_format($initialDeposit) }}</strong>
                             </div>
+                            @if ($hasBudgetLimit)
+                                <div class="mt-1.5 flex items-center justify-between border-t border-line/60 pt-1.5 {{ $remainingBudget < 0 ? 'text-[#9c2b2e]' : 'text-ink' }}">
+                                    <span class="text-muted">Remaining Wedding Budget</span>
+                                    <strong data-budget-remaining class="font-bold">
+                                        {{ $remainingBudget < 0 ? '- LKR '.number_format(abs($remainingBudget)) : 'LKR '.number_format($remainingBudget) }}
+                                    </strong>
+                                </div>
+                            @endif
                             <p class="mt-2 border-t border-line/70 pt-2 text-[10px] leading-snug text-muted-2">
                                 Remaining 80% split into pre-wedding milestone &amp; final delivery approval.
                             </p>
                         </div>
+
+<<<<<<< HEAD
+                        @if (auth()->check() && auth()->user()?->role === 'couple')
+                            <p class="text-[10.5px] leading-snug text-muted">
+                                Your request will be tracked in
+                                <a href="{{ route('workspace.bookings.index') }}" class="font-semibold text-wine-dark hover:underline">My Bookings</a>
+                                where you can pay the deposit after the vendor accepts.
+                            </p>
+=======
+                        @if ($hasBudgetLimit)
+                            <div data-budget-warning
+                                 role="alert"
+                                 @if (! $initialOverBudget) hidden @endif
+                                 class="rounded-xl border border-[#f0c78b] bg-[#fdf5e6] px-3.5 py-2.5 text-[11px] leading-snug text-[#7a4b10]">
+                                <div class="flex items-start gap-2">
+                                    <x-ws.icon name="circle-alert" :size="14" class="mt-0.5 shrink-0 text-[#9b6114]" />
+                                    <div>
+                                        <p class="font-semibold text-[#6e420b]">Exceeds Remaining Wedding Budget</p>
+                                        <p class="mt-0.5" data-budget-warning-text>
+                                            This package (LKR {{ number_format($initialTotal) }}) exceeds your remaining budget ({{ $remainingBudget < 0 ? '-LKR '.number_format(abs($remainingBudget)) : 'LKR '.number_format($remainingBudget) }}) by LKR {{ number_format($initialOverBy) }}. You can still send a request or <a href="{{ route('workspace.weddings') }}" class="font-semibold underline">update your limit</a>.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+>>>>>>> main
+                        @endif
 
                         <button type="submit" data-booking-submit
                                 class="btn btn-primary h-11 rounded-lg text-[12.5px] shadow-sm">
@@ -584,7 +624,7 @@
 
                 {{-- Saved Booking Requests for This Studio (persisted in vendor_inquiries) --}}
                 <div data-recent-inquiries-section
-                     @if ($recentInquiries->isEmpty()) hidden @endif
+                     @if ($recentInquiries->isEmpty() && ($recentBookings ?? collect())->isEmpty()) hidden @endif
                      class="rounded-2xl border border-line/70 bg-white p-5 shadow-[0_10px_28px_rgba(92,19,46,.05)]">
                     <div class="flex items-center justify-between gap-2">
                         <div>
@@ -592,11 +632,46 @@
                             <h3 class="mt-0.5 text-[13.5px] font-bold text-ink">Your Recent Requests</h3>
                         </div>
                         <span class="rounded-full bg-chip px-2 py-0.5 text-[10px] font-bold text-wine-dark" data-recent-inquiries-count>
-                            {{ $recentInquiries->count() }}
+                            {{ $recentInquiries->count() + ($recentBookings ?? collect())->count() }}
                         </span>
                     </div>
 
                     <div data-recent-inquiries-list class="mt-3 space-y-2.5">
+                        @foreach (($recentBookings ?? collect()) as $bk)
+                            @php
+                                $bkMeta = $bk->statusMeta();
+                                $bkCls = match ($bkMeta['tone']) {
+                                    'green' => 'bg-success-bg text-success-ink',
+                                    'red' => 'bg-[#fde3e3] text-[#b3303f]',
+                                    'wine' => 'bg-wine text-white',
+                                    default => 'bg-gold-bg text-gold-ink',
+                                };
+                            @endphp
+                            <div class="rounded-xl border border-line/70 bg-[#fbf8f6] p-3 text-[11px]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10.5px] font-bold text-wine-dark">
+                                        {{ $bk->reference_code }}
+                                    </span>
+                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold {{ $bkCls }}">
+                                        {{ $bkMeta['label'] }}
+                                    </span>
+                                </div>
+                                <p class="mt-1.5 font-semibold text-ink">{{ $bk->package_name_snapshot }}</p>
+                                <p class="mt-0.5 text-muted">
+                                    {{ $bk->event_date?->format('M d, Y') ?: 'Date flexible' }}
+                                    @if ($bk->venue_name)
+                                        &bull; {{ $bk->venue_name }}
+                                    @endif
+                                </p>
+                                <div class="mt-1.5 flex items-center justify-between border-t border-line/60 pt-1.5 text-[10.5px]">
+                                    <span class="font-semibold text-ink">LKR {{ number_format((float) $bk->total_amount) }}</span>
+                                    <span class="text-muted">Deposit: LKR {{ number_format((float) $bk->deposit_amount) }}</span>
+                                </div>
+                                <a href="{{ route('workspace.bookings.index', ['highlight' => $bk->reference_code]) }}" class="mt-2 inline-block font-semibold text-wine-dark hover:underline">
+                                    Track in My Bookings
+                                </a>
+                            </div>
+                        @endforeach
                         @foreach ($recentInquiries as $inq)
                             @php
                                 $statusMeta = match ($inq->status) {

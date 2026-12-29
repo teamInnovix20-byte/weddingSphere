@@ -3,6 +3,7 @@
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestInvitationController;
 use App\Http\Controllers\GuestTableController;
@@ -48,6 +49,13 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     // My Weddings
     Route::get('/weddings', [MyWeddingsController::class, 'index'])->name('weddings');
     Route::get('/my-weddings', [MyWeddingsController::class, 'index'])->name('my-weddings');
+    Route::post('/weddings', [MyWeddingsController::class, 'store'])->name('weddings.store');
+    Route::patch('/weddings/{wedding}/budget-limit', [MyWeddingsController::class, 'updateBudgetLimit'])
+        ->whereNumber('wedding')
+        ->name('weddings.budget.update');
+    Route::delete('/weddings/{wedding}', [MyWeddingsController::class, 'destroy'])
+        ->whereNumber('wedding')
+        ->name('weddings.destroy');
 
     // Guest Management (Main Dashboard)
     Route::get('/guests', [GuestController::class, 'index'])->name('guests');
@@ -69,7 +77,19 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     Route::put('/guest-tables/{table}', [GuestTableController::class, 'update'])->name('guest-tables.update');
     Route::delete('/guest-tables/{table}', [GuestTableController::class, 'destroy'])->name('guest-tables.destroy');
 
-    Route::get('/checklist', [WorkspaceController::class, 'checklist'])->name('checklist');
+    // Wedding Planning Checklist (database-backed per wedding)
+    Route::get('/checklist', [ChecklistController::class, 'index'])->name('checklist');
+    Route::post('/checklist/tasks', [ChecklistController::class, 'store'])->name('checklist.tasks.store');
+    Route::put('/checklist/tasks/{task}', [ChecklistController::class, 'update'])
+        ->whereNumber('task')
+        ->name('checklist.tasks.update');
+    Route::patch('/checklist/tasks/{task}/toggle', [ChecklistController::class, 'toggle'])
+        ->whereNumber('task')
+        ->name('checklist.tasks.toggle');
+    Route::delete('/checklist/tasks/{task}', [ChecklistController::class, 'destroy'])
+        ->whereNumber('task')
+        ->name('checklist.tasks.destroy');
+    Route::post('/checklist/defaults', [ChecklistController::class, 'seedDefaults'])->name('checklist.defaults');
 
     // Budget & Expenses (database-backed per wedding)
     Route::prefix('budget')->name('budget')->group(function () {
@@ -108,14 +128,13 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
 
     Route::prefix('bookings')->name('bookings.')->group(function () {
         Route::get('/', [BookingController::class, 'index'])->name('index');
-        Route::get('/request', [BookingController::class, 'create'])->name('request');
-        Route::post('/', [BookingController::class, 'store'])->name('store');
         Route::get('/checkout', [BookingController::class, 'checkout'])->name('checkout');
         Route::get('/payment-success', [BookingController::class, 'paymentSuccess'])->name('payment-success');
         Route::get('/invoices', [BookingController::class, 'invoices'])->name('invoices');
         Route::get('/invoices/export', [BookingController::class, 'exportInvoices'])->name('invoices.export');
         Route::get('/invoices/{payment:invoice_number}/print', [BookingController::class, 'printInvoice'])->name('invoices.print');
-        Route::get('/review', [WorkspaceController::class, 'review'])->name('review');
+        Route::get('/review', [BookingController::class, 'review'])->name('review');
+        Route::post('/review', [BookingController::class, 'storeReview'])->name('review.store');
         Route::get('/{booking:reference_code}', [BookingController::class, 'show'])->name('show');
         Route::post('/{booking:reference_code}/deposit', [BookingController::class, 'payDeposit'])->name('deposit.store');
         Route::post('/{booking:reference_code}/dismiss-notice', [BookingController::class, 'dismissNotice'])->name('dismiss-notice');

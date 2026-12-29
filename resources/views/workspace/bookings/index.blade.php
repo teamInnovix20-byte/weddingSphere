@@ -13,6 +13,7 @@
         ['key' => 'rejected', 'label' => 'Rejected'],
         ['key' => 'deposit_paid', 'label' => 'Deposit Paid'],
         ['key' => 'confirmed', 'label' => 'Confirmed'],
+        ['key' => 'cancelled', 'label' => 'Cancelled'],
     ];
 @endphp
 
@@ -30,7 +31,7 @@
         </div>
         <div class="flex flex-wrap gap-2.5">
             <x-ws.btn variant="outline" icon="receipt" size="lg" :href="route('workspace.bookings.invoices')">Invoices &amp; History</x-ws.btn>
-            <x-ws.btn variant="primary" icon="plus" size="lg" :href="route('workspace.bookings.request')">New Booking Request</x-ws.btn>
+            <x-ws.btn variant="primary" icon="search" size="lg" :href="route('vendors.explore')">Explore Vendors</x-ws.btn>
         </div>
     </div>
 
@@ -71,6 +72,33 @@
             </div>
         </div>
     @endforeach
+
+    {{-- Live Wedding Budget Ceiling Strip --}}
+    @if (isset($budgetSummary) && (float) ($budgetSummary['total_budget'] ?? 0) > 0)
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[12px] {{ $budgetSummary['is_over_budget'] ? 'border-[#f2c6c9] bg-[#fdeef0] text-[#9c2b2e]' : 'border-line/70 bg-white text-ink' }}">
+            <div class="flex flex-wrap items-center gap-4">
+                <span class="inline-flex items-center gap-1.5 font-semibold">
+                    <x-ws.icon :name="$budgetSummary['is_over_budget'] ? 'circle-alert' : 'wallet'" :size="15" />
+                    {{ $wedding?->title ?? 'Wedding Budget' }}:
+                </span>
+                <span>Limit: <b>{{ $lkr($budgetSummary['total_budget']) }}</b></span>
+                <span>Committed: <b>{{ $lkr($budgetSummary['committed_total']) }}</b></span>
+                <span>Remaining:
+                    <b class="{{ $budgetSummary['remaining_budget'] < 0 ? 'text-[#9c2b2e]' : 'text-[#1f5a2c]' }}">
+                        {{ $budgetSummary['remaining_budget'] < 0 ? '-'.$lkr(abs($budgetSummary['remaining_budget'])) : $lkr($budgetSummary['remaining_budget']) }}
+                    </b>
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                @if ($budgetSummary['is_over_budget'])
+                    <span class="rounded-full bg-[#9c2b2e] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                        Over Budget by {{ $lkr($budgetSummary['over_budget_by']) }}
+                    </span>
+                @endif
+                <a href="{{ route('workspace.weddings') }}" class="text-[11.5px] font-semibold underline hover:opacity-80">Adjust Budget Limit</a>
+            </div>
+        </div>
+    @endif
 
     {{-- KPI Summary --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -129,8 +157,7 @@
                 {{ $stats['total'] === 0 ? 'You have not submitted any booking requests yet. Pick an approved vendor to get started.' : 'No bookings match your current filter or search.' }}
             </p>
             <div class="mt-5 flex justify-center gap-2.5">
-                <x-ws.btn variant="primary" icon="plus" :href="route('workspace.bookings.request')">New Booking Request</x-ws.btn>
-                <x-ws.btn variant="outline" :href="route('vendors.explore')">Explore Vendors</x-ws.btn>
+                <x-ws.btn variant="primary" icon="search" :href="route('vendors.explore')">Explore Vendors</x-ws.btn>
             </div>
         </x-ws.card>
     @else
@@ -207,6 +234,11 @@
                                     <x-ws.btn variant="primary" size="md" :href="route('workspace.bookings.invoices', ['ref' => $booking->reference_code])">
                                         Invoice
                                     </x-ws.btn>
+                                    @if (in_array($booking->status, ['deposit_paid', 'confirmed'], true) && ! in_array((int) $booking->vendor_id, $reviewedVendorIds ?? [], true))
+                                        <x-ws.btn variant="soft" size="md" icon="star" :href="route('workspace.bookings.review', ['ref' => $booking->reference_code])">
+                                            Write Review
+                                        </x-ws.btn>
+                                    @endif
                                 @endif
                             </div>
                         </div>

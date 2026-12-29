@@ -226,7 +226,7 @@
             <div class="mt-5 rounded-xl border border-dashed border-line bg-[#fbf8f6] px-5 py-10 text-center">
                 <p class="text-[13.5px] font-semibold text-ink">No booking inquiries in this view</p>
                 <p class="mt-1 text-[12px] text-muted">
-                    When couples submit a booking inquiry on your public storefront, their request will appear here for confirmation.
+                    When couples submit a request on your public storefront, it appears here for confirmation. Signed-in couple bookings also appear in Booking Requests above.
                 </p>
             </div>
         @else

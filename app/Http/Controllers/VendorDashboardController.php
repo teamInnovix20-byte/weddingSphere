@@ -10,6 +10,7 @@ use App\Models\VendorReview;
 use App\Models\VendorUnavailableDate;
 use App\Notifications\InquiryResponded;
 use App\Services\VendorApplicationDocumentService;
+use App\Services\WeddingBudgetSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -145,6 +146,17 @@ class VendorDashboardController extends Controller
             ->values()
             ->all();
 
+        $bookingPendingDates = Booking::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('status', Booking::STATUS_PENDING_APPROVAL)
+            ->whereNotNull('event_date')
+            ->whereBetween('event_date', [$calendarMonth->toDateString(), $calendarMonth->copy()->endOfMonth()->toDateString()])
+            ->pluck('event_date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->all();
+
+        $pendingHoldDates = array_values(array_unique([...$pendingHoldDates, ...$bookingPendingDates]));
+
         $confirmedInquiries = VendorInquiry::query()
             ->whereIn('vendor_id', $ownedVendorIds)
             ->where('status', 'confirmed')
@@ -158,10 +170,28 @@ class VendorDashboardController extends Controller
             return $inq->package_price !== null ? round((float) $inq->package_price * 0.20, 2) : 0.0;
         });
 
+        $escrowRevenue += (float) Booking::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)
+            ->sum('deposit_amount');
+
         $upcomingThirtyDays = $confirmedInquiries->filter(function ($inq): bool {
             return $inq->wedding_date !== null
                 && $inq->wedding_date->between(now()->startOfDay(), now()->addDays(30)->endOfDay());
         })->count();
+
+        $upcomingThirtyDays += Booking::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->whereIn('status', [Booking::STATUS_DEPOSIT_PAID, Booking::STATUS_CONFIRMED])
+            ->whereBetween('event_date', [now()->startOfDay()->toDateString(), now()->addDays(30)->endOfDay()->toDateString()])
+            ->count();
+
+        $bookingStats = [
+            'total' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->count(),
+            'pending' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_PENDING_APPROVAL)->count(),
+            'deposit_paid' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)->count(),
+            'confirmed' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_CONFIRMED)->count(),
+        ];
 
         $totalBlockedCount = VendorUnavailableDate::query()
             ->whereIn('vendor_id', $ownedVendorIds)
@@ -210,6 +240,7 @@ class VendorDashboardController extends Controller
             'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
             'inquiries' => $inquiries,
             'inquiryStats' => $inquiryStats,
+            'bookingStats' => $bookingStats,
             'ownedVendorsCount' => $ownedVendorIds->count(),
             'calendarMonth' => $calendarMonth,
             'blockedDates' => $blockedDates,
@@ -281,7 +312,11 @@ class VendorDashboardController extends Controller
     /**
      * Confirm or decline a couple's booking inquiry and sync the vendor's availability calendar.
      */
-    public function updateInquiry(Request $request, VendorInquiry $inquiry): RedirectResponse
+    public function updateInquiry(
+        Request $request,
+        VendorInquiry $inquiry,
+        WeddingBudgetSyncService $budgetSync,
+    ): RedirectResponse
     {
         $inquiry->loadMissing('vendor');
         abort_unless($inquiry->vendor && $inquiry->vendor->user_id === $request->user()->id, 403);
@@ -295,7 +330,7 @@ class VendorDashboardController extends Controller
         $ref = $inquiry->reference_code ?: '#'.$inquiry->id;
         $lockReason = "Confirmed booking ({$ref})";
 
-        DB::transaction(function () use ($inquiry, $newStatus, $lockReason): void {
+        DB::transaction(function () use ($inquiry, $newStatus, $lockReason, $budgetSync): void {
             $inquiry->status = $newStatus;
             $inquiry->responded_at = now();
             $inquiry->save();
@@ -324,6 +359,8 @@ class VendorDashboardController extends Controller
                         ->delete();
                 }
             }
+
+            $budgetSync->syncConfirmedInquiry($inquiry);
         });
 
         if ($previousStatus !== $newStatus && $inquiry->user !== null) {
@@ -580,6 +617,19 @@ class VendorDashboardController extends Controller
                 return $inq->package_price !== null ? round((float) $inq->package_price * 0.20, 2) : 0.0;
             });
 
+        $escrowRevenue += (float) Booking::query()
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)
+            ->sum('deposit_amount');
+
+        $vendorBookingRequests = Booking::query()
+            ->with(['vendor:id,business_name,slug', 'depositPayment'])
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(50)
+            ->get();
+
         $selectedId = $request->integer('inquiry');
         $selectedInquiry = $selectedId > 0
             ? VendorInquiry::query()
@@ -599,6 +649,7 @@ class VendorDashboardController extends Controller
             'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
             'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
             'inquiries' => $inquiries,
+            'vendorBookingRequests' => $vendorBookingRequests,
             'selectedInquiry' => $selectedInquiry,
             'inquiryStats' => $inquiryStats,
             'ownedVendorsCount' => $ownedVendorIds->count(),
