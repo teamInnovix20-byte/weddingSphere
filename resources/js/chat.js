@@ -152,23 +152,274 @@
         }
     });
 
-    // Full Messages pages: search + scroll to the latest message
+    const chatUrlFor = (template, id) => String(template || '').replace('__ID__', encodeURIComponent(String(id)));
+
+    const chatFetchJson = async (url, options = {}) => {
+        const { headers: optionHeaders, ...rest } = options;
+
+        const response = await fetch(url, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            ...rest,
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(optionHeaders || {}),
+            },
+        });
+
+        let data = null;
+        try {
+            data = await response.json();
+        } catch (error) {
+            data = null;
+        }
+
+        return { response, data };
+    };
+
+    // Full Messages pages: search, async sending and live polling
     document.querySelectorAll('[data-chat-page]').forEach((page) => {
         const search = page.querySelector('[data-chat-page-search]');
         const list = page.querySelector('[data-chat-page-list]');
 
-        if (search && list) {
-            search.addEventListener('input', () => {
-                const q = (search.value || '').trim().toLowerCase();
-                list.querySelectorAll('[data-chat-conversation]').forEach((row) => {
-                    const haystack = row.getAttribute('data-chat-search') || row.textContent.toLowerCase();
-                    row.classList.toggle('hidden', q !== '' && !haystack.includes(q));
-                });
+        const applyListSearch = () => {
+            if (!list) return;
+            const q = (search?.value || '').trim().toLowerCase();
+            list.querySelectorAll('[data-chat-conversation]').forEach((row) => {
+                const haystack = row.getAttribute('data-chat-search') || row.textContent.toLowerCase();
+                row.classList.toggle('hidden', q !== '' && !haystack.includes(q));
             });
+        };
+
+        if (search && list) {
+            search.addEventListener('input', applyListSearch);
         }
 
         page.querySelectorAll('[data-chat-messages]').forEach((box) => {
             box.scrollTop = box.scrollHeight;
+        });
+
+        const csrf = page.dataset.csrf || '';
+        const liveUrl = page.dataset.liveUrl || '';
+        const listUrl = page.dataset.listUrl || '';
+        const threadTemplate = page.dataset.threadUrlTemplate || '';
+        const readTemplate = page.dataset.readUrlTemplate || '';
+        const initialConversationId = parseInt(page.dataset.conversationId, 10) || 0;
+
+        const state = {
+            conversationId: initialConversationId || null,
+            latestMessageId: parseInt(page.dataset.latestMessageId, 10) || 0,
+        };
+
+        const applyUnread = (unread, countLabel) => {
+            const count = Math.max(0, parseInt(unread, 10) || 0);
+            const label = countLabel || (count > 99 ? '99+' : String(count));
+
+            document.querySelectorAll('[data-chat-nav-badge]').forEach((el) => {
+                el.textContent = label;
+                el.classList.toggle('hidden', count === 0);
+            });
+        };
+
+        const applyListHtml = (html) => {
+            if (!list || typeof html !== 'string') return;
+            list.innerHTML = html;
+            applyListSearch();
+        };
+
+        let listInFlight = false;
+        const refreshList = async () => {
+            if (!listUrl || document.hidden || listInFlight || state.conversationId) return;
+            listInFlight = true;
+            try {
+                const { response, data } = await chatFetchJson(listUrl);
+                if (!response.ok || !data) return;
+                applyListHtml(data.html);
+                applyUnread(data.unread, data.count_label);
+            } catch (error) {
+                // Non-fatal; next tick retries.
+            } finally {
+                listInFlight = false;
+            }
+        };
+
+        let readInFlight = false;
+        const markRead = async (id) => {
+            if (!readTemplate || readInFlight) return;
+            readInFlight = true;
+            try {
+                const { response, data } = await chatFetchJson(chatUrlFor(readTemplate, id), {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrf },
+                });
+                if (!response.ok || !data) return;
+                applyUnread(data.unread, data.count_label);
+                if (data.list_html) applyListHtml(data.list_html);
+            } catch (error) {
+                // Non-fatal.
+            } finally {
+                readInFlight = false;
+            }
+        };
+
+        let threadInFlight = false;
+        const refreshThread = async () => {
+            if (!threadTemplate || !state.conversationId || document.hidden || threadInFlight) return;
+            const id = state.conversationId;
+            threadInFlight = true;
+            try {
+                const { response, data } = await chatFetchJson(chatUrlFor(threadTemplate, id));
+                if (!response.ok || !data) return;
+                if (state.conversationId !== id) return;
+
+                const latest = parseInt(data.latest_message_id, 10) || 0;
+                const box = page.querySelector('[data-chat-messages]');
+
+                if (latest !== Number(state.latestMessageId || 0)) {
+                    const stick = box ? (box.scrollHeight - box.scrollTop - box.clientHeight < 80) : false;
+                    if (box) box.innerHTML = data.messages_html || '';
+                    state.latestMessageId = latest;
+                    page.dataset.latestMessageId = String(latest);
+                    if (box && stick) box.scrollTop = box.scrollHeight;
+                } else {
+                    state.latestMessageId = Math.max(state.latestMessageId, latest);
+                }
+
+                applyUnread(data.unread, data.count_label);
+                if (data.list_html) applyListHtml(data.list_html);
+
+                if (Number(data.unread_in_conversation || 0) > 0) {
+                    markRead(id);
+                }
+            } catch (error) {
+                // Non-fatal; next tick retries.
+            } finally {
+                threadInFlight = false;
+            }
+        };
+
+        let liveInFlight = false;
+        const pollLive = async () => {
+            if (!liveUrl || document.hidden || liveInFlight) return;
+            liveInFlight = true;
+            try {
+                const { response, data } = await chatFetchJson(liveUrl);
+                if (response.ok && data) applyUnread(data.unread, data.count_label);
+            } catch (error) {
+                // Non-fatal.
+            } finally {
+                liveInFlight = false;
+            }
+        };
+
+        // Async message sending keeps the active thread fresh without a reload.
+        let sending = false;
+        page.addEventListener('submit', async (e) => {
+            const form = e.target.closest?.('[data-chat-form]');
+            if (!form || !page.contains(form) || form.closest('[data-chat-dock]')) return;
+            e.preventDefault();
+            if (sending) return;
+
+            const error = validateComposer(form);
+            if (error) {
+                showFormError(form, error);
+                return;
+            }
+            showFormError(form, '');
+
+            const isDraft = Boolean(form.closest('[data-chat-draft]'));
+            const submitButton = form.querySelector('[data-chat-submit]');
+            if (submitButton) submitButton.disabled = true;
+            sending = true;
+
+            try {
+                const formData = new FormData(form);
+                const action = form.getAttribute('action') || '';
+                const { response, data } = await chatFetchJson(action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'X-CSRF-TOKEN': csrf },
+                });
+
+                if (response.status === 422) {
+                    let message = data?.message || 'Please check your message.';
+                    const errors = data?.errors || {};
+                    const firstKey = Object.keys(errors)[0];
+                    if (firstKey && Array.isArray(errors[firstKey]) && errors[firstKey][0]) {
+                        message = errors[firstKey][0];
+                    }
+                    showFormError(form, message);
+                    if (submitButton) submitButton.disabled = false;
+                    return;
+                }
+
+                if (!response.ok || !data) {
+                    showFormError(form, data?.message || 'Could not send your message. Please try again.');
+                    if (submitButton) submitButton.disabled = false;
+                    return;
+                }
+
+                const conversationId = parseInt(data.conversation_id, 10) || 0;
+
+                if (isDraft) {
+                    const url = new URL(window.location.href);
+                    ['vendor', 'couple', 'inquiry'].forEach((key) => url.searchParams.delete(key));
+                    url.searchParams.set('conversation', String(conversationId));
+                    window.location.assign(url.toString());
+                    return;
+                }
+
+                const box = page.querySelector('[data-chat-messages]');
+                if (box && data.messages_html) box.innerHTML = data.messages_html;
+
+                state.latestMessageId = parseInt(data.latest_message_id, 10) || state.latestMessageId;
+                page.dataset.latestMessageId = String(state.latestMessageId);
+
+                if (data.list_html) applyListHtml(data.list_html);
+                applyUnread(data.unread, data.count_label);
+
+                form.reset();
+                renderAttachmentChips(form);
+                showFormError(form, '');
+                const textarea = form.querySelector('[data-chat-body]');
+                if (textarea) textarea.style.height = '';
+                if (box) box.scrollTop = box.scrollHeight;
+                textarea?.focus();
+            } catch (error) {
+                showFormError(form, 'Could not send your message. Please try again.');
+            } finally {
+                sending = false;
+                if (submitButton) submitButton.disabled = false;
+            }
+        });
+
+        // Active thread 4s, list 10s, unread total 30s. Paused while hidden.
+        setInterval(pollLive, 30000);
+        setInterval(() => {
+            if (state.conversationId) {
+                refreshThread();
+            } else {
+                refreshList();
+            }
+        }, state.conversationId ? 4000 : 10000);
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            pollLive();
+            if (state.conversationId) {
+                refreshThread();
+            } else {
+                refreshList();
+            }
+        });
+        window.addEventListener('focus', () => {
+            if (document.hidden) return;
+            if (state.conversationId) {
+                refreshThread();
+            } else {
+                refreshList();
+            }
         });
     });
 
@@ -233,27 +484,7 @@
             }
         };
 
-        const fetchJson = async (url, options = {}) => {
-            const headers = Object.assign({
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-            }, options.headers || {});
-
-            const response = await fetch(url, Object.assign({
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers,
-            }, options));
-
-            let data = null;
-            try {
-                data = await response.json();
-            } catch (error) {
-                data = null;
-            }
-
-            return { response, data };
-        };
+        const fetchJson = chatFetchJson;
 
         const applyUnread = (unread, countLabel) => {
             const count = Math.max(0, parseInt(unread, 10) || 0);
@@ -403,7 +634,11 @@
                     threadView.innerHTML = data.html || '';
                 } else if (latest !== Number(state.latestMessageId || 0)) {
                     const box = threadView.querySelector('[data-chat-messages]');
-                    if (box) box.innerHTML = data.messages_html || '';
+                    if (box) {
+                        const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+                        box.innerHTML = data.messages_html || '';
+                        if (stick) box.scrollTop = box.scrollHeight;
+                    }
                 }
 
                 state.latestMessageId = Math.max(state.latestMessageId, latest);
@@ -570,7 +805,7 @@
             }
         });
 
-        // Polling: unread total 30s, list 15s, active thread 5s. Paused while hidden.
+        // Polling: unread total 30s, list 15s, active thread 4s. Paused while hidden.
         let liveInFlight = false;
         const pollLive = async () => {
             if (!liveUrl || document.hidden || liveInFlight) return;
@@ -604,7 +839,7 @@
             if (state.open && state.mode === 'thread' && state.conversationId) {
                 loadThread(state.conversationId, { initial: false });
             }
-        }, 5000);
+        }, 4000);
 
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) refreshCurrent();
