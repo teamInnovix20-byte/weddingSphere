@@ -527,8 +527,8 @@
 
                         {{-- Special Nuptial Details --}}
                         <div>
-                            <label for="booking-message" class="mb-1 block text-[11px] font-semibold text-ink">Special Nuptial Details <span class="text-[#c43d4b]">*</span></label>
-                            <textarea id="booking-message" name="message" rows="3" required minlength="10" data-booking-message
+                            <label for="booking-message" class="mb-1 block text-[11px] font-semibold text-ink">Special Nuptial Details (Optional)</label>
+                            <textarea id="booking-message" name="message" rows="3" data-booking-message
                                       placeholder="Mention Nekath Poruwa timings, estimated guest count, special requirements..."
                                       class="w-full rounded-lg border border-line bg-[#fbf8f6] p-3 text-[12px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">{{ old('message') }}</textarea>
                             @error('message')

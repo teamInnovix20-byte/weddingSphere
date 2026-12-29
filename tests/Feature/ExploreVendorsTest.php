@@ -403,4 +403,132 @@ class ExploreVendorsTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['wedding_date']);
     }
+
+    public function test_special_nuptial_details_field_is_optional_and_supports_empty_short_and_long_text(): void
+    {
+        $vendor = $this->createVendor([
+            'business_name' => 'Ceylon Brass & Harmony Ensemble',
+            'slug' => 'ceylon-brass-harmony-ensemble-'.uniqid(),
+            'starting_price' => 145000,
+        ]);
+        $owner = User::findOrFail($vendor->user_id);
+        $couple = User::factory()->create(['role' => 'couple']);
+
+        // 1. Vendor profile form renders optional label without required/minlength/maxlength attributes
+        $profileHtml = $this->get(route('vendors.show', $vendor))
+            ->assertOk()
+            ->assertSee('Special Nuptial Details (Optional)')
+            ->assertDontSee('Special Nuptial Details <span', false)
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/<textarea\s+[^>]*id="booking-message"[^>]*>/',
+            $profileHtml
+        );
+        preg_match('/<textarea\s+[^>]*id="booking-message"[^>]*>/', $profileHtml, $textareaMatch);
+        $textareaTag = $textareaMatch[0] ?? '';
+        $this->assertStringNotContainsString('required', $textareaTag);
+        $this->assertStringNotContainsString('minlength', $textareaTag);
+        $this->assertStringNotContainsString('maxlength', $textareaTag);
+
+        // 2. Empty / omitted Special Nuptial Details succeeds via JSON and stores null
+        $weddingDate = now()->addMonths(4)->toDateString();
+        $emptyResponse = $this->actingAs($couple)->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Sandali & Enuri',
+            'email' => 'sanenu@gmail.com',
+            'phone' => '+94706446600',
+            'wedding_date' => $weddingDate,
+            'event_venue' => 'Marriott Weligama',
+            'package_tier' => 'Signature',
+            'message' => '',
+        ])->assertCreated()
+            ->assertJsonPath('ok', true);
+
+        $emptyInquiry = VendorInquiry::findOrFail($emptyResponse->json('inquiry_id'));
+        $this->assertNull($emptyInquiry->message);
+
+        // Omitting the message key completely via standard form POST also succeeds
+        $this->actingAs($couple)->post(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Omitted Details Couple',
+            'email' => 'omitted@example.lk',
+            'phone' => '+94 77 200 3000',
+            'wedding_date' => now()->addMonths(4)->addDay()->toDateString(),
+            'event_venue' => 'Galle Face Hotel',
+            'package_tier' => 'Signature',
+        ])->assertRedirect()
+            ->assertSessionHas('inquiry_success');
+
+        $omittedInquiry = VendorInquiry::query()
+            ->where('couple_name', 'Omitted Details Couple')
+            ->firstOrFail();
+        $this->assertNull($omittedInquiry->message);
+
+        // Notification handles empty message gracefully without empty quotes
+        $notification = $owner->notifications()->latest()->first();
+        $this->assertNotNull($notification);
+        $this->assertStringNotContainsString('Message: ""', (string) ($notification->data['body'] ?? ''));
+
+        // 3. Short description (previously blocked by min:10) succeeds and persists verbatim
+        $shortResponse = $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Short Note Couple',
+            'email' => 'short@example.lk',
+            'phone' => '+94 77 300 4000',
+            'wedding_date' => now()->addMonths(5)->toDateString(),
+            'package_tier' => 'Signature',
+            'message' => 'Hi',
+        ])->assertCreated();
+
+        $shortInquiry = VendorInquiry::findOrFail($shortResponse->json('inquiry_id'));
+        $this->assertSame('Hi', $shortInquiry->message);
+
+        // 4. Long description (6,000+ chars, previously blocked by max:2000) persists without truncation
+        $longMessage = str_repeat('Detailed Kandyan Poruwa ceremony schedule, lighting cues, and guest hospitality notes. ', 75).'END-MARKER-UNTRUNCATED';
+        $this->assertGreaterThan(6000, strlen($longMessage));
+
+        $longResponse = $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Long Story Couple',
+            'email' => 'long@example.lk',
+            'phone' => '+94 77 400 5000',
+            'wedding_date' => now()->addMonths(6)->toDateString(),
+            'package_tier' => 'Signature',
+            'message' => $longMessage,
+        ])->assertCreated();
+
+        $longInquiry = VendorInquiry::findOrFail($longResponse->json('inquiry_id'));
+        $this->assertSame($longMessage, $longInquiry->message);
+
+        // 5. Vendor dashboard and bookings dossier handle empty and long details cleanly
+        $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk()
+            ->assertSee('Sandali &amp; Enuri', false);
+
+        $this->actingAs($owner)
+            ->get(route('vendor.bookings'))
+            ->assertOk()
+            ->assertSee('No special nuptial details provided.')
+            ->assertDontSee('&ldquo;&rdquo;', false);
+
+        $this->actingAs($owner)
+            ->get(route('vendor.bookings', ['inquiry' => $emptyInquiry->id]))
+            ->assertOk()
+            ->assertSee('Sandali &amp; Enuri', false)
+            ->assertSee('No special nuptial details provided.');
+
+        $this->actingAs($owner)
+            ->get(route('vendor.bookings', ['inquiry' => $longInquiry->id]))
+            ->assertOk()
+            ->assertSee('END-MARKER-UNTRUNCATED');
+
+        // 6. Validation rules for all other booking fields remain unchanged
+        $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => '',
+            'email' => 'not-an-email',
+            'phone' => '',
+            'wedding_date' => now()->subDay()->toDateString(),
+            'package_tier' => 'InvalidTierName',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['couple_name', 'email', 'phone', 'wedding_date', 'package_tier'])
+            ->assertJsonMissingValidationErrors(['message']);
+    }
 }

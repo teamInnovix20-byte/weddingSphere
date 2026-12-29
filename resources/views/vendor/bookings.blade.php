@@ -135,7 +135,11 @@
             <div class="mt-6 space-y-3">
                 <span class="block text-[10px] font-bold uppercase tracking-[.08em] text-muted-2">Client Message</span>
                 <div class="rounded-2xl rounded-tl-xs border border-line/80 bg-[#fffdfb] p-4 shadow-2xs">
-                    <p class="text-[13px] leading-relaxed text-ink whitespace-pre-line">{{ $selectedInquiry->message }}</p>
+                    @if (filled($selectedInquiry->message))
+                        <p class="text-[13px] leading-relaxed text-ink whitespace-pre-line break-words">{{ $selectedInquiry->message }}</p>
+                    @else
+                        <p class="text-[13px] italic leading-relaxed text-muted">No special nuptial details provided.</p>
+                    @endif
                     <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-line/60 pt-2.5 text-[11px] text-muted">
                         <span>Email: <strong class="text-ink">{{ $selectedInquiry->email }}</strong></span>
                         <span>&bull; Phone / WhatsApp: <strong class="text-ink">{{ $selectedInquiry->phone }}</strong></span>
@@ -276,9 +280,15 @@
                                         @endif
                                     </p>
 
-                                    <p class="rounded-lg bg-[#fbf8f6] px-3 py-2 text-[11.5px] leading-relaxed text-[#4a3a3f]">
-                                        &ldquo;{{ $inquiry->message }}&rdquo;
-                                    </p>
+                                    @if (filled($inquiry->message))
+                                        <p class="rounded-lg bg-[#fbf8f6] px-3 py-2 text-[11.5px] leading-relaxed text-[#4a3a3f] whitespace-pre-line break-words line-clamp-4">
+                                            &ldquo;{{ $inquiry->message }}&rdquo;
+                                        </p>
+                                    @else
+                                        <p class="rounded-lg bg-[#fbf8f6] px-3 py-2 text-[11.5px] italic leading-relaxed text-muted">
+                                            No special nuptial details provided.
+                                        </p>
+                                    @endif
                                 </div>
                             </div>
 

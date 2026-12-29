@@ -462,7 +462,7 @@ class ExploreVendorsController extends Controller
             'wedding_date' => ['nullable', 'date', 'after_or_equal:today'],
             'event_venue' => ['nullable', 'string', 'max:180'],
             'package_tier' => ['nullable', 'string', Rule::in($allowedPackageValues)],
-            'message' => ['required', 'string', 'min:10', 'max:2000'],
+            'message' => ['nullable', 'string'],
         ], [
             'couple_name.required' => 'Please enter your name.',
             'email.required' => 'Please enter your email address.',
@@ -470,8 +470,6 @@ class ExploreVendorsController extends Controller
             'phone.required' => 'Please enter a contact phone number.',
             'wedding_date.after_or_equal' => 'Wedding date cannot be in the past.',
             'package_tier.in' => 'Please choose one of the listed vendor packages.',
-            'message.required' => 'Please include a short note about your wedding.',
-            'message.min' => 'Please write at least 10 characters in your message.',
         ]);
 
         if (! empty($validated['wedding_date'])
@@ -495,8 +493,9 @@ class ExploreVendorsController extends Controller
         ) ?? $packages[0];
 
         $venue = isset($validated['event_venue']) ? trim($validated['event_venue']) : '';
+        $message = isset($validated['message']) ? trim((string) $validated['message']) : '';
 
-        $inquiry = DB::transaction(function () use ($vendor, $request, $validated, $selectedPackage, $venue): VendorInquiry {
+        $inquiry = DB::transaction(function () use ($vendor, $request, $validated, $selectedPackage, $venue, $message): VendorInquiry {
             $record = VendorInquiry::create([
                 'vendor_id' => $vendor->id,
                 'user_id' => $request->user()?->id,
@@ -510,7 +509,7 @@ class ExploreVendorsController extends Controller
                 'package_name' => $selectedPackage['name'],
                 'package_price' => (float) $selectedPackage['price'],
                 'deposit_amount' => (float) $selectedPackage['deposit'],
-                'message' => trim($validated['message']),
+                'message' => $message !== '' ? $message : null,
                 'status' => 'new',
             ]);
 
