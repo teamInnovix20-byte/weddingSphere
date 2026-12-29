@@ -72,6 +72,33 @@
         </div>
     @endforeach
 
+    {{-- Live Wedding Budget Ceiling Strip --}}
+    @if (isset($budgetSummary) && (float) ($budgetSummary['total_budget'] ?? 0) > 0)
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[12px] {{ $budgetSummary['is_over_budget'] ? 'border-[#f2c6c9] bg-[#fdeef0] text-[#9c2b2e]' : 'border-line/70 bg-white text-ink' }}">
+            <div class="flex flex-wrap items-center gap-4">
+                <span class="inline-flex items-center gap-1.5 font-semibold">
+                    <x-ws.icon :name="$budgetSummary['is_over_budget'] ? 'circle-alert' : 'wallet'" :size="15" />
+                    {{ $wedding?->title ?? 'Wedding Budget' }}:
+                </span>
+                <span>Limit: <b>{{ $lkr($budgetSummary['total_budget']) }}</b></span>
+                <span>Committed: <b>{{ $lkr($budgetSummary['committed_total']) }}</b></span>
+                <span>Remaining:
+                    <b class="{{ $budgetSummary['remaining_budget'] < 0 ? 'text-[#9c2b2e]' : 'text-[#1f5a2c]' }}">
+                        {{ $budgetSummary['remaining_budget'] < 0 ? '-'.$lkr(abs($budgetSummary['remaining_budget'])) : $lkr($budgetSummary['remaining_budget']) }}
+                    </b>
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                @if ($budgetSummary['is_over_budget'])
+                    <span class="rounded-full bg-[#9c2b2e] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                        Over Budget by {{ $lkr($budgetSummary['over_budget_by']) }}
+                    </span>
+                @endif
+                <a href="{{ route('workspace.weddings') }}" class="text-[11.5px] font-semibold underline hover:opacity-80">Adjust Budget Limit</a>
+            </div>
+        </div>
+    @endif
+
     {{-- KPI Summary --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <x-ws.stat-card label="Total Bookings" :value="(string) $stats['total']" suffix="bookings" icon="layers" iconTone="gold"

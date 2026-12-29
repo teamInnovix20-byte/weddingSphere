@@ -9,6 +9,7 @@ use App\Models\BookingPayment;
 use App\Models\Vendor;
 use App\Models\VendorPackage;
 use App\Services\BookingService;
+use App\Services\WeddingBudgetSyncService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -43,9 +44,14 @@ class BookingController extends Controller
             $selectedVendorId = (int) ($vendors->firstWhere('slug', (string) $request->query('vendor'))?->id ?? 0);
         }
 
+        $budgetSummary = ($wedding && (float) $wedding->total_budget > 0)
+            ? app(WeddingBudgetSyncService::class)->summaryForWedding($wedding)
+            : null;
+
         return view('workspace.bookings.request', [
             'user' => $user,
             'wedding' => $wedding,
+            'budgetSummary' => $budgetSummary,
             'vendors' => $vendors,
             'addons' => array_values(Booking::ADDONS),
             'selectedVendorId' => $selectedVendorId,
@@ -161,8 +167,15 @@ class BookingController extends Controller
             ->filter(fn (Booking $b): bool => $b->hasUnreadDecisionNotice())
             ->values();
 
+        $wedding = $this->activeWedding();
+        $budgetSummary = ($wedding && (float) $wedding->total_budget > 0)
+            ? app(WeddingBudgetSyncService::class)->summaryForWedding($wedding)
+            : null;
+
         return view('workspace.bookings.index', [
             'bookings' => $filtered,
+            'wedding' => $wedding,
+            'budgetSummary' => $budgetSummary,
             'tabCounts' => $tabCounts,
             'activeTab' => $tab,
             'search' => $search,

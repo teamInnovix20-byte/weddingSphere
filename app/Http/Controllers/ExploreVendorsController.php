@@ -9,6 +9,7 @@ use App\Models\VendorInquiry;
 use App\Models\VendorSearch;
 use App\Models\VendorView;
 use App\Notifications\InquiryReceived;
+use App\Services\WeddingBudgetSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -294,9 +295,12 @@ class ExploreVendorsController extends Controller
         $featureHighlights = $this->buildFeatureHighlights($vendor);
 
         $authUser = $request->user();
-        $defaultWedding = $authUser?->weddings()->latest('wedding_date')->first();
+        $defaultWedding = $authUser?->weddings()->latest('wedding_date')->latest('id')->first();
         $defaultDate = $date
             ?? ($defaultWedding?->wedding_date ? $defaultWedding->wedding_date->toDateString() : null);
+        $budgetSummary = ($defaultWedding && (float) $defaultWedding->total_budget > 0)
+            ? app(WeddingBudgetSyncService::class)->summaryForWedding($defaultWedding)
+            : null;
 
         $sessionInquiryIds = collect($request->session()->get('recent_inquiry_ids', []))
             ->map(fn ($id) => (int) $id)
@@ -336,6 +340,8 @@ class ExploreVendorsController extends Controller
             'defaultVenue' => $defaultWedding?->venue_name ?? '',
             'isAvailableOnSelectedDate' => $defaultDate ? ! in_array($defaultDate, $lockedDates, true) : true,
             'recentInquiries' => $recentInquiries,
+            'budgetSummary' => $budgetSummary,
+            'activeWedding' => $defaultWedding,
         ]);
     }
 

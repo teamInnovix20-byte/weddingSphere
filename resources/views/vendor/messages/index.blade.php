@@ -4,7 +4,15 @@
 @section('nav', 'Messages')
 
 @section('content')
-<div class="mx-auto max-w-[1280px] space-y-5" data-chat-page>
+<div class="mx-auto max-w-[1280px] space-y-5" data-chat-page
+     data-portal="{{ $portal }}"
+     data-csrf="{{ csrf_token() }}"
+     data-live-url="{{ route($prefix.'.live') }}"
+     data-list-url="{{ route($prefix.'.list') }}"
+     data-thread-url-template="{{ route($prefix.'.thread', ['conversation' => '__ID__']) }}"
+     data-read-url-template="{{ route($prefix.'.read', ['conversation' => '__ID__']) }}"
+     data-conversation-id="{{ $conversation?->id }}"
+     data-latest-message-id="{{ $conversation ? (int) ($messages->last()?->id ?? 0) : 0 }}">
     <x-ws.page-header
         eyebrow="Client Conversations"
         title="Messages"

@@ -48,6 +48,13 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     // My Weddings
     Route::get('/weddings', [MyWeddingsController::class, 'index'])->name('weddings');
     Route::get('/my-weddings', [MyWeddingsController::class, 'index'])->name('my-weddings');
+    Route::post('/weddings', [MyWeddingsController::class, 'store'])->name('weddings.store');
+    Route::patch('/weddings/{wedding}/budget-limit', [MyWeddingsController::class, 'updateBudgetLimit'])
+        ->whereNumber('wedding')
+        ->name('weddings.budget.update');
+    Route::delete('/weddings/{wedding}', [MyWeddingsController::class, 'destroy'])
+        ->whereNumber('wedding')
+        ->name('weddings.destroy');
 
     // Guest Management (Main Dashboard)
     Route::get('/guests', [GuestController::class, 'index'])->name('guests');
