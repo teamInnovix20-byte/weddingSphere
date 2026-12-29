@@ -211,7 +211,26 @@
                             <dd class="text-[12px] font-bold text-wine-dark" id="sum-deposit">LKR 0</dd>
                         </div>
                         <div class="flex justify-between gap-3 text-[11px]"><dt class="text-muted">Remaining balance (80%)</dt><dd class="font-medium text-ink" id="sum-balance">LKR 0</dd></div>
+                        @if (isset($budgetSummary) && (float) ($budgetSummary['total_budget'] ?? 0) > 0)
+                            <div class="flex justify-between gap-3 border-t border-line/70 pt-2.5 text-[11.5px] {{ $budgetSummary['remaining_budget'] < 0 ? 'text-[#9c2b2e]' : 'text-ink' }}">
+                                <dt class="text-muted">Remaining wedding budget</dt>
+                                <dd class="font-bold" id="br-remaining-budget">
+                                    {{ $budgetSummary['remaining_budget'] < 0 ? '-LKR '.number_format(abs($budgetSummary['remaining_budget'])) : 'LKR '.number_format($budgetSummary['remaining_budget']) }}
+                                </dd>
+                            </div>
+                        @endif
                     </dl>
+
+                    @if (isset($budgetSummary) && (float) ($budgetSummary['total_budget'] ?? 0) > 0)
+                        <div id="br-budget-warning" role="alert" hidden
+                             class="mt-3 flex items-start gap-2 rounded-xl border border-[#f0c78b] bg-[#fdf5e6] p-3 text-[11px] leading-relaxed text-[#7a4b10]">
+                            <x-ws.icon name="circle-alert" :size="14" class="mt-0.5 shrink-0 text-[#9b6114]" />
+                            <div>
+                                <p class="font-semibold text-[#6e420b]">Exceeds Remaining Wedding Budget</p>
+                                <p id="br-budget-warning-text" class="mt-0.5"></p>
+                            </div>
+                        </div>
+                    @endif
 
                     <div class="mt-4 flex items-start gap-2.5 rounded-xl bg-[#fdf1d6] p-3.5 text-[11px] leading-relaxed text-[#7a5a14]">
                         <x-ws.icon name="info" :size="14" class="mt-0.5 shrink-0" />
@@ -238,6 +257,10 @@
     const packageSelect = document.getElementById('br-package');
     const packageSummary = document.getElementById('br-package-summary');
     const initialPackageId = @json($initialPackageId);
+    const hasBudgetLimit = @json(isset($budgetSummary) && (float) ($budgetSummary['total_budget'] ?? 0) > 0);
+    const remainingBudget = @json((float) ($budgetSummary['remaining_budget'] ?? 0));
+    const budgetWarningEl = document.getElementById('br-budget-warning');
+    const budgetWarningTextEl = document.getElementById('br-budget-warning-text');
     const lkr = (n) => 'LKR ' + Math.round(Number(n || 0)).toLocaleString('en-US');
 
     function selectedVendor() {
@@ -302,6 +325,16 @@
         document.getElementById('sum-total').textContent = lkr(total);
         document.getElementById('sum-deposit').textContent = lkr(deposit);
         document.getElementById('sum-balance').textContent = lkr(balance);
+
+        if (budgetWarningEl && hasBudgetLimit) {
+            const isOver = total > remainingBudget;
+            budgetWarningEl.hidden = !isOver;
+            if (isOver && budgetWarningTextEl) {
+                const overBy = Math.max(0, total - remainingBudget);
+                const remText = remainingBudget < 0 ? '-' + lkr(Math.abs(remainingBudget)) : lkr(remainingBudget);
+                budgetWarningTextEl.innerHTML = `This booking estimate (${lkr(total)}) exceeds your remaining budget (${remText}) by <strong>${lkr(overBy)}</strong>. You can still submit the request or <a href="{{ route('workspace.weddings') }}" class="font-semibold underline">update your limit</a>.`;
+            }
+        }
     }
 
     vendorSelect?.addEventListener('change', () => populatePackages(0));

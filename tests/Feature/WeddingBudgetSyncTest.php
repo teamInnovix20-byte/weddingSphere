@@ -272,4 +272,84 @@ class WeddingBudgetSyncTest extends TestCase
         ]);
         $this->assertSame(180000.0, (float) $wedding->budgetExpenses()->sum('amount'));
     }
+
+    public function test_vendor_profile_and_bookings_pages_show_remaining_budget_and_overrun_warning(): void
+    {
+        $couple = User::factory()->create(['role' => 'couple']);
+        $vendorUser = User::factory()->create(['role' => 'vendor']);
+
+        $wedding = Wedding::create([
+            'user_id' => $couple->id,
+            'title' => 'Nuwara Eliya Tea Garden',
+            'bride_name' => 'Sanduni',
+            'groom_name' => 'Kavinda',
+            'wedding_date' => now()->addDays(100)->toDateString(),
+            'ceremony_type' => 'poruwa',
+            'location' => 'nuwara-eliya',
+            'guest_count_target' => 160,
+            'total_budget' => 300000,
+            'status' => 'active',
+        ]);
+
+        $category = BudgetCategory::create([
+            'wedding_id' => $wedding->id,
+            'name' => 'Venue, Ballroom & Catering',
+            'slug' => 'venue-catering',
+            'icon' => 'building',
+            'color' => 'bg-wine',
+            'allocated_amount' => 300000,
+            'sort_order' => 1,
+        ]);
+
+        BudgetExpense::create([
+            'wedding_id' => $wedding->id,
+            'budget_category_id' => $category->id,
+            'description' => 'Existing Venue Hold',
+            'amount' => 200000,
+            'status' => BudgetExpense::STATUS_ESCROW,
+        ]);
+
+        $vendor = Vendor::factory()->create([
+            'user_id' => $vendorUser->id,
+            'business_name' => 'Highland Lens Studio',
+            'slug' => 'highland-lens-studio',
+            'category' => 'photography',
+            'starting_price' => 250000,
+            'verification_status' => 'approved',
+            'activation_status' => 'active',
+        ]);
+
+        $package = VendorPackage::create([
+            'vendor_id' => $vendor->id,
+            'name' => 'Royal Highlands',
+            'price' => 250000,
+            'pricing_unit' => 'per_event',
+            'advance_amount' => 50000,
+            'short_summary' => 'Full photography suite',
+            'deliverables' => ['2 photographers', 'Album'],
+            'is_active' => true,
+        ]);
+
+        // Remaining budget is LKR 100,000; package is LKR 250,000 -> shows pre-booking warning
+        $this->actingAs($couple)
+            ->get(route('vendors.show', $vendor))
+            ->assertOk()
+            ->assertSee('Remaining Wedding Budget')
+            ->assertSee('100,000')
+            ->assertSee('Exceeds Remaining Wedding Budget')
+            ->assertSee('by LKR 150,000');
+
+        // Booking request page & index page both show remaining budget
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.request'))
+            ->assertOk()
+            ->assertSee('Remaining wedding budget')
+            ->assertSee('LKR 100,000');
+
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.index'))
+            ->assertOk()
+            ->assertSee('Nuwara Eliya Tea Garden')
+            ->assertSee('LKR 100,000');
+    }
 }
