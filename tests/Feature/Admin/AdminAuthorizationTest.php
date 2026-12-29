@@ -4,12 +4,16 @@ namespace Tests\Feature\Admin;
 
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Models\Booking;
+use App\Models\BookingPayment;
+use App\Models\Invoice;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorActivationCheck;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
 use App\Models\VendorCategory;
+use App\Models\VendorPayout;
+use App\Models\VendorPayoutAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Collection;
@@ -29,7 +33,7 @@ class AdminAuthorizationTest extends TestCase
     {
         $adminRoutes = $this->adminRoutes();
 
-        $this->assertCount(60, $adminRoutes);
+        $this->assertCount(71, $adminRoutes);
         $this->assertEqualsCanonicalizing([
             'admin.overview',
             'admin.analytics',
@@ -76,6 +80,17 @@ class AdminAuthorizationTest extends TestCase
             'admin.bookings.flag',
             'admin.bookings.flag.resolve',
             'admin.bookings.cancel',
+            'admin.payments',
+            'admin.payments.export',
+            'admin.payments.show',
+            'admin.invoices-payouts',
+            'admin.invoices-payouts.invoices.export',
+            'admin.invoices-payouts.invoices.show',
+            'admin.invoices-payouts.invoices.download',
+            'admin.invoices-payouts.vat-verify',
+            'admin.invoices-payouts.payouts.export',
+            'admin.invoices-payouts.payouts.show',
+            'admin.invoices-payouts.payouts.settle',
             'admin.document-vault',
             'admin.document-vault.export',
             'admin.document-vault.export-zip',
@@ -424,6 +439,57 @@ class AdminAuthorizationTest extends TestCase
             'payment_status' => Booking::PAYMENT_UNPAID,
         ]);
 
+        $payment = BookingPayment::query()->create([
+            'booking_id' => $booking->getKey(),
+            'user_id' => $couple->getKey(),
+            'transaction_reference' => 'WS-TXN-2026-AUTH',
+            'invoice_number' => 'WS-INV-2026-AUTH',
+            'payment_type' => BookingPayment::TYPE_DEPOSIT,
+            'method' => 'bank_transfer',
+            'amount' => 20000,
+            'currency' => 'LKR',
+            'payer_name' => $couple->name,
+            'payer_email' => $couple->email,
+            'payer_phone' => '+94 77 111 2222',
+            'status' => BookingPayment::STATUS_RECORDED,
+            'terms_accepted_at' => now(),
+            'paid_at' => now(),
+        ]);
+
+        $invoice = Invoice::query()->create([
+            'user_id' => $couple->getKey(),
+            'number' => 'INV-2026-99999',
+            'description' => 'Authorization Invoice',
+            'subtotal' => 10000,
+            'vat_rate' => 18.00,
+            'vat_amount' => 1800,
+            'total' => 11800,
+            'currency' => 'LKR',
+            'status' => Invoice::STATUS_DUE,
+            'issued_at' => now(),
+            'due_at' => now()->addDays(14),
+            'source' => 'plan_change',
+        ]);
+
+        VendorPayoutAccount::query()->create([
+            'vendor_id' => $vendor->getKey(),
+            'bank_name' => 'Commercial Bank of Ceylon',
+            'account_holder_name' => $vendor->business_name,
+            'account_number' => '100200300400',
+        ]);
+
+        $payout = VendorPayout::query()->create([
+            'vendor_id' => $vendor->getKey(),
+            'payout_reference' => 'WS-PAY-2026-AUTH',
+            'couple_name' => $couple->name,
+            'gross_amount' => 100000,
+            'platform_fee' => 5000,
+            'net_amount' => 95000,
+            'bank_name' => 'Commercial Bank of Ceylon',
+            'account_mask' => '•••• •••• 0400',
+            'status' => VendorPayout::STATUS_PROCESSING,
+        ]);
+
         return [
             'admin' => $admin,
             'couple' => $couple,
@@ -438,6 +504,9 @@ class AdminAuthorizationTest extends TestCase
             'category' => $category->getKey(),
             'user' => $couple->getKey(),
             'booking' => $booking->reference_code,
+            'payment' => $payment->transaction_reference,
+            'invoice' => $invoice->number,
+            'payout' => $payout->payout_reference,
             'area' => array_key_first(VendorActivationCheck::AREAS),
             'notification' => (string) Str::uuid(),
         ];
