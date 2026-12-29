@@ -174,20 +174,6 @@
             @endforeach
         </div>
     </x-ws.card>
-
-    {{-- Vendor sharing banner --}}
-    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-wine-dark via-wine to-[#8a3a55] p-5 text-white sm:p-6">
-        <div class="relative flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div class="flex items-center gap-4">
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/15"><x-ws.icon name="sparkles" :size="20" /></span>
-                <div>
-                    <p class="font-serif text-[18px] font-semibold">Need an extra hand coordinating rituals?</p>
-                    <p class="text-[11.5px] text-white/75">Your booked Ashtaka master and bridal stylist are connected directly to this checklist view.</p>
-                </div>
-            </div>
-            <button type="button" onclick="showToast('Vendor access link copied')" class="rounded-lg bg-white px-4 py-2.5 text-[12px] font-semibold text-wine-dark shadow-xs transition hover:bg-[#fdf3f0]">Share Access with Vendors</button>
-        </div>
-    </div>
 </div>
 @endsection
 
