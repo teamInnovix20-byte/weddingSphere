@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Guest;
 use App\Models\GuestParty;
 use App\Models\User;
@@ -124,6 +125,51 @@ class OverviewTest extends TestCase
             'status' => 'new',
         ]);
 
+        Booking::create([
+            'reference_code' => 'WS-BK-2026-9001',
+            'user_id' => $couple->id,
+            'wedding_id' => $wedding->id,
+            'vendor_id' => $vendor->id,
+            'vendor_name_snapshot' => 'Kandy Lens Co',
+            'vendor_category_snapshot' => 'Photography',
+            'package_name_snapshot' => 'Signature Photography Package',
+            'package_price_snapshot' => 150000,
+            'event_date' => now()->addDays(60)->toDateString(),
+            'event_name' => 'Nimali & Kasun Wedding',
+            'venue_name' => 'Kandy Venue',
+            'customer_name' => 'Nimali & Kasun',
+            'customer_email' => 'nimali@example.lk',
+            'customer_phone' => '+94 77 123 4567',
+            'total_amount' => 150000,
+            'deposit_amount' => 30000,
+            'balance_amount' => 120000,
+            'currency' => 'LKR',
+            'status' => Booking::STATUS_ACCEPTED,
+            'payment_status' => Booking::PAYMENT_UNPAID,
+        ]);
+        Booking::create([
+            'reference_code' => 'WS-BK-2026-9002',
+            'user_id' => $couple->id,
+            'wedding_id' => $wedding->id,
+            'vendor_id' => $vendor->id,
+            'vendor_name_snapshot' => 'Kandy Lens Co',
+            'vendor_category_snapshot' => 'Photography',
+            'package_name_snapshot' => 'Essential Photography Package',
+            'package_price_snapshot' => 100000,
+            'event_date' => now()->addDays(75)->toDateString(),
+            'event_name' => 'Nimali & Kasun Wedding',
+            'venue_name' => 'Kandy Venue',
+            'customer_name' => 'Nimali & Kasun',
+            'customer_email' => 'nimali@example.lk',
+            'customer_phone' => '+94 77 123 4567',
+            'total_amount' => 100000,
+            'deposit_amount' => 20000,
+            'balance_amount' => 80000,
+            'currency' => 'LKR',
+            'status' => Booking::STATUS_PENDING_APPROVAL,
+            'payment_status' => Booking::PAYMENT_UNPAID,
+        ]);
+
         $response = $this->actingAs($couple)->get(route('workspace.overview'));
         $response->assertOk()
             ->assertSee('Nimali &amp; Kasun', false)
@@ -133,7 +179,14 @@ class OverviewTest extends TestCase
             ->assertSee('09:15 AM')
             ->assertViewHas('rsvp', fn (array $r): bool => $r['total'] === 3 && $r['attending'] === 1 && $r['pending'] === 1 && $r['declined'] === 1)
             ->assertViewHas('budget', fn (array $b): bool => (float) $b['committed'] === 250000.0 && (float) $b['remaining'] === 1750000.0)
-            ->assertViewHas('vendorStats', fn (array $v): bool => $v['inquiries_open'] === 1);
+            ->assertSee('WS-BK-2026-9001')
+            ->assertSee('WS-BK-2026-9002')
+            ->assertSee('Pay Deposit')
+            ->assertViewHas('vendorStats', fn (array $v): bool => $v['inquiries_open'] === 1
+                && $v['bookings_total'] === 2
+                && $v['bookings_active'] === 1
+                && $v['bookings_pending'] === 1
+                && $v['bookings_awaiting_deposit'] === 1);
     }
 
     public function test_overview_task_crud_and_cross_user_isolation(): void

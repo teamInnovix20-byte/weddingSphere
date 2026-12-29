@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorActivationCheck;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
 use App\Models\VendorInquiry;
+use App\Notifications\BookingUpdatedNotification;
 use App\Notifications\InquiryReceived;
 use App\Notifications\InquiryResponded;
 use App\Notifications\SystemAlert;
@@ -110,7 +112,7 @@ class VendorNotificationTest extends TestCase
             ], $overrides));
     }
 
-    public function test_submitting_an_inquiry_notifies_the_vendor_owner(): void
+    public function test_submitting_a_couple_booking_request_notifies_the_vendor_owner(): void
     {
         [$owner, $vendor] = $this->makeVendor();
         $couple = User::factory()->create(['role' => 'couple']);
@@ -125,25 +127,27 @@ class VendorNotificationTest extends TestCase
             'message' => 'We would love to check your availability for our Poruwa ceremony.',
         ]);
 
-        $response->assertCreated();
+        $response->assertCreated()
+            ->assertJsonPath('redirect_url', fn ($url) => is_string($url) && str_contains($url, 'highlight=WS-BK-'));
 
-        $inquiry = VendorInquiry::query()->where('vendor_id', $vendor->id)->sole();
+        // Signed-in couples create a Booking and trigger the booking alert,
+        // not the legacy guest-inquiry alert.
+        $this->assertDatabaseCount('vendor_inquiries', 0);
+        $booking = Booking::query()->where('vendor_id', $vendor->id)->sole();
         $notification = $owner->notifications()->sole();
 
-        $this->assertSame(InquiryReceived::class, $notification->type);
+        $this->assertSame(BookingUpdatedNotification::class, $notification->type);
         $this->assertNull($notification->read_at);
-        $this->assertSame('inquiries', $notification->data['category']);
+        $this->assertSame('bookings', $notification->data['category']);
         $this->assertSame('gold', $notification->data['tone']);
-        $this->assertSame('New Inquiry', $notification->data['tag']);
-        $this->assertSame('New booking inquiry from Nimali & Kasun', $notification->data['title']);
-        $this->assertStringContainsString('Package: Signature Photography Package.', $notification->data['body']);
-        $this->assertStringContainsString('Venue: Cinnamon Grand Colombo.', $notification->data['body']);
-        $this->assertStringContainsString($inquiry->message, $notification->data['body']);
-        $this->assertSame($inquiry->reference_code, $notification->data['reference']);
-        $this->assertSame(route('vendor.dashboard').'#incoming-inquiries-heading', $notification->data['action_url']);
-        $this->assertSame($inquiry->id, $notification->data['meta']['inquiry_id']);
-        $this->assertSame($vendor->id, $notification->data['meta']['vendor_id']);
-        $this->assertSame('new', $notification->data['meta']['status']);
+        $this->assertSame('Pending Approval', $notification->data['tag']);
+        $this->assertSame('New booking request: '.$booking->reference_code, $notification->data['title']);
+        $this->assertStringContainsString('Nimali & Kasun requested Signature Photography Package', $notification->data['body']);
+        $this->assertSame($booking->reference_code, $notification->data['reference']);
+        $this->assertSame(route('vendor.dashboard').'#vendor-booking-requests', $notification->data['action_url']);
+        $this->assertSame($booking->id, $notification->data['meta']['booking_id']);
+        $this->assertSame($booking->reference_code, $notification->data['meta']['reference_code']);
+        $this->assertSame(Booking::STATUS_PENDING_APPROVAL, $notification->data['meta']['status']);
         $this->assertSame(0, $couple->notifications()->count());
     }
 

@@ -109,6 +109,10 @@
         <x-ws.stat-card label="Shortlist & Inquiries" :value="(string) $vendorStats['saved']" icon="store" iconTone="gray" valueTone="ink">
             <p class="mt-0.5 text-[10.5px] text-muted">Saved in Wishlist</p>
             <x-ws.badge tone="gold" dot class="mt-2 normal-case">{{ $vendorStats['inquiries_open'] }} Inquiries Open</x-ws.badge>
+            <p class="mt-2 text-[10.5px] text-muted">{{ $vendorStats['bookings_total'] ?? 0 }} bookings &bull; {{ $vendorStats['bookings_active'] ?? 0 }} active</p>
+            @if (($vendorStats['bookings_awaiting_deposit'] ?? 0) > 0)
+                <p class="mt-1 text-[10.5px] font-semibold text-[#b3262f]">{{ $vendorStats['bookings_awaiting_deposit'] }} awaiting deposit</p>
+            @endif
         </x-ws.stat-card>
 
         <x-ws.stat-card label="Budget Used" :value="$budget['spent_pct'].'%'" icon="banknote" iconTone="gray" valueTone="ink"
@@ -222,12 +226,21 @@
                             </thead>
                             <tbody class="divide-y divide-line/50">
                                 @foreach ($recentBookings as $b)
+                                    @php $bMeta = $b->statusMeta(); @endphp
                                     <tr class="transition hover:bg-[#fff8f6]">
                                         <td class="px-3 py-3 font-semibold text-ink">{{ $b->vendor_name_snapshot }}</td>
-                                        <td class="px-3 text-muted"><span class="font-mono text-[11px] font-semibold text-wine-dark">{{ $b->reference_code }}</span><br>{{ $b->package_name_snapshot }}</td>
-                                        <td class="px-3 text-ink">{{ \Carbon\Carbon::parse($b->event_date)->format('M j, Y') }}</td>
-                                        <td class="px-3"><x-ws.badge tone="gold" class="normal-case">{{ ucfirst(str_replace('_', ' ', $b->status)) }}</x-ws.badge></td>
-                                        <td class="px-3 text-right"><a href="{{ $link('workspace.bookings.index') }}" class="text-[11px] font-semibold text-wine hover:underline">View</a></td>
+                                        <td class="px-3 text-muted"><span class="font-mono text-[11px] font-semibold text-wine-dark">{{ $b->reference_code }}</span><br>{{ $b->package_name_snapshot }}<br><span class="text-[10.5px]">LKR {{ number_format((float) $b->total_amount) }} &bull; Deposit LKR {{ number_format((float) $b->deposit_amount) }}</span></td>
+                                        <td class="px-3 text-ink">{{ $b->event_date?->format('M j, Y') }}</td>
+                                        <td class="px-3">
+                                            <x-ws.badge :tone="$bMeta['tone']" :icon="$bMeta['icon']" class="normal-case">{{ $bMeta['label'] }}</x-ws.badge>
+                                            @if ($b->payment_status === 'deposit_paid')<br><span class="text-[10.5px] font-medium text-[#2f7544]">Deposit recorded</span>@endif
+                                        </td>
+                                        <td class="px-3 text-right">
+                                            @if ($b->canBePaid())
+                                                <a href="{{ $link('workspace.bookings.checkout') }}?ref={{ $b->reference_code }}" class="mr-2 text-[11px] font-semibold text-wine hover:underline">Pay Deposit</a>
+                                            @endif
+                                            <a href="{{ $link('workspace.bookings.index') }}?highlight={{ $b->reference_code }}" class="text-[11px] font-semibold text-wine hover:underline">View</a>
+                                        </td>
                                     </tr>
                                 @endforeach
                                 @foreach ($inquiries as $inq)

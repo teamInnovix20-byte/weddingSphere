@@ -61,7 +61,7 @@
             </p>
             <div class="mt-5 flex justify-center gap-2.5">
                 <x-ws.btn variant="primary" :href="route('workspace.bookings.index')">View My Bookings</x-ws.btn>
-                <x-ws.btn variant="outline" :href="route('workspace.bookings.request')">New Booking Request</x-ws.btn>
+                <x-ws.btn variant="outline" icon="search" :href="route('vendors.explore')">Explore Vendors</x-ws.btn>
             </div>
         </x-ws.card>
     @else
