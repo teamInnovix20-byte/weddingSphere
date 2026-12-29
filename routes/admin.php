@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BookingOversightController;
 use App\Http\Controllers\Admin\CategoryController;
@@ -23,7 +24,8 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     // Admin console
     Route::redirect('/admin', '/admin/overview');
     Route::get('/admin/overview', [OverviewController::class, 'index'])->name('admin.overview');
-    Route::view('/admin/analytics', 'admin.analytics')->name('admin.analytics');
+    Route::get('/admin/analytics', [AnalyticsController::class, 'index'])->name('admin.analytics');
+    Route::get('/admin/analytics/export', [AnalyticsController::class, 'export'])->name('admin.analytics.export');
 
     // Categories registry: database-backed taxonomy management, status actions and CSV export.
     Route::get('/admin/categories', [CategoryController::class, 'index'])
