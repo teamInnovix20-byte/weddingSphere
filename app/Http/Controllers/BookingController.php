@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Models\VendorReview;
 use App\Services\BookingService;
+use App\Services\WeddingBudgetSyncService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,80 @@ class BookingController extends Controller
     public function __construct(
         private readonly BookingService $bookings,
     ) {}
+
+    /**
+     * Step 1: Dedicated Booking Request form using real approved vendors and packages.
+     */
+    public function create(Request $request): View
+    {
+        $user = $this->activeUser();
+        abort_unless($user !== null, 403);
+
+        $wedding = $this->activeWedding();
+        $vendors = Vendor::query()
+            ->approved()
+            ->with(['packages' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('price')])
+            ->orderBy('business_name')
+            ->get();
+
+        $selectedVendorId = (int) $request->query('vendor_id', 0);
+        if ($selectedVendorId <= 0 && $request->filled('vendor')) {
+            $selectedVendorId = (int) ($vendors->firstWhere('slug', (string) $request->query('vendor'))?->id ?? 0);
+        }
+
+        $budgetSummary = ($wedding && (float) $wedding->total_budget > 0)
+            ? app(WeddingBudgetSyncService::class)->summaryForWedding($wedding)
+            : null;
+
+        return view('workspace.bookings.request', [
+            'user' => $user,
+            'wedding' => $wedding,
+            'budgetSummary' => $budgetSummary,
+            'vendors' => $vendors,
+            'addons' => array_values(Booking::ADDONS),
+            'selectedVendorId' => $selectedVendorId,
+            'selectedPackageId' => (int) $request->query('package_id', 0),
+            'defaultDate' => $wedding?->wedding_date?->toDateString() ?? '',
+            'defaultVenue' => $wedding?->venue_name ?? '',
+            'defaultGuests' => $wedding?->guest_count_target ?: '',
+        ]);
+    }
+
+    /**
+     * Step 1 submit: Create a booking in pending_approval status (no payment taken).
+     */
+    public function store(StoreBookingRequest $request): RedirectResponse
+    {
+        $user = $this->activeUser();
+        abort_unless($user !== null, 403);
+
+        $validated = $request->validated();
+        $vendor = $request->resolvedVendor();
+        $package = ! empty($validated['vendor_package_id'])
+            ? VendorPackage::query()
+                ->where('vendor_id', $vendor->id)
+                ->where('is_active', true)
+                ->findOrFail((int) $validated['vendor_package_id'])
+            : null;
+
+        try {
+            $booking = $this->bookings->createRequest(
+                $user,
+                $vendor,
+                $package,
+                $this->activeWedding(),
+                $validated,
+            );
+        } catch (DomainException $e) {
+            return back()
+                ->withInput()
+                ->withErrors(['event_date' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('workspace.bookings.index', ['highlight' => $booking->reference_code])
+            ->with('status', 'Booking request '.$booking->reference_code.' sent to '.$vendor->business_name.'. Payment opens only after vendor approval.');
+    }
 
     /**
      * Step 2: My Bookings list with live KPIs, status tabs, search, sort, and decision notices.
@@ -86,8 +161,15 @@ class BookingController extends Controller
             ->filter(fn (Booking $b): bool => $b->hasUnreadDecisionNotice())
             ->values();
 
+        $wedding = $this->activeWedding();
+        $budgetSummary = ($wedding && (float) $wedding->total_budget > 0)
+            ? app(WeddingBudgetSyncService::class)->summaryForWedding($wedding)
+            : null;
+
         return view('workspace.bookings.index', [
             'bookings' => $filtered,
+            'wedding' => $wedding,
+            'budgetSummary' => $budgetSummary,
             'tabCounts' => $tabCounts,
             'activeTab' => $tab,
             'search' => $search,

@@ -7,6 +7,10 @@
     $defaultPackage = $packages[0] ?? null;
     $initialTotal = $defaultPackage['price'] ?? (float) $vendor->starting_price;
     $initialDeposit = round($initialTotal * 0.20);
+    $hasBudgetLimit = isset($budgetSummary) && (float) ($budgetSummary['total_budget'] ?? 0) > 0;
+    $remainingBudget = $hasBudgetLimit ? (float) $budgetSummary['remaining_budget'] : 0.0;
+    $initialOverBudget = $hasBudgetLimit && $initialTotal > $remainingBudget;
+    $initialOverBy = $initialOverBudget ? max(0, $initialTotal - $remainingBudget) : 0;
 @endphp
 
 @section('content')
@@ -16,6 +20,8 @@
      data-pending-dates='@json($pendingDates)'
      data-packages='@json($packages)'
      data-gallery='@json($gallery)'
+     data-has-budget-limit="{{ $hasBudgetLimit ? '1' : '0' }}"
+     data-remaining-budget="{{ $remainingBudget }}"
      class="pb-16 pt-6 sm:pt-8">
 
     <div class="ws-container">
@@ -546,17 +552,43 @@
                                 <span class="text-muted">Reservation Deposit (20%)</span>
                                 <strong data-summary-deposit class="font-bold">LKR {{ number_format($initialDeposit) }}</strong>
                             </div>
+                            @if ($hasBudgetLimit)
+                                <div class="mt-1.5 flex items-center justify-between border-t border-line/60 pt-1.5 {{ $remainingBudget < 0 ? 'text-[#9c2b2e]' : 'text-ink' }}">
+                                    <span class="text-muted">Remaining Wedding Budget</span>
+                                    <strong data-budget-remaining class="font-bold">
+                                        {{ $remainingBudget < 0 ? '- LKR '.number_format(abs($remainingBudget)) : 'LKR '.number_format($remainingBudget) }}
+                                    </strong>
+                                </div>
+                            @endif
                             <p class="mt-2 border-t border-line/70 pt-2 text-[10px] leading-snug text-muted-2">
                                 Remaining 80% split into pre-wedding milestone &amp; final delivery approval.
                             </p>
                         </div>
 
+<<<<<<< HEAD
                         @if (auth()->check() && auth()->user()?->role === 'couple')
                             <p class="text-[10.5px] leading-snug text-muted">
                                 Your request will be tracked in
                                 <a href="{{ route('workspace.bookings.index') }}" class="font-semibold text-wine-dark hover:underline">My Bookings</a>
                                 where you can pay the deposit after the vendor accepts.
                             </p>
+=======
+                        @if ($hasBudgetLimit)
+                            <div data-budget-warning
+                                 role="alert"
+                                 @if (! $initialOverBudget) hidden @endif
+                                 class="rounded-xl border border-[#f0c78b] bg-[#fdf5e6] px-3.5 py-2.5 text-[11px] leading-snug text-[#7a4b10]">
+                                <div class="flex items-start gap-2">
+                                    <x-ws.icon name="circle-alert" :size="14" class="mt-0.5 shrink-0 text-[#9b6114]" />
+                                    <div>
+                                        <p class="font-semibold text-[#6e420b]">Exceeds Remaining Wedding Budget</p>
+                                        <p class="mt-0.5" data-budget-warning-text>
+                                            This package (LKR {{ number_format($initialTotal) }}) exceeds your remaining budget ({{ $remainingBudget < 0 ? '-LKR '.number_format(abs($remainingBudget)) : 'LKR '.number_format($remainingBudget) }}) by LKR {{ number_format($initialOverBy) }}. You can still send a request or <a href="{{ route('workspace.weddings') }}" class="font-semibold underline">update your limit</a>.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+>>>>>>> main
                         @endif
 
                         <button type="submit" data-booking-submit
