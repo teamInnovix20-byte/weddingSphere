@@ -1,4 +1,4 @@
-@extends('layouts.profile')
+@extends('layouts.settings')
 
 {{--
     Settings shell - one page frame shared by every Settings section.

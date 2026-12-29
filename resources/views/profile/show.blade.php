@@ -1,4 +1,4 @@
-@extends('layouts.profile')
+@extends('layouts.settings')
 
 @section('title', 'Profile & Identity - WeddingSphere')
 

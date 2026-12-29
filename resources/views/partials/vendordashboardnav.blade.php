@@ -57,7 +57,7 @@
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
         ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.invoices'), 'route' => 'vendor.invoices*'],
-        ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
+        ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => ['settings.*', 'profile.*']],
     ]);
 @endphp
 
@@ -100,8 +100,9 @@
     <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 text-[12.5px] custom-scrollbar" aria-label="Vendor navigation">
         @foreach ($navItems as $item)
             @php
-                $isActive = ! empty($item['route'])
-                    ? request()->routeIs($item['route'])
+                $routePatterns = ! empty($item['route']) ? (array) $item['route'] : [];
+                $isActive = $routePatterns !== []
+                    ? request()->routeIs(...$routePatterns)
                     : ($item['name'] === $currentNav);
             @endphp
             <a href="{{ $item['url'] }}"

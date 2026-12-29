@@ -3,7 +3,7 @@
     // Resolve a named route, or fall back to "#" while that page is not built yet.
     // Later admin features only need to register a route with the name shown below
     // and the sidebar link becomes live automatically (no sidebar edit needed).
-    $to = fn (?string $name) => ($name && \Illuminate\Support\Facades\Route::has($name)) ? route($name) : '#';
+    $to = fn (?string $name, array|string|null $params = null) => ($name && \Illuminate\Support\Facades\Route::has($name)) ? route($name, $params ?? []) : '#';
 
     $nav = [
         ['title' => 'Core', 'items' => [
@@ -28,6 +28,7 @@
         ]],
         ['title' => 'System', 'items' => [
             ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'route' => null],
+            ['label' => 'Account Settings', 'icon' => 'settings', 'route' => 'settings.show', 'params' => 'security', 'match' => ['settings.*', 'profile.*']],
         ]],
     ];
 
@@ -35,8 +36,9 @@
     foreach ($nav as $g => $group) {
         foreach ($group['items'] as $i => $item) {
             $name = $item['route'] ?? null;
-            $nav[$g]['items'][$i]['href'] = $to($name);
-            $nav[$g]['items'][$i]['active'] = $name && request()->routeIs($name, $name . '.*');
+            $patterns = $item['match'] ?? ($name ? [$name, $name.'.*'] : []);
+            $nav[$g]['items'][$i]['href'] = $to($name, $item['params'] ?? null);
+            $nav[$g]['items'][$i]['active'] = $patterns !== [] && request()->routeIs(...$patterns);
         }
     }
 @endphp
