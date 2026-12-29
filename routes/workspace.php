@@ -3,6 +3,7 @@
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestInvitationController;
 use App\Http\Controllers\GuestTableController;
@@ -76,7 +77,19 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
     Route::put('/guest-tables/{table}', [GuestTableController::class, 'update'])->name('guest-tables.update');
     Route::delete('/guest-tables/{table}', [GuestTableController::class, 'destroy'])->name('guest-tables.destroy');
 
-    Route::get('/checklist', [WorkspaceController::class, 'checklist'])->name('checklist');
+    // Wedding Planning Checklist (database-backed per wedding)
+    Route::get('/checklist', [ChecklistController::class, 'index'])->name('checklist');
+    Route::post('/checklist/tasks', [ChecklistController::class, 'store'])->name('checklist.tasks.store');
+    Route::put('/checklist/tasks/{task}', [ChecklistController::class, 'update'])
+        ->whereNumber('task')
+        ->name('checklist.tasks.update');
+    Route::patch('/checklist/tasks/{task}/toggle', [ChecklistController::class, 'toggle'])
+        ->whereNumber('task')
+        ->name('checklist.tasks.toggle');
+    Route::delete('/checklist/tasks/{task}', [ChecklistController::class, 'destroy'])
+        ->whereNumber('task')
+        ->name('checklist.tasks.destroy');
+    Route::post('/checklist/defaults', [ChecklistController::class, 'seedDefaults'])->name('checklist.defaults');
 
     // Budget & Expenses (database-backed per wedding)
     Route::prefix('budget')->name('budget')->group(function () {
