@@ -15,6 +15,12 @@ use Illuminate\Support\Facades\DB;
 
 class BookingService
 {
+    private readonly WeddingBudgetSyncService $budgetSync;
+
+    public function __construct(?WeddingBudgetSyncService $budgetSync = null)
+    {
+        $this->budgetSync = $budgetSync ?? app(WeddingBudgetSyncService::class);
+    }
     /**
      * Create a new booking request in pending_approval status using server-side pricing.
      *
@@ -179,7 +185,10 @@ class BookingService
                 'Pay Deposit',
             ));
 
-            return $locked->fresh();
+            $fresh = $locked->fresh();
+            $this->budgetSync->syncBooking($fresh);
+
+            return $fresh;
         });
     }
 
@@ -223,7 +232,10 @@ class BookingService
                 'View Details',
             ));
 
-            return $locked->fresh();
+            $fresh = $locked->fresh();
+            $this->budgetSync->syncBooking($fresh);
+
+            return $fresh;
         });
     }
 
@@ -309,6 +321,8 @@ class BookingService
                 ));
             }
 
+            $this->budgetSync->syncBooking($locked->fresh());
+
             return $payment;
         });
     }
@@ -357,7 +371,10 @@ class BookingService
                 'View Booking',
             ));
 
-            return $locked->fresh();
+            $fresh = $locked->fresh();
+            $this->budgetSync->syncBooking($fresh);
+
+            return $fresh;
         });
     }
 
@@ -388,7 +405,10 @@ class BookingService
                 'Booking request cancelled by couple.',
             );
 
-            return $locked->fresh();
+            $fresh = $locked->fresh();
+            $this->budgetSync->syncBooking($fresh);
+
+            return $fresh;
         });
     }
 

@@ -10,6 +10,7 @@ use App\Models\VendorReview;
 use App\Models\VendorUnavailableDate;
 use App\Notifications\InquiryResponded;
 use App\Services\VendorApplicationDocumentService;
+use App\Services\WeddingBudgetSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -281,7 +282,11 @@ class VendorDashboardController extends Controller
     /**
      * Confirm or decline a couple's booking inquiry and sync the vendor's availability calendar.
      */
-    public function updateInquiry(Request $request, VendorInquiry $inquiry): RedirectResponse
+    public function updateInquiry(
+        Request $request,
+        VendorInquiry $inquiry,
+        WeddingBudgetSyncService $budgetSync,
+    ): RedirectResponse
     {
         $inquiry->loadMissing('vendor');
         abort_unless($inquiry->vendor && $inquiry->vendor->user_id === $request->user()->id, 403);
@@ -295,7 +300,7 @@ class VendorDashboardController extends Controller
         $ref = $inquiry->reference_code ?: '#'.$inquiry->id;
         $lockReason = "Confirmed booking ({$ref})";
 
-        DB::transaction(function () use ($inquiry, $newStatus, $lockReason): void {
+        DB::transaction(function () use ($inquiry, $newStatus, $lockReason, $budgetSync): void {
             $inquiry->status = $newStatus;
             $inquiry->responded_at = now();
             $inquiry->save();
@@ -324,6 +329,8 @@ class VendorDashboardController extends Controller
                         ->delete();
                 }
             }
+
+            $budgetSync->syncConfirmedInquiry($inquiry);
         });
 
         if ($previousStatus !== $newStatus && $inquiry->user !== null) {
