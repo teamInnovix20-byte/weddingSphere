@@ -328,14 +328,6 @@
                         </div>
                         <div data-cal-days class="mt-2 grid grid-cols-7 gap-1.5"></div>
                     </div>
-
-                    <div class="mt-4 flex items-start gap-2.5 rounded-xl bg-[#fbf5ef] px-4 py-3 text-[11.5px] leading-relaxed text-muted">
-                        <x-icon name="rotate-ccw" :size="14" class="mt-0.5 shrink-0 text-gold-ink" />
-                        <p>
-                            <strong class="font-semibold text-ink">Live Sync Active:</strong>
-                            Real-time calendar synchronized with WeddingSphere Planner OS. Dates booked by couples on our verified network are locked instantly to prevent double-booking. Click any available date above to pre-fill your booking request.
-                        </p>
-                    </div>
                 </section>
 
                 {{-- 5. COUPLE FEEDBACK — Verified Couple Testimonials --}}
@@ -533,8 +525,8 @@
 
                         {{-- Special Nuptial Details --}}
                         <div>
-                            <label for="booking-message" class="mb-1 block text-[11px] font-semibold text-ink">Special Nuptial Details <span class="text-[#c43d4b]">*</span></label>
-                            <textarea id="booking-message" name="message" rows="3" required minlength="10" data-booking-message
+                            <label for="booking-message" class="mb-1 block text-[11px] font-semibold text-ink">Special Nuptial Details (Optional)</label>
+                            <textarea id="booking-message" name="message" rows="3" data-booking-message
                                       placeholder="Mention Nekath Poruwa timings, estimated guest count, special requirements..."
                                       class="w-full rounded-lg border border-line bg-[#fbf8f6] p-3 text-[12px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">{{ old('message') }}</textarea>
                             @error('message')
@@ -565,14 +557,14 @@
                             </p>
                         </div>
 
-<<<<<<< HEAD
                         @if (auth()->check() && auth()->user()?->role === 'couple')
                             <p class="text-[10.5px] leading-snug text-muted">
                                 Your request will be tracked in
                                 <a href="{{ route('workspace.bookings.index') }}" class="font-semibold text-wine-dark hover:underline">My Bookings</a>
                                 where you can pay the deposit after the vendor accepts.
                             </p>
-=======
+                        @endif
+
                         @if ($hasBudgetLimit)
                             <div data-budget-warning
                                  role="alert"
@@ -588,7 +580,6 @@
                                     </div>
                                 </div>
                             </div>
->>>>>>> main
                         @endif
 
                         <button type="submit" data-booking-submit
