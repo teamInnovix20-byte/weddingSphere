@@ -27,7 +27,7 @@
 
     {{-- ============ Page header ============ --}}
     <x-admin.page-header
-        crumb="Commerce & Transactions / Tax Invoices & Payouts"
+        crumb="Tax Invoices & Payouts"
         title="Tax Invoices & Payouts"
         description="Monitor account VAT invoices and vendor payout settlement records separately. WeddingSphere does not execute automated bank transfers or statutory tax filings.">
         <a href="{{ $currentExportUrl }}"
