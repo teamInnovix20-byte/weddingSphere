@@ -36,7 +36,7 @@
                             <p class="font-semibold text-ink">{{ $req->customer_name }} <span class="font-normal text-muted">• {{ $req->customer_email }} • {{ $req->customer_phone }}</span></p>
                             <p class="text-muted">{{ $req->package_name_snapshot }} • {{ $req->venue_name }}</p>
                             @if ($req->notes)
-                                <p class="text-[11px] italic text-muted">“{{ $req->notes }}”</p>
+                                <p class="text-[11px] italic text-muted whitespace-pre-line break-words">“{{ $req->notes }}”</p>
                             @endif
                             @if ($req->status === 'rejected' && $req->rejection_reason)
                                 <p class="text-[11px] font-medium text-[#9c2b2e]">Rejection reason: {{ $req->rejection_reason }}</p>

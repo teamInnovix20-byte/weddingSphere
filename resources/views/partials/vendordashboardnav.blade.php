@@ -8,7 +8,13 @@
     $displayName = $authUser?->name ?: 'Artisan Partner';
     $businessName = $activeVendor?->business_name ?: 'Artisan Studio';
     $vendorType = $activeVendor?->vendor_type ?: 'portfolio';
-    $pendingCount = (int) ($inquiryStats['new'] ?? 0);
+    $pendingBookings = $authUser !== null && $authUser->role === 'vendor'
+        ? \App\Models\Booking::query()
+            ->whereHas('vendor', fn ($q) => $q->where('user_id', $authUser->id))
+            ->where('status', \App\Models\Booking::STATUS_PENDING_APPROVAL)
+            ->count()
+        : 0;
+    $pendingCount = (int) ($inquiryStats['new'] ?? 0) + $pendingBookings;
     $chatUnread = ($authUser !== null && $authUser->role === 'vendor')
         ? app(\App\Services\ChatService::class)->unreadTotal($authUser)
         : 0;

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorInquiry;
@@ -262,7 +263,7 @@ class ExploreVendorsTest extends TestCase
             ->assertSee('Signature Photography Package');
     }
 
-    public function test_vendor_dashboard_displays_inquiries_and_confirming_locks_date(): void
+    public function test_signed_in_couple_profile_request_creates_booking_seen_by_vendor_and_couple(): void
     {
         $vendor = $this->createVendor([
             'business_name' => 'Royal Heritage Cinema',
@@ -274,8 +275,9 @@ class ExploreVendorsTest extends TestCase
 
         $weddingDate = now()->addMonths(5)->toDateString();
 
-        // Couple submits inquiry (non-AJAX form POST fallback also works end-to-end)
-        $this->actingAs($couple)
+        // Signed-in couple submits from the vendor profile: a real Booking is
+        // created (not a VendorInquiry) priced from the synthetic Complete tier.
+        $response = $this->actingAs($couple)
             ->post(route('vendors.inquire', $vendor), [
                 'couple_name' => 'Dilshan & Tharushi',
                 'email' => 'dilshan@example.lk',
@@ -285,14 +287,120 @@ class ExploreVendorsTest extends TestCase
                 'package_tier' => 'Complete',
                 'message' => 'Planning a two-day Poruwa and Homecoming celebration in Colombo.',
             ])
+            ->assertRedirect();
+
+        $booking = Booking::query()->firstOrFail();
+        $response->assertRedirect(route('workspace.bookings.index', ['highlight' => $booking->reference_code]));
+
+        $this->assertDatabaseCount('vendor_inquiries', 0);
+        $this->assertSame($couple->id, $booking->user_id);
+        $this->assertSame($vendor->id, $booking->vendor_id);
+        $this->assertNull($booking->vendor_package_id);
+        $this->assertSame('Elite 2-Day Photography & Homecoming', $booking->package_name_snapshot);
+        $this->assertSame('210000.00', number_format((float) $booking->total_amount, 2, '.', ''));
+        $this->assertSame('42000.00', number_format((float) $booking->deposit_amount, 2, '.', ''));
+        $this->assertSame(Booking::STATUS_PENDING_APPROVAL, $booking->status);
+
+        // The couple sees the request in My Bookings, not a dashboard form
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.index'))
+            ->assertOk()
+            ->assertSee($booking->reference_code)
+            ->assertSee('Royal Heritage Cinema')
+            ->assertSee('Pending Approval');
+
+        // Another vendor cannot accept this booking
+        $this->actingAs($otherVendorUser)
+            ->patch(route('vendor.booking-requests.accept', $booking))
+            ->assertForbidden();
+
+        // The owning vendor sees the formal booking request on dashboard + bookings page
+        $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk()
+            ->assertSee('Booking Requests')
+            ->assertSee($booking->reference_code);
+
+        $this->actingAs($owner)
+            ->get(route('vendor.bookings'))
+            ->assertOk()
+            ->assertSee($booking->reference_code)
+            ->assertSee('Accept Booking');
+
+        // Booking notifications land in the vendor Bookings category
+        $this->actingAs($owner)
+            ->get(route('vendor.notifications', ['category' => 'bookings']))
+            ->assertOk()
+            ->assertSee($booking->reference_code);
+
+        // Accepting unlocks the deposit; paying it locks the vendor date
+        $this->actingAs($owner)
+            ->patch(route('vendor.booking-requests.accept', $booking))
+            ->assertRedirect();
+
+        $booking->refresh();
+        $this->assertSame(Booking::STATUS_ACCEPTED, $booking->status);
+
+        $this->actingAs($couple)
+            ->post(route('workspace.bookings.deposit.store', $booking), [
+                'method' => 'bank_transfer',
+                'payer_name' => 'Dilshan Perera',
+                'payer_email' => 'dilshan@example.lk',
+                'payer_phone' => '+94 71 222 3344',
+                'terms_accepted' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('vendor_unavailable_dates', [
+            'vendor_id' => $vendor->id,
+            'reason' => "Confirmed booking ({$booking->reference_code})",
+        ]);
+
+        // Subsequent couples trying to inquire on that locked date are blocked cleanly
+        $secondCouple = User::factory()->create(['role' => 'couple']);
+        $this->actingAs($secondCouple)
+            ->postJson(route('vendors.inquire', $vendor), [
+                'couple_name' => 'Second Couple',
+                'email' => 'second@example.lk',
+                'phone' => '+94 77 999 0000',
+                'wedding_date' => $weddingDate,
+                'package_tier' => 'Essential',
+                'message' => 'Checking if this date is still open for our ceremony.',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['wedding_date']);
+    }
+
+    public function test_guest_inquiry_confirming_locks_date_and_declining_releases_it(): void
+    {
+        $vendor = $this->createVendor([
+            'business_name' => 'Royal Heritage Cinema',
+            'starting_price' => 100000,
+        ]);
+        $owner = User::findOrFail($vendor->user_id);
+        $otherVendorUser = User::factory()->create(['role' => 'vendor']);
+
+        $weddingDate = now()->addMonths(5)->toDateString();
+
+        // Guests keep the legacy VendorInquiry path
+        $this->post(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Dilshan & Tharushi',
+            'email' => 'dilshan@example.lk',
+            'phone' => '+94 71 222 3344',
+            'wedding_date' => $weddingDate,
+            'event_venue' => 'Shangri-La Colombo',
+            'package_tier' => 'Complete',
+            'message' => 'Planning a two-day Poruwa and Homecoming celebration in Colombo.',
+        ])
             ->assertRedirect()
             ->assertSessionHas('inquiry_success');
 
         $inquiry = VendorInquiry::query()->where('vendor_id', $vendor->id)->firstOrFail();
-        $this->assertSame($couple->id, $inquiry->user_id);
+        $this->assertNull($inquiry->user_id);
         $this->assertSame('Complete', $inquiry->package_tier);
         $this->assertSame('210000.00', number_format((float) $inquiry->package_price, 2, '.', ''));
         $this->assertSame('42000.00', number_format((float) $inquiry->deposit_amount, 2, '.', ''));
+        $this->assertDatabaseCount('bookings', 0);
 
         // Another vendor cannot modify this inquiry
         $this->actingAs($otherVendorUser)
@@ -320,17 +428,6 @@ class ExploreVendorsTest extends TestCase
             'vendor_id' => $vendor->id,
             'reason' => "Confirmed booking ({$inquiry->reference_code})",
         ]);
-
-        // Subsequent couples trying to inquire on that newly locked date are blocked cleanly
-        $this->postJson(route('vendors.inquire', $vendor), [
-            'couple_name' => 'Second Couple',
-            'email' => 'second@example.lk',
-            'phone' => '+94 77 999 0000',
-            'wedding_date' => $weddingDate,
-            'package_tier' => 'Essential',
-            'message' => 'Checking if this date is still open for our ceremony.',
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['wedding_date']);
 
         // Declining releases the inquiry-created calendar lock
         $this->actingAs($owner)
@@ -431,9 +528,9 @@ class ExploreVendorsTest extends TestCase
         $this->assertStringNotContainsString('minlength', $textareaTag);
         $this->assertStringNotContainsString('maxlength', $textareaTag);
 
-        // 2. Empty / omitted Special Nuptial Details succeeds via JSON and stores null
+        // 2. Signed-in couple booking flow: empty, omitted, short, and long Special Nuptial Details
         $weddingDate = now()->addMonths(4)->toDateString();
-        $emptyResponse = $this->actingAs($couple)->postJson(route('vendors.inquire', $vendor), [
+        $coupleEmptyResponse = $this->actingAs($couple)->postJson(route('vendors.inquire', $vendor), [
             'couple_name' => 'Sandali & Enuri',
             'email' => 'sanenu@gmail.com',
             'phone' => '+94706446600',
@@ -444,10 +541,9 @@ class ExploreVendorsTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('ok', true);
 
-        $emptyInquiry = VendorInquiry::findOrFail($emptyResponse->json('inquiry_id'));
-        $this->assertNull($emptyInquiry->message);
+        $coupleEmptyBooking = Booking::findOrFail($coupleEmptyResponse->json('booking_id'));
+        $this->assertNull($coupleEmptyBooking->notes);
 
-        // Omitting the message key completely via standard form POST also succeeds
         $this->actingAs($couple)->post(route('vendors.inquire', $vendor), [
             'couple_name' => 'Omitted Details Couple',
             'email' => 'omitted@example.lk',
@@ -458,22 +554,53 @@ class ExploreVendorsTest extends TestCase
         ])->assertRedirect()
             ->assertSessionHas('inquiry_success');
 
-        $omittedInquiry = VendorInquiry::query()
-            ->where('couple_name', 'Omitted Details Couple')
+        $coupleOmittedBooking = Booking::query()
+            ->where('customer_name', 'Omitted Details Couple')
             ->firstOrFail();
-        $this->assertNull($omittedInquiry->message);
+        $this->assertNull($coupleOmittedBooking->notes);
 
-        // Notification handles empty message gracefully without empty quotes
+        $longMessage = str_repeat('Detailed Kandyan Poruwa ceremony schedule, lighting cues, and guest hospitality notes. ', 75).'END-MARKER-UNTRUNCATED';
+        $this->assertGreaterThan(6000, strlen($longMessage));
+
+        $coupleLongResponse = $this->actingAs($couple)->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Long Story Couple',
+            'email' => 'longcouple@example.lk',
+            'phone' => '+94 77 400 5001',
+            'wedding_date' => now()->addMonths(4)->addDays(2)->toDateString(),
+            'package_tier' => 'Signature',
+            'message' => $longMessage,
+        ])->assertCreated();
+
+        $coupleLongBooking = Booking::findOrFail($coupleLongResponse->json('booking_id'));
+        $this->assertSame($longMessage, $coupleLongBooking->notes);
+
+        // 3. Guest inquiry flow: empty, omitted, short (previously blocked by min:10), and long (previously blocked by max:2000)
+        auth()->logout();
+
+        $guestEmptyResponse = $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Guest Empty Details',
+            'email' => 'guest-empty@example.lk',
+            'phone' => '+94 77 250 3000',
+            'wedding_date' => now()->addMonths(5)->toDateString(),
+            'event_venue' => 'Shangri-La Colombo',
+            'package_tier' => 'Signature',
+            'message' => '',
+        ])->assertCreated()
+            ->assertJsonPath('ok', true);
+
+        $emptyInquiry = VendorInquiry::findOrFail($guestEmptyResponse->json('inquiry_id'));
+        $this->assertNull($emptyInquiry->message);
+
+        // Notification handles empty inquiry message gracefully without empty quotes
         $notification = $owner->notifications()->latest()->first();
         $this->assertNotNull($notification);
         $this->assertStringNotContainsString('Message: ""', (string) ($notification->data['body'] ?? ''));
 
-        // 3. Short description (previously blocked by min:10) succeeds and persists verbatim
         $shortResponse = $this->postJson(route('vendors.inquire', $vendor), [
             'couple_name' => 'Short Note Couple',
             'email' => 'short@example.lk',
             'phone' => '+94 77 300 4000',
-            'wedding_date' => now()->addMonths(5)->toDateString(),
+            'wedding_date' => now()->addMonths(5)->addDay()->toDateString(),
             'package_tier' => 'Signature',
             'message' => 'Hi',
         ])->assertCreated();
@@ -481,12 +608,8 @@ class ExploreVendorsTest extends TestCase
         $shortInquiry = VendorInquiry::findOrFail($shortResponse->json('inquiry_id'));
         $this->assertSame('Hi', $shortInquiry->message);
 
-        // 4. Long description (6,000+ chars, previously blocked by max:2000) persists without truncation
-        $longMessage = str_repeat('Detailed Kandyan Poruwa ceremony schedule, lighting cues, and guest hospitality notes. ', 75).'END-MARKER-UNTRUNCATED';
-        $this->assertGreaterThan(6000, strlen($longMessage));
-
         $longResponse = $this->postJson(route('vendors.inquire', $vendor), [
-            'couple_name' => 'Long Story Couple',
+            'couple_name' => 'Long Story Guest',
             'email' => 'long@example.lk',
             'phone' => '+94 77 400 5000',
             'wedding_date' => now()->addMonths(6)->toDateString(),
@@ -497,22 +620,24 @@ class ExploreVendorsTest extends TestCase
         $longInquiry = VendorInquiry::findOrFail($longResponse->json('inquiry_id'));
         $this->assertSame($longMessage, $longInquiry->message);
 
-        // 5. Vendor dashboard and bookings dossier handle empty and long details cleanly
+        // 4. Vendor dashboard and bookings dossier handle empty and long details cleanly for both Bookings and Inquiries
         $this->actingAs($owner)
             ->get(route('vendor.dashboard'))
             ->assertOk()
-            ->assertSee('Sandali &amp; Enuri', false);
+            ->assertSee('Sandali &amp; Enuri', false)
+            ->assertSee('Guest Empty Details');
 
         $this->actingAs($owner)
             ->get(route('vendor.bookings'))
             ->assertOk()
+            ->assertSee('Sandali &amp; Enuri', false)
             ->assertSee('No special nuptial details provided.')
             ->assertDontSee('&ldquo;&rdquo;', false);
 
         $this->actingAs($owner)
             ->get(route('vendor.bookings', ['inquiry' => $emptyInquiry->id]))
             ->assertOk()
-            ->assertSee('Sandali &amp; Enuri', false)
+            ->assertSee('Guest Empty Details')
             ->assertSee('No special nuptial details provided.');
 
         $this->actingAs($owner)
@@ -520,7 +645,8 @@ class ExploreVendorsTest extends TestCase
             ->assertOk()
             ->assertSee('END-MARKER-UNTRUNCATED');
 
-        // 6. Validation rules for all other booking fields remain unchanged
+        // 5. Validation rules for all other booking fields remain unchanged
+        auth()->logout();
         $this->postJson(route('vendors.inquire', $vendor), [
             'couple_name' => '',
             'email' => 'not-an-email',

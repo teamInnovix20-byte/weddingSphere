@@ -18,7 +18,5 @@ class WorkspaceController extends Controller
     public function checkout(): View                { return view('workspace.bookings.checkout'); }
     public function paymentSuccess(): View          { return view('workspace.bookings.payment-success'); }
     public function invoices(): View                { return view('workspace.bookings.invoices'); }
-    public function review(): View                  { return view('workspace.bookings.review'); }
-
     public function messages(): View                { return view('workspace.messages.index'); }
 }
