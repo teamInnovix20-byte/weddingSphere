@@ -22,6 +22,7 @@
  *       to those declared region/sync keys (popstate still syncs all regions).
  *       Optional [data-async-no-window-scroll] skips whole-page scroll on pager.
  *       Optional [data-async-scroll-reset] resets scrollTop on swapped region.
+ *       Optional [data-async-focus="#selector"] restores focus after the swap.
  *   - Recoverable error slot:[data-async-error-slot] (optional inline alert on
  *       non-redirect fetch failures instead of forcing a full reload).
  *   - Intercepted GET forms: form[data-async-form]
@@ -83,6 +84,33 @@ function bootAdminAsync() {
         return keys.length > 0 ? new Set(keys) : null;
     }
 
+    function parseFocusSelector(element) {
+        if (!element) return null;
+        const owner = element.hasAttribute('data-async-focus')
+            ? element
+            : element.closest('[data-async-focus]');
+        if (!owner) return null;
+        const selector = (owner.getAttribute('data-async-focus') || '').trim();
+        return selector || null;
+    }
+
+    function focusSelectorTarget(selector) {
+        if (!selector) return;
+        let target = null;
+        try {
+            target = root.querySelector(selector);
+        } catch {
+            return;
+        }
+        if (target instanceof HTMLElement) {
+            try {
+                target.focus({ preventScroll: true });
+            } catch {
+                target.focus();
+            }
+        }
+    }
+
     function clearInlineError() {
         const slot = root.querySelector('[data-async-error-slot]');
         if (!slot) return;
@@ -90,7 +118,7 @@ function bootAdminAsync() {
         slot.replaceChildren();
     }
 
-    function showInlineError(failedUrl) {
+    function showInlineError(failedUrl, retryOptions = {}) {
         const slot = root.querySelector('[data-async-error-slot]');
         if (!slot) return false;
 
@@ -109,7 +137,13 @@ function bootAdminAsync() {
         retry.className = 'rounded bg-white px-2.5 py-1 text-[10px] font-bold text-[#b3303f] shadow-sm transition hover:bg-[#fff5f5]';
         retry.textContent = 'Retry';
         retry.addEventListener('click', () => {
-            loadUrl(failedUrl, { pushHistory: false, scroll: false });
+            loadUrl(failedUrl, {
+                pushHistory: false,
+                scroll: Boolean(retryOptions.scroll),
+                targetKeys: retryOptions.targetKeys || null,
+                resetScroll: Boolean(retryOptions.resetScroll),
+                focusSelector: retryOptions.focusSelector || null,
+            });
         });
 
         const fallback = document.createElement('a');
@@ -466,7 +500,7 @@ function bootAdminAsync() {
         setLoading(false);
     }
 
-    async function loadUrl(urlString, { pushHistory = true, scroll = false, targetKeys = null, resetScroll = false } = {}) {
+    async function loadUrl(urlString, { pushHistory = true, scroll = false, targetKeys = null, resetScroll = false, focusSelector = null } = {}) {
         clearAllDebounceTimers();
         abortPendingOrderForNavigation();
 
@@ -507,7 +541,7 @@ function bootAdminAsync() {
             }
 
             if (!response.ok) {
-                if (showInlineError(resolvedUrl)) return;
+                if (showInlineError(resolvedUrl, { targetKeys, resetScroll, scroll, focusSelector })) return;
                 window.location.assign(resolvedUrl);
                 return;
             }
@@ -577,6 +611,7 @@ function bootAdminAsync() {
             }
 
             restoreFocusState(focusState);
+            focusSelectorTarget(focusSelector);
 
             if (scroll) {
                 scrollToPrimaryRegion();
@@ -588,7 +623,7 @@ function bootAdminAsync() {
         } catch (err) {
             if (err && err.name === 'AbortError') return;
             if (seq !== requestSeq) return;
-            if (showInlineError(resolvedUrl)) return;
+            if (showInlineError(resolvedUrl, { targetKeys, resetScroll, scroll, focusSelector })) return;
             window.location.assign(resolvedUrl);
         } finally {
             if (seq === requestSeq) {
@@ -851,12 +886,14 @@ function bootAdminAsync() {
             || Boolean(anchor.closest('[data-async-scroll-reset]'))
             || noWindowScroll;
         const targetKeys = parseTargetKeys(anchor);
+        const focusSelector = parseFocusSelector(anchor);
 
         loadUrl(safeUrl.toString(), {
             pushHistory: true,
             scroll: isPager && !noWindowScroll,
             targetKeys,
             resetScroll,
+            focusSelector,
         });
     });
 
@@ -927,6 +964,7 @@ function bootAdminAsync() {
         loadUrl(window.location.href, {
             pushHistory: false,
             scroll: false,
+            resetScroll: true,
         });
     });
 }

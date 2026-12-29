@@ -144,19 +144,30 @@ class AdminOverviewTest extends TestCase
 
     public function test_overview_enforces_admin_authorization(): void
     {
+        $asyncHeaders = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html'];
+
         $this->get(route('admin.overview'))->assertRedirect(route('login'));
+        $this->withHeaders($asyncHeaders)->get(route('admin.overview'))->assertRedirect(route('login'));
 
         $couple = User::factory()->create(['role' => 'couple']);
         $this->actingAs($couple)->get(route('admin.overview'))->assertForbidden();
+        $this->actingAs($couple)->withHeaders($asyncHeaders)->get(route('admin.overview'))->assertForbidden();
 
         $vendor = User::factory()->create(['role' => 'vendor']);
         $this->actingAs($vendor)->get(route('admin.overview'))->assertForbidden();
+        $this->actingAs($vendor)->withHeaders($asyncHeaders)->get(route('admin.overview'))->assertForbidden();
 
         $suspendedAdmin = $this->createAdmin(['account_status' => User::ACCOUNT_STATUS_SUSPENDED]);
         $this->actingAs($suspendedAdmin)->get(route('admin.overview'))->assertRedirect(route('login'));
+        $this->actingAs($suspendedAdmin)->withHeaders($asyncHeaders)->get(route('admin.overview'))->assertRedirect(route('login'));
 
         $activeAdmin = $this->createAdmin();
         $this->actingAs($activeAdmin)->get(route('admin.overview'))->assertOk();
+        $this->actingAs($activeAdmin)
+            ->withHeaders($asyncHeaders)
+            ->get(route('admin.overview'))
+            ->assertOk()
+            ->assertSee('data-admin-async', false);
     }
 
     public function test_empty_database_renders_honest_zero_states_without_sample_strings(): void
@@ -520,7 +531,7 @@ class AdminOverviewTest extends TestCase
 
         $headers = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html'];
 
-        // Async period filter updates period-sensitive data and preserves booking_status.
+        // Async period filter updates period-sensitive server data and preserves booking_status.
         $periodRes = $this->actingAs($admin)
             ->withHeaders($headers)
             ->get(route('admin.overview', ['period' => '30d', 'booking_status' => Booking::STATUS_PENDING_APPROVAL]))
@@ -530,27 +541,38 @@ class AdminOverviewTest extends TestCase
         $this->assertSame(Booking::STATUS_PENDING_APPROVAL, $periodRes->viewData('bookingStatus'));
         $periodRes->assertSee('data-async-region="kpis"', false);
         $periodRes->assertSee('data-async-region="market"', false);
+        $periodRes->assertSee('data-async-region="bookings-table"', false);
         $periodRes->assertSee('Last 30 Days');
+        $periodRes->assertSee('800,000.00');
+        $periodRes->assertSee('booking_status='.Booking::STATUS_PENDING_APPROVAL, false);
+        $periodRes->assertSee('period=30d', false);
 
-        // Async booking status filter updates booking records cleanly & resets page when omitted.
+        // Async booking status filter updates booking records and preserves period.
         $statusRes = $this->actingAs($admin)
             ->withHeaders($headers)
             ->get(route('admin.overview', ['period' => '30d', 'booking_status' => Booking::STATUS_CONFIRMED]))
             ->assertOk();
 
+        $this->assertSame('30d', $statusRes->viewData('period'));
+        $this->assertSame(Booking::STATUS_CONFIRMED, $statusRes->viewData('bookingStatus'));
         $this->assertSame(1, $statusRes->viewData('recentBookings')->total());
+        $this->assertSame(1, $statusRes->viewData('recentBookings')->currentPage());
         $statusRes->assertSee('WS-BK-OV-');
+        $statusRes->assertSee('matching bookings');
         $statusRes->assertSee('data-async-region="bookings-table"', false);
+        $statusRes->assertSee('period=30d', false);
 
         // Async pagination preserves period and returns page 2 of 6-per-page results.
         $page2Res = $this->actingAs($admin)
             ->withHeaders($headers)
-            ->get(route('admin.overview', ['period' => 'all', 'page' => 2]))
+            ->get(route('admin.overview', ['period' => '30d', 'page' => 2]))
             ->assertOk();
 
+        $this->assertSame('30d', $page2Res->viewData('period'));
         $this->assertSame(6, $page2Res->viewData('recentBookings')->perPage());
         $this->assertCount(1, $page2Res->viewData('recentBookings')->items());
         $this->assertSame(2, $page2Res->viewData('recentBookings')->currentPage());
+        $page2Res->assertSee('period=30d', false);
 
         // Invalid filter values still normalize safely on async requests.
         $invalidRes = $this->actingAs($admin)
@@ -561,17 +583,141 @@ class AdminOverviewTest extends TestCase
         $this->assertSame('all', $invalidRes->viewData('period'));
         $this->assertSame('all', $invalidRes->viewData('bookingStatus'));
 
-        // Ordinary navigation & export links must NOT opt into data-async-link.
+        // Ordinary navigation & export links must stay outside async link containers/hooks.
         $html = $page2Res->getContent();
-        $this->assertDoesNotMatchRegularExpression('/<a[^>]*href="[^"]*\/admin\/bookings\/export"[^>]*data-async-link/i', $html);
-        $this->assertDoesNotMatchRegularExpression('/<a[^>]*href="[^"]*\/admin\/bookings"[^>]*data-async-link/i', $html);
-        $this->assertDoesNotMatchRegularExpression('/<a[^>]*href="[^"]*\/admin\/payments"[^>]*data-async-link/i', $html);
-        $this->assertDoesNotMatchRegularExpression('/<a[^>]*href="[^"]*\/admin\/audit"[^>]*data-async-link/i', $html);
+        $this->assertStringContainsString('<noscript>', $html);
+
+        $dom = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($html);
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($dom);
+
+        $asyncRoot = $xpath->query('//*[@data-admin-async]')->item(0);
+        $this->assertNotNull($asyncRoot);
+
+        $normalLinksChecked = 0;
+        foreach ($xpath->query('.//a[@href]', $asyncRoot) as $link) {
+            $href = $link->getAttribute('href');
+            if ($href === '' || str_starts_with($href, '#') || str_starts_with($href, 'javascript:')) {
+                continue;
+            }
+
+            $path = parse_url($href, PHP_URL_PATH);
+            if ($path === null || rtrim($path, '/') === '/admin/overview') {
+                continue;
+            }
+
+            $normalLinksChecked++;
+            $this->assertFalse($link->hasAttribute('data-async-link'), 'Ordinary link opted into data-async-link: '.$href);
+            $this->assertSame(
+                0,
+                $xpath->query('ancestor::*[@data-async-links]', $link)->length,
+                'Ordinary link was placed inside data-async-links: '.$href,
+            );
+        }
+
+        $this->assertGreaterThanOrEqual(5, $normalLinksChecked);
+        $this->assertStringContainsString(route('admin.bookings.export'), $html);
+        $this->assertStringContainsString(route('admin.bookings'), $html);
+        $this->assertStringContainsString(route('admin.payments'), $html);
+        $this->assertStringContainsString(route('admin.audit'), $html);
 
         // Unauthorized async requests remain blocked.
         auth()->logout();
         $this->withHeaders($headers)
             ->get(route('admin.overview', ['period' => '30d']))
             ->assertRedirect(route('login'));
+    }
+
+    public function test_async_booking_pagination_preserves_filters_and_empty_and_invalid_pages_are_honest(): void
+    {
+        $admin = $this->createAdmin();
+        $headers = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html'];
+
+        $confirmedBookings = [];
+        for ($i = 0; $i < 7; $i++) {
+            [, , $booking] = $this->createBooking([], [
+                'status' => Booking::STATUS_CONFIRMED,
+                'total_amount' => 150000,
+                'created_at' => now()->subDays(2)->subMinutes($i),
+            ]);
+            $confirmedBookings[] = $booking;
+        }
+
+        $this->createBooking([], [
+            'status' => Booking::STATUS_PENDING_APPROVAL,
+            'created_at' => now()->subDays(2),
+        ]);
+
+        $page2 = $this->actingAs($admin)
+            ->withHeaders($headers)
+            ->get(route('admin.overview', [
+                'period' => '30d',
+                'booking_status' => Booking::STATUS_CONFIRMED,
+                'page' => 2,
+            ]))
+            ->assertOk();
+
+        $paginator = $page2->viewData('recentBookings');
+        $this->assertSame('30d', $page2->viewData('period'));
+        $this->assertSame(Booking::STATUS_CONFIRMED, $page2->viewData('bookingStatus'));
+        $this->assertSame(6, $paginator->perPage());
+        $this->assertSame(2, $paginator->currentPage());
+        $this->assertCount(1, $paginator->items());
+        $page2->assertSee($confirmedBookings[6]->reference_code);
+        $page2->assertDontSee($confirmedBookings[0]->reference_code);
+        $page2->assertSee('period=30d', false);
+        $page2->assertSee('booking_status='.Booking::STATUS_CONFIRMED, false);
+
+        // Filter links preserve the other active filter and drop page so status changes return to page 1.
+        $dom = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($page2->getContent());
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($dom);
+
+        $filterMenu = $xpath->query('//*[@id="filterMenu"]')->item(0);
+        $this->assertNotNull($filterMenu);
+        $filterLinksChecked = 0;
+        foreach ($xpath->query('.//a[@href]', $filterMenu) as $link) {
+            parse_str((string) parse_url($link->getAttribute('href'), PHP_URL_QUERY), $params);
+            $this->assertArrayNotHasKey('page', $params);
+            $this->assertSame('30d', $params['period'] ?? null);
+            $filterLinksChecked++;
+        }
+        $this->assertGreaterThan(0, $filterLinksChecked);
+
+        $periodMenu = $xpath->query('//*[@id="periodMenu"]')->item(0);
+        $this->assertNotNull($periodMenu);
+        $periodLinksChecked = 0;
+        foreach ($xpath->query('.//a[@href]', $periodMenu) as $link) {
+            parse_str((string) parse_url($link->getAttribute('href'), PHP_URL_QUERY), $params);
+            $this->assertArrayNotHasKey('page', $params);
+            $this->assertSame(Booking::STATUS_CONFIRMED, $params['booking_status'] ?? null);
+            $periodLinksChecked++;
+        }
+        $this->assertGreaterThan(0, $periodLinksChecked);
+
+        // Empty status results remain honest on async requests.
+        $empty = $this->actingAs($admin)
+            ->withHeaders($headers)
+            ->get(route('admin.overview', ['period' => '30d', 'booking_status' => 'flagged']))
+            ->assertOk();
+
+        $this->assertSame(0, $empty->viewData('recentBookings')->total());
+        $empty->assertSee('No bookings match this status filter.');
+        $empty->assertSee('Showing 0 bookings');
+        $empty->assertSee('data-async-region="bookings-table"', false);
+
+        // Invalid page values safely normalize to page 1 with six records per page.
+        $invalidPage = $this->actingAs($admin)
+            ->withHeaders($headers)
+            ->get(route('admin.overview', ['page' => 'not-a-page']))
+            ->assertOk();
+
+        $this->assertSame(1, $invalidPage->viewData('recentBookings')->currentPage());
+        $this->assertSame(6, $invalidPage->viewData('recentBookings')->perPage());
+        $this->assertCount(6, $invalidPage->viewData('recentBookings')->items());
     }
 }

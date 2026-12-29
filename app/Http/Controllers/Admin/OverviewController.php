@@ -24,7 +24,8 @@ use Throwable;
  *
  * Uses existing authoritative models, scopes, and completed module routes
  * without adding migrations, seeders, or duplicate dashboard datasets.
- * Remains standard server-rendered Blade (not opted into `data-admin-async`).
+ * Server-rendered Blade remains authoritative and opts into the shared
+ * `data-admin-async` progressive-enhancement contract.
  */
 class OverviewController extends Controller
 {

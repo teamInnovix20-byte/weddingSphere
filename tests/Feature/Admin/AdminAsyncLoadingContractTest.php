@@ -235,6 +235,8 @@ class AdminAsyncLoadingContractTest extends TestCase
         $this->assertStringContainsString('resources/js/admin-async.js', $layout);
         $this->assertStringNotContainsString("import('./admin-async.js')", $appJs);
         $this->assertStringContainsString('data-async-order-form', $asyncJs);
+        $this->assertStringContainsString('data-async-focus', $asyncJs);
+        $this->assertStringContainsString('resetScroll', $asyncJs);
         $this->assertStringNotContainsString('window.location.reload', $asyncJs);
         $this->assertStringNotContainsString('location.reload', $asyncJs);
     }
@@ -278,11 +280,15 @@ class AdminAsyncLoadingContractTest extends TestCase
             );
         }
 
-        $this->assertStringContainsString('data-async-targets="period-menu,period-label,kpis,market,bookings-filter-menu,bookings-footer"', $overviewHtml);
+        $this->assertStringContainsString('data-async-targets="period-menu,period-label,kpis,market,bookings-filter-menu,bookings-table,bookings-footer"', $overviewHtml);
         $this->assertStringContainsString('data-async-targets="bookings-filter-menu,bookings-filter-label,bookings-table,bookings-footer,period-menu"', $overviewHtml);
         $this->assertStringContainsString('data-async-targets="bookings-table,bookings-footer"', $overviewHtml);
         $this->assertStringContainsString('data-async-no-window-scroll', $overviewHtml);
         $this->assertStringContainsString('data-async-scroll-reset', $overviewHtml);
+        $this->assertStringContainsString('data-async-focus="#periodBtn"', $overviewHtml);
+        $this->assertStringContainsString('data-async-focus="#filterBtn"', $overviewHtml);
+        $this->assertStringContainsString('data-async-focus="#overviewBookingsResults"', $overviewHtml);
+        $this->assertStringContainsString('<noscript>', $overviewHtml);
         $this->assertStringNotContainsString('data-async-order-form', $overviewHtml);
         $this->assertStringNotContainsString('form.submit()', $overviewHtml);
         $this->assertStringNotContainsString('requestSubmit()', $overviewHtml);

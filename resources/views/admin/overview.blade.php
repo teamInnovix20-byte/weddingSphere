@@ -123,9 +123,9 @@
         <span id="livePill" class="shrink-0 whitespace-nowrap rounded-md bg-[#fbd78a] px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[.06em] text-[#8a5a10]">Live {{ $currentYear }}</span>
     </x-slot:badge>
 
-    {{-- period selector (server-side GET links) --}}
+    {{-- period selector (server-side GET links, progressively enhanced by shared admin-async) --}}
     <div class="relative">
-        <button type="button" id="periodBtn" aria-haspopup="menu" aria-expanded="false"
+        <button type="button" id="periodBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="periodMenu"
                 class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#f4efe8] px-3 text-[10.5px] font-semibold text-ink transition hover:bg-[#eee7dd]">
             <x-admin.icon name="calendar" :size="13" class="text-muted" />
             <span id="periodLabel" data-async-sync="period-label" data-async-sync-text>{{ $periodLabel }}</span>
@@ -134,7 +134,10 @@
         <ul id="periodMenu" role="menu" hidden
             data-async-region="period-menu"
             data-async-links
-            data-async-targets="period-menu,period-label,kpis,market,bookings-filter-menu,bookings-footer"
+            data-async-no-window-scroll
+            data-async-scroll-reset
+            data-async-focus="#periodBtn"
+            data-async-targets="period-menu,period-label,kpis,market,bookings-filter-menu,bookings-table,bookings-footer"
             class="absolute left-0 z-30 mt-1.5 w-[236px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60 sm:left-auto sm:right-0">
             @foreach ($periodOptions as $optKey => $optLabel)
                 @php
@@ -163,6 +166,33 @@
 </x-admin.page-header>
 
 <div data-async-error-slot hidden></div>
+
+<noscript>
+    <nav aria-label="Overview filters" class="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 text-[10px] shadow-[0_1px_3px_rgba(92,19,46,.06)]">
+        <span class="font-bold uppercase tracking-[.06em] text-muted">Period:</span>
+        @foreach ($periodOptions as $optKey => $optLabel)
+            @php
+                $noScriptPeriodParams = $periodBaseParams;
+                if ($optKey !== 'all') {
+                    $noScriptPeriodParams['period'] = $optKey;
+                }
+            @endphp
+            <a href="{{ route('admin.overview', $noScriptPeriodParams) }}"
+               class="rounded-md px-2 py-1 font-semibold transition {{ $period === $optKey ? 'bg-wine-dark text-white' : 'bg-bg-soft text-ink hover:bg-chip' }}">{{ $optLabel }}</a>
+        @endforeach
+        <span class="ml-2 font-bold uppercase tracking-[.06em] text-muted">Booking status:</span>
+        @foreach ($bookingStatusFilters as $fv => $fl)
+            @php
+                $noScriptStatusParams = $filterBaseParams;
+                if ($fv !== 'all') {
+                    $noScriptStatusParams['booking_status'] = $fv;
+                }
+            @endphp
+            <a href="{{ route('admin.overview', $noScriptStatusParams) }}"
+               class="rounded-md px-2 py-1 font-semibold transition {{ $bookingStatus === $fv ? 'bg-wine-dark text-white' : 'bg-bg-soft text-ink hover:bg-chip' }}">{{ $fl }}</a>
+        @endforeach
+    </nav>
+</noscript>
 
 <div class="space-y-5 pt-5 sm:pt-6">
 
@@ -250,7 +280,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <div class="relative">
-                        <button type="button" id="filterBtn" aria-haspopup="menu" aria-expanded="false"
+                        <button type="button" id="filterBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="filterMenu"
                                 class="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#f4efe8] px-2.5 text-[10px] font-semibold text-ink transition hover:bg-[#eee7dd]">
                             <x-admin.icon name="sliders-h" :size="12" />
                             <span data-async-sync="bookings-filter-label" data-async-sync-text>{{ $bookingStatusFilters[$bookingStatus] ?? 'All statuses' }}</span>
@@ -260,6 +290,7 @@
                             data-async-links
                             data-async-no-window-scroll
                             data-async-scroll-reset
+                            data-async-focus="#filterBtn"
                             data-async-targets="bookings-filter-menu,bookings-filter-label,bookings-table,bookings-footer,period-menu"
                             class="absolute right-0 z-30 mt-1.5 w-[210px] rounded-xl bg-white p-1.5 shadow-[0_14px_34px_rgba(92,19,46,.16)] ring-1 ring-line/60">
                             @foreach ($bookingStatusFilters as $fv => $fl)
@@ -287,7 +318,9 @@
                 </div>
             </div>
 
-            <div data-async-region="bookings-table" data-async-loading data-async-scroll-reset class="min-h-0 flex-1 overflow-auto max-h-[420px] xl:max-h-[460px]">
+            <div id="overviewBookingsResults" role="region" aria-label="Recent bookings results" tabindex="-1"
+                 data-async-region="bookings-table" data-async-loading data-async-scroll-reset
+                 class="min-h-0 flex-1 overflow-auto max-h-[420px] xl:max-h-[460px] focus:outline-none">
                 <table class="w-full min-w-[660px] border-collapse text-left">
                     <thead class="sticky top-0 z-10">
                         <tr class="bg-bg-soft text-[8.5px] font-bold uppercase tracking-[.1em] text-muted">
@@ -365,6 +398,7 @@
                  data-async-links
                  data-async-no-window-scroll
                  data-async-scroll-reset
+                 data-async-focus="#overviewBookingsResults"
                  data-async-targets="bookings-table,bookings-footer"
                  class="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-3 bg-bg-soft px-4 py-2.5">
                 <p class="text-[9.5px] font-semibold text-muted">
