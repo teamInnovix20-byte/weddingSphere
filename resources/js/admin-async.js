@@ -6,17 +6,24 @@
  * any frontend framework, dependency, API endpoint, or backend duplication.
  *
  * Loaded deterministically as its own Vite entry on the Admin layout and
- * initialised once per page. Pages without `[data-admin-async]` (Overview,
+ * initialised once per page. Pages without `[data-admin-async]` (e.g.
  * Analytics) are ignored and keep normal navigation.
  *
  * Opt-in contract:
  *   - Root container:        [data-admin-async]
  *   - Swapped HTML regions:  [data-async-region="unique-key"]
+ *   - Loading visual targets:[data-async-loading] (or default results/feed/panel)
  *   - Synced single elements:[data-async-sync="unique-key"]
  *       Copies `href` on <a>, `value` on <input>/<select>/<textarea>,
  *       `aria-selected`/`aria-pressed`/`data-export-*`/`title`, or text on
  *       elements with `data-async-sync-text`.
  *   - Intercepted GET links: a[data-async-link], or <a> inside [data-async-links]
+ *       Optional [data-async-targets="key1,key2"] limits swaps & loading state
+ *       to those declared region/sync keys (popstate still syncs all regions).
+ *       Optional [data-async-no-window-scroll] skips whole-page scroll on pager.
+ *       Optional [data-async-scroll-reset] resets scrollTop on swapped region.
+ *   - Recoverable error slot:[data-async-error-slot] (optional inline alert on
+ *       non-redirect fetch failures instead of forcing a full reload).
  *   - Intercepted GET forms: form[data-async-form]
  *       Add [data-async-autosubmit] to submit on select / date input changes.
  *       Add [data-async-debounce="ms"] on search inputs for debounced live search.
@@ -63,12 +70,77 @@ function bootAdminAsync() {
         return bar;
     }
 
-    function setLoading(loading) {
-        const targets = root.querySelectorAll('[data-async-region="results"], [data-async-region="feed"], [data-async-region="panel"]');
-        targets.forEach((el) => {
-            el.setAttribute('aria-busy', loading ? 'true' : 'false');
-            el.style.transition = 'opacity 150ms ease';
-            el.style.opacity = loading ? '0.6' : '';
+    function parseTargetKeys(element) {
+        if (!element) return null;
+        const owner = element.hasAttribute('data-async-targets')
+            ? element
+            : element.closest('[data-async-targets]');
+        if (!owner) return null;
+        const keys = (owner.getAttribute('data-async-targets') || '')
+            .split(',')
+            .map((k) => k.trim())
+            .filter(Boolean);
+        return keys.length > 0 ? new Set(keys) : null;
+    }
+
+    function clearInlineError() {
+        const slot = root.querySelector('[data-async-error-slot]');
+        if (!slot) return;
+        slot.hidden = true;
+        slot.replaceChildren();
+    }
+
+    function showInlineError(failedUrl) {
+        const slot = root.querySelector('[data-async-error-slot]');
+        if (!slot) return false;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f5c2c7] bg-[#fde3e3] px-4 py-2.5 text-[11px] font-medium text-[#b3303f]';
+        wrap.setAttribute('role', 'alert');
+
+        const msg = document.createElement('span');
+        msg.textContent = 'Could not update this view right now. Showing the last loaded data.';
+
+        const actions = document.createElement('span');
+        actions.className = 'flex shrink-0 items-center gap-2';
+
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'rounded bg-white px-2.5 py-1 text-[10px] font-bold text-[#b3303f] shadow-sm transition hover:bg-[#fff5f5]';
+        retry.textContent = 'Retry';
+        retry.addEventListener('click', () => {
+            loadUrl(failedUrl, { pushHistory: false, scroll: false });
+        });
+
+        const fallback = document.createElement('a');
+        fallback.href = failedUrl;
+        fallback.setAttribute('data-no-async', '');
+        fallback.className = 'text-[10px] font-bold underline transition hover:opacity-80';
+        fallback.textContent = 'Open page normally';
+
+        actions.append(retry, fallback);
+        wrap.append(msg, actions);
+        slot.replaceChildren(wrap);
+        slot.hidden = false;
+        return true;
+    }
+
+    function setLoading(loading, targetKeys = null) {
+        const defaultTargets = Array.from(root.querySelectorAll('[data-async-region="results"], [data-async-region="feed"], [data-async-region="panel"], [data-async-loading]'));
+        const targets = targetKeys
+            ? defaultTargets.filter((el) => targetKeys.has(el.getAttribute('data-async-region')))
+            : defaultTargets;
+
+        defaultTargets.forEach((el) => {
+            if (loading && targets.includes(el)) {
+                el.setAttribute('aria-busy', 'true');
+                el.style.transition = 'opacity 150ms ease';
+                el.style.opacity = '0.6';
+            } else {
+                el.setAttribute('aria-busy', 'false');
+                el.style.transition = 'opacity 150ms ease';
+                el.style.opacity = '';
+            }
         });
 
         if (loading) {
@@ -394,7 +466,7 @@ function bootAdminAsync() {
         setLoading(false);
     }
 
-    async function loadUrl(urlString, { pushHistory = true, scroll = false } = {}) {
+    async function loadUrl(urlString, { pushHistory = true, scroll = false, targetKeys = null, resetScroll = false } = {}) {
         clearAllDebounceTimers();
         abortPendingOrderForNavigation();
 
@@ -413,7 +485,7 @@ function bootAdminAsync() {
         activeAbort = controller;
         const seq = ++requestSeq;
 
-        setLoading(true);
+        setLoading(true, targetKeys);
 
         try {
             const response = await fetch(resolvedUrl, {
@@ -435,6 +507,7 @@ function bootAdminAsync() {
             }
 
             if (!response.ok) {
+                if (showInlineError(resolvedUrl)) return;
                 window.location.assign(resolvedUrl);
                 return;
             }
@@ -455,6 +528,8 @@ function bootAdminAsync() {
                 return;
             }
 
+            clearInlineError();
+
             // Old category-ordering feedback is only cleared after a later
             // successful navigation, never immediately after ordering or on
             // a failed request.
@@ -463,12 +538,17 @@ function bootAdminAsync() {
             const focusState = captureFocusState();
 
             // Swap declared HTML regions while keeping filter inputs intact.
+            // If targetKeys is provided, limit updates to those declared keys.
             root.querySelectorAll('[data-async-region]').forEach((currentRegion) => {
                 const key = currentRegion.getAttribute('data-async-region');
                 if (!key) return;
+                if (targetKeys && !targetKeys.has(key)) return;
                 const nextRegion = nextRoot.querySelector(`[data-async-region="${CSS.escape(key)}"]`);
                 if (nextRegion) {
                     currentRegion.innerHTML = nextRegion.innerHTML;
+                    if (resetScroll && currentRegion.hasAttribute('data-async-scroll-reset')) {
+                        currentRegion.scrollTop = 0;
+                    }
                 }
             });
 
@@ -476,6 +556,7 @@ function bootAdminAsync() {
             root.querySelectorAll('[data-async-sync]').forEach((currentEl) => {
                 const key = currentEl.getAttribute('data-async-sync');
                 if (!key) return;
+                if (targetKeys && !targetKeys.has(key)) return;
                 const nextEl = nextRoot.querySelector(`[data-async-sync="${CSS.escape(key)}"]`);
                 if (nextEl) {
                     syncElement(currentEl, nextEl);
@@ -507,6 +588,7 @@ function bootAdminAsync() {
         } catch (err) {
             if (err && err.name === 'AbortError') return;
             if (seq !== requestSeq) return;
+            if (showInlineError(resolvedUrl)) return;
             window.location.assign(resolvedUrl);
         } finally {
             if (seq === requestSeq) {
@@ -763,9 +845,18 @@ function bootAdminAsync() {
         event.preventDefault();
 
         const isPager = Boolean(anchor.closest('nav[aria-label="Pagination"], nav[role="navigation"], [data-async-pager]'));
+        const noWindowScroll = anchor.hasAttribute('data-async-no-window-scroll')
+            || Boolean(anchor.closest('[data-async-no-window-scroll]'));
+        const resetScroll = anchor.hasAttribute('data-async-scroll-reset')
+            || Boolean(anchor.closest('[data-async-scroll-reset]'))
+            || noWindowScroll;
+        const targetKeys = parseTargetKeys(anchor);
+
         loadUrl(safeUrl.toString(), {
             pushHistory: true,
-            scroll: isPager,
+            scroll: isPager && !noWindowScroll,
+            targetKeys,
+            resetScroll,
         });
     });
 
