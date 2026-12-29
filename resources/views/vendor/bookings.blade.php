@@ -193,8 +193,9 @@
         </x-ws.stat-card>
     </div>
 
-    {{-- Interactive Booking Requests (localStorage synced with couple booking flow) --}}
-    @include('vendor.partials.booking-requests')
+    @if (($vendorBookingRequests ?? collect())->isNotEmpty())
+        @include('vendor.partials.booking-requests')
+    @endif
 
     {{-- Full Incoming Booking Inquiries Ledger (Database) --}}
     <x-ws.card class="p-6" aria-labelledby="incoming-inquiries-heading">
