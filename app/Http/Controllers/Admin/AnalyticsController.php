@@ -15,10 +15,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Admin Analytics & Intelligence controller.
  *
- * The page is server-rendered and intentionally excluded from the shared
- * `data-admin-async` script: its filters and sort links are ordinary GET
- * requests so the server-rendered SVG trend chart never needs client-side
- * redrawing. All figures come from AdminAnalyticsService authoritative queries.
+ * All figures come from AdminAnalyticsService authoritative queries. The page
+ * opts into the shared `data-admin-async` progressive-enhancement loader while
+ * remaining fully server-rendered (including the SVG trend chart) with ordinary
+ * GET fallback for direct URL access and browsers without JavaScript.
  */
 class AnalyticsController extends Controller
 {
@@ -33,6 +33,7 @@ class AnalyticsController extends Controller
             $this->stringQuery($request, 'province'),
             $this->stringQuery($request, 'sort'),
             $this->stringQuery($request, 'dir'),
+            $this->stringQuery($request, 'district'),
         );
 
         return view('admin.analytics', $data);
@@ -51,6 +52,7 @@ class AnalyticsController extends Controller
             $this->stringQuery($request, 'province'),
             $this->stringQuery($request, 'sort'),
             $this->stringQuery($request, 'dir'),
+            $this->stringQuery($request, 'district'),
         );
 
         $filters = $data['filters'];
@@ -65,7 +67,7 @@ class AnalyticsController extends Controller
                 'Exported %d category row(s) for %s · %s.',
                 $rowCount,
                 $filters['period_label'],
-                $filters['province_label'],
+                $filters['scope_label'],
             ),
             'subject_type' => Booking::class,
             'subject_id' => null,
@@ -74,16 +76,20 @@ class AnalyticsController extends Controller
                 'row_count' => $rowCount,
                 'period' => $filters['period'],
                 'province' => $filters['province'],
+                'district' => $filters['district'],
                 'sort' => $filters['sort'],
                 'dir' => $filters['dir'],
             ],
         ], $actor);
 
         $generatedAt = now()->timezone('Asia/Colombo')->format('Y-m-d H:i:s T');
+        $regionSlug = $filters['district'] !== null
+            ? $filters['province'].'-'.$filters['district']
+            : $filters['province'];
         $filename = sprintf(
             'weddingsphere-analytics-%s-%s-%s.csv',
             $filters['period'],
-            $filters['province'],
+            $regionSlug,
             now()->format('Ymd-His'),
         );
 
@@ -114,7 +120,7 @@ class AnalyticsController extends Controller
             foreach ($data['matrix']['rows'] as $row) {
                 $line = [
                     $filters['period_label'],
-                    $filters['province_label'],
+                    $filters['scope_label'],
                     $row['name'],
                     number_format((float) $row['value'], 2, '.', ''),
                     (string) $row['bookings'],

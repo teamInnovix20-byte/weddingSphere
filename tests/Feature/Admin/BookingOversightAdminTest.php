@@ -636,4 +636,29 @@ class BookingOversightAdminTest extends TestCase
             ->assertSee($decorBooking->reference_code)
             ->assertDontSee($floralBooking->reference_code);
     }
+
+    public function test_bookings_actions_and_wine_pagination_render_consistently(): void
+    {
+        $admin = $this->createAdmin();
+
+        for ($i = 0; $i < 16; $i++) {
+            $this->createBooking();
+        }
+
+        [$couple, , , $withDeposit] = $this->createBooking([], [
+            'status' => Booking::STATUS_DEPOSIT_PAID,
+            'payment_status' => Booking::PAYMENT_DEPOSIT_PAID,
+        ]);
+        $this->recordDeposit($withDeposit, $couple);
+
+        $response = $this->actingAs($admin)->get(route('admin.bookings'))->assertOk();
+        $html = $response->getContent();
+
+        $response->assertSee('Inspect');
+        $response->assertSee('Invoice');
+        $response->assertSee(route('admin.bookings.invoice', $withDeposit), false);
+        $this->assertStringContainsString('bg-wine-dark', $html);
+        $this->assertStringContainsString('aria-label="Pagination"', $html);
+        $this->assertStringNotContainsString('dark:bg-gray-800', $html);
+    }
 }

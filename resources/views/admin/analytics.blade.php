@@ -7,6 +7,8 @@
     $filters = $filters;
     $period = $filters['period'];
     $province = $filters['province'];
+    $district = $filters['district'];
+    $scopeLabel = $filters['scope_label'];
     $matrix = $matrix;
     $chart = $chart;
     $regions = $regions;
@@ -24,52 +26,64 @@
         : '#';
 @endphp
 
-<div>
+<div data-admin-async>
 
     {{-- ====================== Page header ====================== --}}
     <x-admin.page-header
         crumb="Analytics & Intelligence"
         title="Platform Analytics & Intelligence"
         description="Explore platform performance, booking trends, vendor activity, and wedding market insights across Sri Lanka from live platform records.">
-        <div class="flex w-full flex-col gap-2 lg:w-[560px]">
-            <form method="GET" action="{{ route('admin.analytics') }}" class="flex flex-wrap items-center gap-2" aria-label="Analytics filters">
-                <div class="relative w-full sm:w-[178px] sm:shrink-0">
+        <div class="flex w-full flex-col gap-2 xl:w-auto xl:flex-row xl:items-center xl:justify-end">
+            <form method="GET" action="{{ route('admin.analytics') }}" data-async-form data-async-autosubmit
+                  class="flex flex-wrap items-center gap-2 xl:flex-nowrap" aria-label="Analytics filters">
+                <div class="relative w-full sm:w-[172px] sm:shrink-0">
                     <label for="analyticsPeriod" class="sr-only">Reporting period</label>
                     <select id="analyticsPeriod" name="period"
-                            class="h-8 w-full rounded-lg bg-[#f2ede5] px-3 text-[10.5px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9] focus:outline-none focus:ring-2 focus:ring-wine/30">
+                            class="h-9 w-full rounded-lg bg-[#f2ede5] px-3 text-[11px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.08)] transition hover:bg-[#ebe4d9] focus:outline-none focus:ring-2 focus:ring-wine/30">
                         @foreach ($filters['period_options'] as $value => $label)
                             <option value="{{ $value }}" @selected($period === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="relative w-full sm:min-w-0 sm:flex-1">
+                <div class="relative w-full sm:w-[216px] sm:shrink-0">
                     <label for="analyticsProvince" class="sr-only">Vendor province</label>
                     <select id="analyticsProvince" name="province"
-                            class="h-8 w-full rounded-lg bg-[#f2ede5] px-3 text-[10.5px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.10)] transition hover:bg-[#ebe4d9] focus:outline-none focus:ring-2 focus:ring-wine/30">
+                            class="h-9 w-full rounded-lg bg-[#f2ede5] px-3 text-[11px] font-medium text-ink shadow-[0_1px_2px_rgba(92,19,46,.08)] transition hover:bg-[#ebe4d9] focus:outline-none focus:ring-2 focus:ring-wine/30">
                         @foreach ($filters['province_options'] as $value => $label)
                             <option value="{{ $value }}" @selected($province === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
                 </div>
-                <button type="submit" class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#f3e6e3] px-3 text-[10.5px] font-semibold text-ink transition hover:bg-[#ecdcd9]">
+                <button type="submit"
+                        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#f3e6e3] px-3.5 text-[11px] font-semibold text-ink transition hover:bg-[#ecdcd9] focus:outline-none focus:ring-2 focus:ring-wine/30">
                     <x-admin.icon name="list-filter" :size="12" /> Apply
                 </button>
-                @if ($filters['is_filtered'])
-                    <a href="{{ route('admin.analytics') }}" class="inline-flex h-8 items-center rounded-lg px-2 text-[10px] font-semibold text-muted underline decoration-dotted underline-offset-2 transition hover:text-wine-dark">Reset</a>
-                @endif
+                <span data-async-region="filter-reset" data-async-links class="inline-flex items-center gap-1.5">
+                    @if ($district !== null)
+                        <a href="{{ route('admin.analytics', $filters['district_clear_query']) }}"
+                           class="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-gold-bg px-2.5 text-[10.5px] font-semibold text-gold-ink transition hover:bg-[#fbd78a]"
+                           title="Clear district filter">
+                            {{ $filters['district_label'] }} <x-admin.icon name="x" :size="11" />
+                        </a>
+                    @endif
+                    @if ($filters['is_filtered'])
+                        <a href="{{ route('admin.analytics') }}" data-async-reset
+                           class="inline-flex h-9 shrink-0 items-center rounded-lg px-2 text-[10.5px] font-semibold text-muted underline decoration-dotted underline-offset-2 transition hover:text-wine-dark">Reset</a>
+                    @endif
+                </span>
             </form>
 
-            <div class="flex flex-wrap items-center justify-end gap-2">
-                <span class="text-[9px] font-semibold text-muted">CSV export includes the filtered category matrix.</span>
-                <a href="{{ $exportUrl }}" class="inline-flex h-8 items-center gap-2 rounded-lg bg-wine-dark px-3 text-[10.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
-                    <x-admin.icon name="download" :size="13" /> Export Matrix CSV
-                </a>
-            </div>
+            <a href="{{ $exportUrl }}" data-async-sync="export-header" data-export-link
+               class="inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-wine-dark px-3.5 text-[11px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-wine hover:shadow-lg hover:shadow-wine/25">
+                <x-admin.icon name="download" :size="13" /> Export Matrix CSV
+            </a>
         </div>
     </x-admin.page-header>
 
+    <div data-async-error-slot hidden></div>
+
     {{-- ====================== KPI cards ====================== --}}
-    <section class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key figures for {{ $filters['period_label'] }} and {{ $filters['province_label'] }}">
+    <section data-async-region="kpis" data-async-loading class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key figures for {{ $filters['period_label'] }} and {{ $scopeLabel }}">
         @foreach ($kpis as $c)
             <article class="relative overflow-hidden rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.10)]">
                 <span class="pointer-events-none absolute -bottom-8 -right-6 size-24 rounded-full blur-xl {{ $c['blob'] }}"></span>
@@ -93,16 +107,22 @@
     </section>
 
     {{-- ====================== Booking value trend + upcoming event + collection ====================== --}}
-    <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2.04fr)_minmax(0,1fr)]">
+    <div data-async-region="trend-row" data-async-loading class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2.04fr)_minmax(0,1fr)]">
 
         <section class="min-w-0 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Monthly booking value trends chart">
             <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
                 <div class="min-w-0 max-w-[460px]">
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Monthly Booking Value Trends</h2>
-                        <span class="rounded bg-[#fdd98f] px-1.5 py-0.5 text-[8.5px] font-bold text-[#8a5a10]">{{ $chart['window_label'] }}</span>
+                        <span class="rounded bg-[#fdd98f] px-1.5 py-0.5 text-[8.5px] font-bold text-[#8a5a10]">{{ $chart['window_badge'] }} &middot; {{ $chart['window_label'] }}</span>
                     </div>
-                    <p class="mt-1 text-[10px] leading-snug text-muted">Monthly booking value, vendor payouts and recorded deposits in LKR for {{ $chart['window_label'] }}. Values are actual recorded totals &mdash; no forecast series is shown.</p>
+                    <p class="mt-1 text-[10px] leading-snug text-muted">
+                        Monthly booking value, vendor payouts and recorded deposits in LKR for {{ $chart['window_label'] }}.
+                        @if ($chart['is_independent_window'])
+                            Shown as an independent 6-month trend window so monthly patterns stay readable while KPI cards follow {{ $filters['period_label'] }}.
+                        @endif
+                        Values are actual recorded totals &mdash; no forecast series is shown.
+                    </p>
                 </div>
                 <div class="flex flex-wrap items-start gap-4 text-[9.5px] font-semibold text-ink" aria-label="Chart legend">
                     <span class="flex items-start gap-1.5 leading-tight"><i class="mt-0.5 size-2.5 shrink-0 rounded-[3px] bg-[#5c132e]"></i>Booking<br>Value</span>
@@ -200,7 +220,7 @@
                 <div class="flex items-center justify-between gap-2 rounded-md bg-bg-soft px-2.5 py-1.5 text-[9.5px] text-muted"><span>Vendor Payouts (gross)</span><strong class="font-bold text-ink">{{ $financial['items'][2]['value'] }}</strong></div>
                 <div class="flex items-center justify-between gap-2 rounded-md bg-bg-soft px-2.5 py-1.5 text-[9.5px] text-muted"><span>Platform Fees</span><strong class="font-bold text-[#735a22]">{{ $kpis[1]['value'] }}</strong></div>
             </div>
-            <p class="mt-2 text-[9px] text-muted">Summary pills show totals for {{ $filters['period_label'] }} &middot; {{ $filters['province_label'] }}. Chart series cover {{ $chart['window_label'] }}.</p>
+            <p class="mt-2 text-[9px] text-muted">Summary pills show totals for {{ $filters['period_label'] }} &middot; {{ $scopeLabel }}. Chart series cover {{ $chart['window_label'] }}.</p>
         </section>
 
         <div class="flex min-w-0 flex-col gap-4">
@@ -222,7 +242,7 @@
                 @else
                     <p class="relative mt-2.5 text-[9px] font-semibold uppercase tracking-[.06em] text-[#f1c3cb]">Upcoming Event Date</p>
                     <p class="relative mt-1.5 font-serif text-[20px] font-semibold leading-tight">No upcoming event dates</p>
-                    <p class="relative mt-2 text-[10px] leading-relaxed text-white/80">No active booking with an event date on or after {{ $generatedDate }} matches {{ $filters['province_label'] }}. Future eligible bookings will appear here automatically.</p>
+                    <p class="relative mt-2 text-[10px] leading-relaxed text-white/80">No active booking with an event date on or after {{ $generatedDate }} matches {{ $scopeLabel }}. Future eligible bookings will appear here automatically.</p>
                 @endif
             </article>
 
@@ -250,7 +270,7 @@
                     </div>
                     <p class="text-[9.5px] leading-snug text-muted">Deposits are recorded through the booking workflow. No live payment gateway or external reconciliation is connected.</p>
                 @else
-                    <p class="my-3 rounded-lg bg-bg-soft px-3 py-4 text-[10px] leading-relaxed text-muted">No recorded deposits or active booking deposit expectations exist for {{ $filters['period_label'] }} &middot; {{ $filters['province_label'] }}.</p>
+                    <p class="my-3 rounded-lg bg-bg-soft px-3 py-4 text-[10px] leading-relaxed text-muted">No recorded deposits or active booking deposit expectations exist for {{ $filters['period_label'] }} &middot; {{ $scopeLabel }}.</p>
                 @endif
                 <div class="mt-auto flex items-center justify-between gap-2 pt-3 text-[9px]">
                     <span class="font-semibold text-muted">Recorded payment ledger only</span>
@@ -261,7 +281,7 @@
     </div>
 
     {{-- ====================== Category matrix ====================== --}}
-    <section class="mt-4 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Wedding category performance">
+    <section data-async-region="matrix" data-async-links data-async-loading class="mt-4 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Wedding category performance">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Wedding Category Performance</h2>
@@ -269,7 +289,7 @@
             </div>
             <div class="flex items-center gap-2.5">
                 <span class="text-[9px] font-semibold text-muted">{{ $matrix['count'] }} category {{ \Illuminate\Support\Str::plural('row', $matrix['count']) }} shown</span>
-                <a href="{{ $exportUrl }}" class="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#f3e6e3] px-2.5 text-[9.5px] font-bold text-ink transition hover:bg-[#ecdcd9]"><x-admin.icon name="download" :size="12" /> Export CSV</a>
+                <a href="{{ $exportUrl }}" data-async-sync="export-matrix" data-export-link class="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#f3e6e3] px-2.5 text-[9.5px] font-bold text-ink transition hover:bg-[#ecdcd9]"><x-admin.icon name="download" :size="12" /> Export Matrix CSV</a>
             </div>
         </div>
 
@@ -345,44 +365,103 @@
     </section>
 
     {{-- ====================== Regional market ====================== --}}
-    <section class="mt-5" aria-label="Regional wedding market">
+    <section data-async-region="regions" data-async-links data-async-loading class="mt-5" aria-label="Regional wedding market">
         <div class="flex flex-wrap items-end justify-between gap-2">
             <div>
-                <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Regional Wedding Market Overview</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Regional Wedding Market Overview</h2>
+                    @if ($regions['selected_label'] !== null && $regions['clear_href'] !== null)
+                        <a href="{{ $regions['clear_href'] }}"
+                           class="inline-flex items-center gap-1 rounded-full bg-gold-bg px-2 py-0.5 text-[9px] font-bold text-gold-ink transition hover:bg-[#fbd78a]"
+                           title="Remove district filter">
+                            District: {{ $regions['selected_label'] }} <x-admin.icon name="x" :size="10" />
+                        </a>
+                    @endif
+                </div>
                 <p class="mt-0.5 text-[10px] text-muted">
                     @if ($regions['mode'] === 'district')
-                        District breakdown inside {{ $filters['province_label'] }} by vendor base location.
+                        District breakdown inside {{ $filters['province_label'] }} by vendor base location. Select a district card to filter all Analytics sections.
                     @else
-                        Booking value by province based on approved vendor locations.
+                        Booking value by province based on approved vendor locations. Select a province card to inspect its districts.
                     @endif
-                    Top four regions are shown for {{ $filters['period_label'] }}.
+                    Showing {{ min($regions['initial_limit'], $regions['total_count']) }} of {{ $regions['total_count'] }} active {{ $regions['mode'] === 'district' ? \Illuminate\Support\Str::plural('district', $regions['total_count']) : \Illuminate\Support\Str::plural('region', $regions['total_count']) }} for {{ $filters['period_label'] }}.
                 </p>
             </div>
-            <p class="text-[9px] font-semibold text-[#735a22]">Coverage: {{ $regions['coverage']['district_count'] }} of {{ $regions['coverage']['total_districts'] }} districts represented by approved vendor locations ({{ number_format($regions['coverage']['approved_vendors']) }} approved {{ \Illuminate\Support\Str::plural('vendor', $regions['coverage']['approved_vendors']) }})</p>
+            <div class="flex flex-wrap items-center gap-2">
+                <p class="text-[9px] font-semibold text-[#735a22]">Coverage: {{ $regions['coverage']['district_count'] }} of {{ $regions['coverage']['total_districts'] }} districts represented by approved vendor locations ({{ number_format($regions['coverage']['approved_vendors']) }} approved {{ \Illuminate\Support\Str::plural('vendor', $regions['coverage']['approved_vendors']) }})</p>
+                @if ($regions['has_more'])
+                    <button type="button"
+                            data-regions-toggle
+                            data-label-expand="{{ $regions['mode'] === 'district' ? 'View All Districts ('.$regions['total_count'].')' : 'View All Regions ('.$regions['total_count'].')' }}"
+                            data-label-collapse="Show Less"
+                            aria-expanded="{{ $regions['default_expanded'] ? 'true' : 'false' }}"
+                            aria-controls="regionGrid"
+                            class="inline-flex h-7 items-center gap-1 rounded-md bg-[#f2ede5] px-2.5 text-[9.5px] font-bold text-wine-dark transition hover:bg-[#ebe4d9] focus:outline-none focus:ring-2 focus:ring-wine/30">
+                        <span data-regions-toggle-label>{{ $regions['default_expanded'] ? 'Show Less' : ($regions['mode'] === 'district' ? 'View All Districts ('.$regions['total_count'].')' : 'View All Regions ('.$regions['total_count'].')') }}</span>
+                    </button>
+                @endif
+            </div>
         </div>
         <div id="regionGrid" class="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             @forelse ($regions['cards'] as $r)
-                <article data-region="{{ $r['key'] }}" class="overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.12)]">
-                    <div class="relative h-[118px] overflow-hidden bg-gradient-to-br {{ $r['gradient'] }}">
-                        <span class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/10"></span>
-                        <span class="absolute left-2.5 top-2.5 rounded px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[.08em] {{ $r['tag_classes'] }}">{{ $r['tag'] }}</span>
-                        <div class="absolute inset-x-3 bottom-2.5">
-                            <p class="text-[8px] font-bold uppercase tracking-[.08em] text-[#fbd78a]">{{ $r['area'] }}</p>
-                            <p class="text-[13px] font-semibold leading-tight text-white">{{ $r['name'] }}</p>
+                @php
+                    $isExtra = $loop->index >= $regions['initial_limit'];
+                    $cardHidden = $isExtra && ! $regions['default_expanded'];
+                    $cardClasses = 'block overflow-hidden rounded-xl bg-white shadow-[0_1px_3px_rgba(92,19,46,.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(92,19,46,.12)] focus:outline-none focus:ring-2 focus:ring-wine/35'
+                        .($r['is_selected'] ? ' ring-2 ring-wine' : '')
+                        .($cardHidden ? ' hidden' : '');
+                @endphp
+                @if ($r['href'] !== null)
+                    <a href="{{ $r['href'] }}"
+                       data-region="{{ $r['key'] }}"
+                       @if ($isExtra) data-region-extra @endif
+                       @if ($r['is_selected']) aria-current="true" @endif
+                       class="{{ $cardClasses }}">
+                        <div class="relative h-[118px] overflow-hidden bg-gradient-to-br {{ $r['gradient'] }}">
+                            <span class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/10"></span>
+                            <span class="absolute left-2.5 top-2.5 rounded px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[.08em] {{ $r['tag_classes'] }}">{{ $r['tag'] }}</span>
+                            <div class="absolute inset-x-3 bottom-2.5">
+                                <p class="text-[8px] font-bold uppercase tracking-[.08em] text-[#fbd78a]">{{ $r['area'] }}</p>
+                                <p class="text-[13px] font-semibold leading-tight text-white">{{ $r['name'] }}</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="p-3.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-serif text-[19px] font-semibold leading-none text-wine-dark">{{ $r['gmv_label'] }}</span>
-                            <span class="rounded-full bg-[#f3e6e3] px-2 py-0.5 text-[8.5px] font-bold text-ink">{{ $r['bookings_label'] }}</span>
+                        <div class="p-3.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-serif text-[19px] font-semibold leading-none text-wine-dark">{{ $r['gmv_label'] }}</span>
+                                <span class="rounded-full bg-[#f3e6e3] px-2 py-0.5 text-[8.5px] font-bold text-ink">{{ $r['bookings_label'] }}</span>
+                            </div>
+                            <p class="mt-2 min-h-[30px] text-[9.5px] leading-snug text-muted">{{ $r['description'] }}</p>
+                            <div class="mt-2.5 flex items-center justify-between text-[9px]">
+                                <span class="font-semibold text-muted">{{ $r['avg_label'] }}</span>
+                                <span class="font-bold text-wine-dark">{{ number_format($r['share_pct'], 1) }}% share</span>
+                            </div>
                         </div>
-                        <p class="mt-2 min-h-[30px] text-[9.5px] leading-snug text-muted">{{ $r['description'] }}</p>
-                        <div class="mt-2.5 flex items-center justify-between text-[9px]">
-                            <span class="font-semibold text-muted">{{ $r['avg_label'] }}</span>
-                            <span class="font-bold text-wine-dark">{{ number_format($r['share_pct'], 1) }}% share</span>
+                    </a>
+                @else
+                    <article data-region="{{ $r['key'] }}"
+                             @if ($isExtra) data-region-extra @endif
+                             class="{{ $cardClasses }}">
+                        <div class="relative h-[118px] overflow-hidden bg-gradient-to-br {{ $r['gradient'] }}">
+                            <span class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-black/10"></span>
+                            <span class="absolute left-2.5 top-2.5 rounded px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[.08em] {{ $r['tag_classes'] }}">{{ $r['tag'] }}</span>
+                            <div class="absolute inset-x-3 bottom-2.5">
+                                <p class="text-[8px] font-bold uppercase tracking-[.08em] text-[#fbd78a]">{{ $r['area'] }}</p>
+                                <p class="text-[13px] font-semibold leading-tight text-white">{{ $r['name'] }}</p>
+                            </div>
                         </div>
-                    </div>
-                </article>
+                        <div class="p-3.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-serif text-[19px] font-semibold leading-none text-wine-dark">{{ $r['gmv_label'] }}</span>
+                                <span class="rounded-full bg-[#f3e6e3] px-2 py-0.5 text-[8.5px] font-bold text-ink">{{ $r['bookings_label'] }}</span>
+                            </div>
+                            <p class="mt-2 min-h-[30px] text-[9.5px] leading-snug text-muted">{{ $r['description'] }}</p>
+                            <div class="mt-2.5 flex items-center justify-between text-[9px]">
+                                <span class="font-semibold text-muted">{{ $r['avg_label'] }}</span>
+                                <span class="font-bold text-wine-dark">{{ number_format($r['share_pct'], 1) }}% share</span>
+                            </div>
+                        </div>
+                    </article>
+                @endif
             @empty
                 <article class="col-span-full rounded-xl bg-white px-4 py-10 text-center text-[11.5px] text-muted shadow-[0_1px_3px_rgba(92,19,46,.06)]">
                     No active bookings matched the selected period and province. Regional cards appear automatically once eligible bookings are recorded.
@@ -398,11 +477,11 @@
     </section>
 
     {{-- ====================== Journey + financial overview ====================== --}}
-    <div class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+    <div data-async-region="bottom-row" data-async-loading class="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section class="min-w-0 rounded-xl bg-white p-4 shadow-[0_1px_3px_rgba(92,19,46,.06)]" aria-label="Couple booking journey">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <h2 class="font-serif text-[17px] font-semibold leading-tight text-wine-dark">Couple Booking Journey</h2>
-                <span class="text-[9px] font-semibold text-muted">{{ $funnel['period_label'] }} · {{ $filters['province_label'] }}</span>
+                <span class="text-[9px] font-semibold text-muted">{{ $funnel['period_label'] }} · {{ $scopeLabel }}</span>
             </div>
             <p class="mt-0.5 text-[10px] text-muted">{{ $funnel['subtitle'] }}</p>
 
@@ -453,20 +532,43 @@
             </ul>
 
             <div class="mt-auto grid grid-cols-2 gap-2.5 pt-5">
-                <a href="{{ $exportUrl }}" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#f3e6e3] px-2 text-[10px] font-semibold text-ink transition hover:bg-[#ecdcd9]"><x-admin.icon name="download" :size="12" /> Export Matrix CSV</a>
+                <a href="{{ $exportUrl }}" data-async-sync="export-financial" data-export-link class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#f3e6e3] px-2 text-[10px] font-semibold text-ink transition hover:bg-[#ecdcd9]"><x-admin.icon name="download" :size="12" /> Export Matrix CSV</a>
                 <a href="{{ $payoutsUrl }}" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-wine-dark px-2 text-[10px] font-semibold text-white transition hover:bg-wine hover:shadow-lg hover:shadow-wine/25"><x-admin.icon name="landmark" :size="12" /> View Payout Ledger</a>
             </div>
         </section>
     </div>
 
     {{-- ====================== Footer status bar ====================== --}}
-    <footer class="mt-4 flex flex-col gap-1.5 rounded-xl bg-white px-4 py-2.5 text-[9px] text-muted shadow-[0_1px_3px_rgba(92,19,46,.06)] md:flex-row md:items-center md:justify-between">
+    <footer data-async-region="analytics-footer" class="mt-4 flex flex-col gap-1.5 rounded-xl bg-white px-4 py-2.5 text-[9px] text-muted shadow-[0_1px_3px_rgba(92,19,46,.06)] md:flex-row md:items-center md:justify-between">
         <span class="flex items-center gap-2"><x-admin.icon name="shield" :size="12" class="text-[#735a22]" /> WeddingSphere Analytics &middot; Calculated from recorded platform tables on request</span>
         <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold">
-            Filters: {{ $filters['period_label'] }} &middot; {{ $filters['province_label'] }}
+            Filters: {{ $filters['period_label'] }} &middot; {{ $scopeLabel }}
             <i class="size-[3px] rounded-full bg-muted-2"></i>
             Generated: <strong class="font-bold text-wine">{{ $generated_at }} Colombo (UTC+05:30)</strong>
         </span>
     </footer>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-regions-toggle]');
+        if (!btn) return;
+        var section = btn.closest('[aria-label="Regional wedding market"]');
+        if (!section) return;
+        var expanded = btn.getAttribute('aria-expanded') === 'true';
+        var next = !expanded;
+        section.querySelectorAll('[data-region-extra]').forEach(function (card) {
+            card.classList.toggle('hidden', !next);
+        });
+        btn.setAttribute('aria-expanded', String(next));
+        var label = btn.querySelector('[data-regions-toggle-label]');
+        if (label) {
+            label.textContent = next ? btn.dataset.labelCollapse : btn.dataset.labelExpand;
+        }
+    });
+})();
+</script>
+@endpush

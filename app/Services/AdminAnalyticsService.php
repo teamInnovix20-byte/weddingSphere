@@ -27,6 +27,12 @@ use Illuminate\Support\Facades\DB;
 class AdminAnalyticsService
 {
     /**
+     * Reporting calendar timezone. Database timestamps remain in app storage
+     * timezone (UTC) and are converted at calendar-period boundaries.
+     */
+    private const REPORT_TIMEZONE = 'Asia/Colombo';
+
+    /**
      * @var array<string, string>
      */
     public const PERIOD_OPTIONS = [
@@ -64,10 +70,11 @@ class AdminAnalyticsService
     /**
      * @return array<string, mixed>
      */
-    public function build(?string $rawPeriod = null, ?string $rawProvince = null, ?string $rawSort = null, ?string $rawDir = null): array
+    public function build(?string $rawPeriod = null, ?string $rawProvince = null, ?string $rawSort = null, ?string $rawDir = null, ?string $rawDistrict = null): array
     {
         $period = $this->normalizePeriod($rawPeriod);
         $province = $this->normalizeProvince($rawProvince);
+        $district = $this->normalizeDistrict($rawDistrict, $province);
         $sort = $this->normalizeSort($rawSort);
         $dir = $this->normalizeDir($rawDir);
 
@@ -76,25 +83,29 @@ class AdminAnalyticsService
         $provinceLabel = $province === 'all'
             ? 'All Provinces'
             : (SriLankanRegions::PROVINCES[$province] ?? 'All Provinces');
+        $districtLabel = $district !== null
+            ? (SriLankanRegions::DISTRICTS[$district] ?? null)
+            : null;
+        $scopeLabel = $districtLabel !== null ? $provinceLabel.' · '.$districtLabel : $provinceLabel;
 
         $coupleStats = $this->coupleStats($periodStart, $periodEnd, $previousStart, $previousEnd);
-        $current = $this->scopeMetrics($province, $periodStart, $periodEnd);
-        $previous = $this->scopeMetrics($province, $previousStart, $previousEnd);
+        $current = $this->scopeMetrics($province, $district, $periodStart, $periodEnd);
+        $previous = $this->scopeMetrics($province, $district, $previousStart, $previousEnd);
 
-        $activeBookingQuery = $this->bookingQuery($province, $periodStart, $periodEnd, false);
-        $paymentQuery = $this->paymentQuery($province, $periodStart, $periodEnd);
-        $payoutQuery = $this->payoutQuery($province, $periodStart, $periodEnd);
-        $inquiryQuery = $this->inquiryQuery($province, $periodStart, $periodEnd);
+        $regionBookingQuery = $this->bookingQuery($province, $periodStart, $periodEnd, false, null);
+        $paymentQuery = $this->paymentQuery($province, $periodStart, $periodEnd, $district);
+        $payoutQuery = $this->payoutQuery($province, $periodStart, $periodEnd, $district);
+        $inquiryQuery = $this->inquiryQuery($province, $periodStart, $periodEnd, $district);
 
-        $kpis = $this->buildKpis($period, $periodLabel, $province, $coupleStats, $current, $previous);
+        $kpis = $this->buildKpis($period, $periodLabel, $province, $district, $coupleStats, $current, $previous);
 
-        $chart = $this->buildChart($period, $province);
-        $matrix = $this->buildMatrix($province, $period, $periodStart, $periodEnd, $previousStart, $previousEnd, $sort, $dir, $current['booking_value']);
-        $regions = $this->buildRegions($province, $activeBookingQuery, $current['booking_value']);
-        $upcoming = $this->buildUpcomingEvent($province);
+        $chart = $this->buildChart($period, $province, $district);
+        $matrix = $this->buildMatrix($province, $district, $period, $periodStart, $periodEnd, $previousStart, $previousEnd, $sort, $dir, $current['booking_value']);
+        $regions = $this->buildRegions($province, $district, $period, $sort, $dir, $regionBookingQuery);
+        $upcoming = $this->buildUpcomingEvent($province, $district);
         $paymentOverview = $this->buildPaymentOverview($current);
-        $funnel = $this->buildFunnel($province, $periodStart, $periodEnd, $periodLabel, $coupleStats['period_count'], $inquiryQuery);
-        $financial = $this->buildFinancialOverview($current, $periodLabel, $provinceLabel);
+        $funnel = $this->buildFunnel($province, $district, $periodStart, $periodEnd, $periodLabel, $coupleStats['period_count'], $inquiryQuery);
+        $financial = $this->buildFinancialOverview($current, $periodLabel, $scopeLabel);
 
         return [
             'filters' => [
@@ -102,14 +113,18 @@ class AdminAnalyticsService
                 'period_label' => $periodLabel,
                 'province' => $province,
                 'province_label' => $provinceLabel,
+                'district' => $district,
+                'district_label' => $districtLabel,
+                'scope_label' => $scopeLabel,
                 'sort' => $sort,
                 'dir' => $dir,
                 'sort_label' => self::MATRIX_SORTS[$sort],
                 'period_options' => $this->periodOptions(),
                 'province_options' => $this->provinceOptions(),
-                'query' => $this->queryParams($period, $province, $sort, $dir, true),
-                'filter_query' => $this->queryParams($period, $province, 'gmv', 'desc', false),
-                'is_filtered' => $period !== 'all' || $province !== 'all',
+                'query' => $this->queryParams($period, $province, $sort, $dir, true, $district),
+                'filter_query' => $this->queryParams($period, $province, 'gmv', 'desc', false, $district),
+                'district_clear_query' => $this->queryParams($period, $province, $sort, $dir, true, null),
+                'is_filtered' => $period !== 'all' || $province !== 'all' || $district !== null,
             ],
             'kpis' => $kpis,
             'chart' => $chart,
@@ -119,8 +134,8 @@ class AdminAnalyticsService
             'regions' => $regions,
             'funnel' => $funnel,
             'financial' => $financial,
-            'generated_at' => now()->timezone('Asia/Colombo')->format('M j, Y · H:i'),
-            'generated_date' => now()->toDateString(),
+            'generated_at' => $this->reportingNow()->format('M j, Y · H:i'),
+            'generated_date' => $this->reportingNow()->toDateString(),
         ];
     }
 
@@ -136,6 +151,19 @@ class AdminAnalyticsService
         $normalized = SriLankanRegions::normalizeProvince($raw);
 
         return $normalized ?? 'all';
+    }
+
+    private function normalizeDistrict(?string $raw, string $province): ?string
+    {
+        $district = SriLankanRegions::normalizeDistrict($raw);
+
+        if ($district === null || $province === 'all') {
+            return null;
+        }
+
+        return (SriLankanRegions::DISTRICT_TO_PROVINCE[$district] ?? null) === $province
+            ? $district
+            : null;
     }
 
     private function normalizeSort(?string $raw): string
@@ -156,7 +184,7 @@ class AdminAnalyticsService
     private function periodOptions(): array
     {
         $options = self::PERIOD_OPTIONS;
-        $options['year'] = 'Current Year ('.now()->year.')';
+        $options['year'] = 'Current Year ('.$this->reportingNow()->year.')';
 
         return $options;
     }
@@ -172,8 +200,13 @@ class AdminAnalyticsService
     private function periodLabel(string $period): string
     {
         return $period === 'year'
-            ? 'Current Year ('.now()->year.')'
+            ? 'Current Year ('.$this->reportingNow()->year.')'
             : self::PERIOD_OPTIONS[$period];
+    }
+
+    private function reportingNow(): Carbon
+    {
+        return now()->timezone(self::REPORT_TIMEZONE);
     }
 
     /**
@@ -182,7 +215,7 @@ class AdminAnalyticsService
      *
      * @return array<string, string>
      */
-    private function queryParams(string $period, string $province, string $sort, string $dir, bool $includeSort): array
+    private function queryParams(string $period, string $province, string $sort, string $dir, bool $includeSort, ?string $district = null): array
     {
         $params = [];
 
@@ -204,34 +237,42 @@ class AdminAnalyticsService
             }
         }
 
+        if ($district !== null) {
+            $params['district'] = $district;
+        }
+
         return $params;
     }
 
     /**
+     * Calendar period boundaries are calculated in Asia/Colombo and converted
+     * back to the app storage timezone (UTC) before querying timestamps.
+     *
      * @return array{0: ?Carbon, 1: ?Carbon, 2: ?Carbon, 3: ?Carbon}
      */
     private function periodBounds(string $period): array
     {
-        $now = now();
+        $now = $this->reportingNow();
+        $utc = static fn (Carbon $date): Carbon => $date->copy()->timezone(config('app.timezone', 'UTC'));
 
         return match ($period) {
             '30d' => [
-                $now->copy()->subDays(29)->startOfDay(),
-                $now->copy()->endOfDay(),
-                $now->copy()->subDays(59)->startOfDay(),
-                $now->copy()->subDays(30)->endOfDay(),
+                $utc($now->copy()->subDays(29)->startOfDay()),
+                $utc($now->copy()->endOfDay()),
+                $utc($now->copy()->subDays(59)->startOfDay()),
+                $utc($now->copy()->subDays(30)->endOfDay()),
             ],
             '90d' => [
-                $now->copy()->subDays(89)->startOfDay(),
-                $now->copy()->endOfDay(),
-                $now->copy()->subDays(179)->startOfDay(),
-                $now->copy()->subDays(90)->endOfDay(),
+                $utc($now->copy()->subDays(89)->startOfDay()),
+                $utc($now->copy()->endOfDay()),
+                $utc($now->copy()->subDays(179)->startOfDay()),
+                $utc($now->copy()->subDays(90)->endOfDay()),
             ],
             'year' => [
-                $now->copy()->startOfYear(),
-                $now->copy()->endOfDay(),
-                $now->copy()->subYear()->startOfYear(),
-                $now->copy()->subYear()->endOfYear(),
+                $utc($now->copy()->startOfYear()),
+                $utc($now->copy()->endOfDay()),
+                $utc($now->copy()->subYearNoOverflow()->startOfYear()),
+                $utc($now->copy()->subYearNoOverflow()->endOfDay()),
             ],
             default => [null, null, null, null],
         };
@@ -265,10 +306,33 @@ class AdminAnalyticsService
     }
 
     /**
-     * Eager, non-cancelled/rejected bookings joined to their vendor so vendor
-     * location (province) and category groupings stay authoritative.
+     * Apply province or district scope to a query joined to `vendors`.
+     * District always takes precedence and already implies its province.
      */
-    private function bookingQuery(string $province, ?Carbon $start, ?Carbon $end, bool $includeClosed): Builder
+    private function applyRegionFilter(Builder $query, string $province, ?string $district, string $locationColumn = 'vendors.location'): void
+    {
+        if ($district !== null) {
+            $query->whereRaw(
+                SriLankanRegions::districtCaseSql($locationColumn).' = ?',
+                [$district],
+            );
+
+            return;
+        }
+
+        if ($province !== 'all') {
+            $query->whereRaw(
+                SriLankanRegions::provinceCaseSql($locationColumn).' = ?',
+                [$province],
+            );
+        }
+    }
+
+    /**
+     * Eager, non-cancelled/rejected bookings joined to their vendor so vendor
+     * location (province/district) and category groupings stay authoritative.
+     */
+    private function bookingQuery(string $province, ?Carbon $start, ?Carbon $end, bool $includeClosed, ?string $district = null): Builder
     {
         $query = Booking::query()
             ->join('vendors', 'vendors.id', '=', 'bookings.vendor_id');
@@ -293,17 +357,12 @@ class AdminAnalyticsService
             $query->whereBetween('bookings.created_at', [$start, $end]);
         }
 
-        if ($province !== 'all') {
-            $query->whereRaw(
-                SriLankanRegions::provinceCaseSql('vendors.location').' = ?',
-                [$province],
-            );
-        }
+        $this->applyRegionFilter($query, $province, $district);
 
         return $query;
     }
 
-    private function paymentQuery(string $province, ?Carbon $start, ?Carbon $end): Builder
+    private function paymentQuery(string $province, ?Carbon $start, ?Carbon $end, ?string $district = null): Builder
     {
         $query = BookingPayment::query()
             ->join('bookings', 'bookings.id', '=', 'booking_payments.booking_id')
@@ -316,22 +375,17 @@ class AdminAnalyticsService
             $query->whereBetween('booking_payments.paid_at', [$start, $end]);
         }
 
-        if ($province !== 'all') {
-            $query->whereRaw(
-                SriLankanRegions::provinceCaseSql('vendors.location').' = ?',
-                [$province],
-            );
-        }
+        $this->applyRegionFilter($query, $province, $district);
 
         return $query;
     }
 
     /**
      * Recorded deposit payments attached to active (non-cancelled, non-rejected)
-     * bookings created in the selected period/province. Used for deposit coverage
+     * bookings created in the selected period/region. Used for deposit coverage
      * so cancelled/rejected booking payments are never compared with active value.
      */
-    private function activeDepositQuery(string $province, ?Carbon $start, ?Carbon $end): Builder
+    private function activeDepositQuery(string $province, ?Carbon $start, ?Carbon $end, ?string $district = null): Builder
     {
         $query = BookingPayment::query()
             ->join('bookings', 'bookings.id', '=', 'booking_payments.booking_id')
@@ -347,17 +401,12 @@ class AdminAnalyticsService
             $query->whereBetween('bookings.created_at', [$start, $end]);
         }
 
-        if ($province !== 'all') {
-            $query->whereRaw(
-                SriLankanRegions::provinceCaseSql('vendors.location').' = ?',
-                [$province],
-            );
-        }
+        $this->applyRegionFilter($query, $province, $district);
 
         return $query;
     }
 
-    private function payoutQuery(string $province, ?Carbon $start, ?Carbon $end): Builder
+    private function payoutQuery(string $province, ?Carbon $start, ?Carbon $end, ?string $district = null): Builder
     {
         $query = VendorPayout::query()
             ->join('vendors', 'vendors.id', '=', 'vendor_payouts.vendor_id');
@@ -369,17 +418,12 @@ class AdminAnalyticsService
             );
         }
 
-        if ($province !== 'all') {
-            $query->whereRaw(
-                SriLankanRegions::provinceCaseSql('vendors.location').' = ?',
-                [$province],
-            );
-        }
+        $this->applyRegionFilter($query, $province, $district);
 
         return $query;
     }
 
-    private function inquiryQuery(string $province, ?Carbon $start, ?Carbon $end): Builder
+    private function inquiryQuery(string $province, ?Carbon $start, ?Carbon $end, ?string $district = null): Builder
     {
         $query = VendorInquiry::query()
             ->join('vendors', 'vendors.id', '=', 'vendor_inquiries.vendor_id');
@@ -388,25 +432,20 @@ class AdminAnalyticsService
             $query->whereBetween('vendor_inquiries.created_at', [$start, $end]);
         }
 
-        if ($province !== 'all') {
-            $query->whereRaw(
-                SriLankanRegions::provinceCaseSql('vendors.location').' = ?',
-                [$province],
-            );
-        }
+        $this->applyRegionFilter($query, $province, $district);
 
         return $query;
     }
 
     /**
-     * Aggregate monetary and workflow metrics for one period + province scope.
+     * Aggregate monetary and workflow metrics for one period + region scope.
      *
      * @return array<string, int|float|null>
      */
-    private function scopeMetrics(string $province, ?Carbon $start, ?Carbon $end): array
+    private function scopeMetrics(string $province, ?string $district, ?Carbon $start, ?Carbon $end): array
     {
-        $activeQuery = $this->bookingQuery($province, $start, $end, false);
-        $allStatusQuery = $this->bookingQuery($province, $start, $end, true);
+        $activeQuery = $this->bookingQuery($province, $start, $end, false, $district);
+        $allStatusQuery = $this->bookingQuery($province, $start, $end, true, $district);
 
         $activeCount = (int) (clone $activeQuery)->count('bookings.id');
         $bookingValue = (float) (clone $activeQuery)->sum('bookings.total_amount');
@@ -436,15 +475,15 @@ class AdminAnalyticsService
             ])
             ->count('bookings.id');
 
-        $depositsQuery = $this->paymentQuery($province, $start, $end);
+        $depositsQuery = $this->paymentQuery($province, $start, $end, $district);
         $recordedDeposits = (float) (clone $depositsQuery)->sum('booking_payments.amount');
         $paymentsCount = (int) (clone $depositsQuery)->count('booking_payments.id');
 
-        $activeDepositsQuery = $this->activeDepositQuery($province, $start, $end);
+        $activeDepositsQuery = $this->activeDepositQuery($province, $start, $end, $district);
         $activeRecordedDeposits = (float) (clone $activeDepositsQuery)->sum('booking_payments.amount');
         $activePaymentsCount = (int) (clone $activeDepositsQuery)->count('booking_payments.id');
 
-        $payoutQuery = $this->payoutQuery($province, $start, $end);
+        $payoutQuery = $this->payoutQuery($province, $start, $end, $district);
         $payoutsGross = (float) (clone $payoutQuery)->sum('vendor_payouts.gross_amount');
         $platformFees = (float) (clone $payoutQuery)->sum('vendor_payouts.platform_fee');
         $payoutsNet = (float) (clone $payoutQuery)->sum('vendor_payouts.net_amount');
@@ -493,6 +532,7 @@ class AdminAnalyticsService
         string $period,
         string $periodLabel,
         string $province,
+        ?string $district,
         array $coupleStats,
         array $current,
         array $previous,
@@ -526,7 +566,9 @@ class AdminAnalyticsService
         $payoutsGross = (float) $current['payouts_gross'];
         $rate = $current['booking_rate'];
 
-        $scopeNote = $province === 'all' ? '' : ' in '.$this->provinceLabel($province);
+        $scopeNote = $district !== null
+            ? ' in '.(SriLankanRegions::DISTRICTS[$district] ?? $this->provinceLabel($province))
+            : ($province === 'all' ? '' : ' in '.$this->provinceLabel($province));
 
         return [
             [
@@ -618,17 +660,20 @@ class AdminAnalyticsService
      *
      * @return array<string, mixed>
      */
-    private function buildChart(string $period, string $province): array
+    private function buildChart(string $period, string $province, ?string $district = null): array
     {
-        $end = now()->startOfMonth();
+        $reportingNow = $this->reportingNow();
+        $utc = static fn (Carbon $date): Carbon => $date->copy()->timezone(config('app.timezone', 'UTC'));
+
+        $end = $reportingNow->copy()->startOfMonth();
         $start = match ($period) {
-            'year' => now()->startOfYear()->startOfMonth(),
+            'year' => $reportingNow->copy()->startOfYear()->startOfMonth(),
             '30d', '90d' => $end->copy()->subMonths(5)->startOfMonth(),
             default => $end->copy()->subMonths(11)->startOfMonth(),
         };
 
-        $windowStart = $start->copy()->startOfDay();
-        $windowEnd = $end->copy()->endOfMonth();
+        $windowStart = $utc($start->copy()->startOfDay());
+        $windowEnd = $utc($end->copy()->endOfMonth());
 
         $months = [];
         $cursor = $start->copy();
@@ -646,33 +691,32 @@ class AdminAnalyticsService
         $payoutSeries = array_fill_keys(array_keys($months), 0.0);
         $depositSeries = array_fill_keys(array_keys($months), 0.0);
 
-        $bookingRows = $this->bookingQuery($province, $windowStart, $windowEnd, false)
-            ->whereBetween('bookings.created_at', [$windowStart, $windowEnd])
+        $bookingRows = $this->bookingQuery($province, $windowStart, $windowEnd, false, $district)
             ->get(['bookings.created_at', 'bookings.total_amount']);
 
         foreach ($bookingRows as $row) {
-            $key = Carbon::parse($row->created_at)->format('Y-m');
+            $key = Carbon::parse($row->created_at)->timezone(self::REPORT_TIMEZONE)->format('Y-m');
             if (array_key_exists($key, $bookingSeries)) {
                 $bookingSeries[$key] += (float) $row->total_amount;
             }
         }
 
-        $payoutRows = $this->payoutQuery($province, $windowStart, $windowEnd)
+        $payoutRows = $this->payoutQuery($province, $windowStart, $windowEnd, $district)
             ->selectRaw('COALESCE(vendor_payouts.transferred_at, vendor_payouts.created_at) as payout_date, vendor_payouts.gross_amount')
             ->get();
 
         foreach ($payoutRows as $row) {
-            $key = Carbon::parse($row->payout_date)->format('Y-m');
+            $key = Carbon::parse($row->payout_date)->timezone(self::REPORT_TIMEZONE)->format('Y-m');
             if (array_key_exists($key, $payoutSeries)) {
                 $payoutSeries[$key] += (float) $row->gross_amount;
             }
         }
 
-        $depositRows = $this->paymentQuery($province, $windowStart, $windowEnd)
+        $depositRows = $this->paymentQuery($province, $windowStart, $windowEnd, $district)
             ->get(['booking_payments.paid_at', 'booking_payments.amount']);
 
         foreach ($depositRows as $row) {
-            $key = Carbon::parse($row->paid_at)->format('Y-m');
+            $key = Carbon::parse($row->paid_at)->timezone(self::REPORT_TIMEZONE)->format('Y-m');
             if (array_key_exists($key, $depositSeries)) {
                 $depositSeries[$key] += (float) $row->amount;
             }
@@ -701,12 +745,21 @@ class AdminAnalyticsService
             'deposits' => array_sum($depositSeries),
             'payouts' => array_sum($payoutSeries),
             'booking_value' => array_sum($bookingSeries),
-            'fees' => (float) $this->payoutQuery($province, $windowStart, $windowEnd)->sum('vendor_payouts.platform_fee'),
+            'fees' => (float) $this->payoutQuery($province, $windowStart, $windowEnd, $district)->sum('vendor_payouts.platform_fee'),
         ];
+
+        $isIndependentWindow = in_array($period, ['30d', '90d'], true);
+        $windowBadge = match ($period) {
+            'year' => 'Current Year Trend',
+            '30d', '90d' => 'Independent 6-Month Trend',
+            default => '12-Month Trend',
+        };
 
         return [
             'has_data' => $hasData,
             'window_label' => $start->format('M Y').' – '.$end->format('M Y'),
+            'window_badge' => $windowBadge,
+            'is_independent_window' => $isIndependentWindow,
             'is_current_year' => $period === 'year',
             'months' => array_values($months),
             'series' => [
@@ -746,7 +799,7 @@ class AdminAnalyticsService
     /**
      * @return array<string, mixed>
      */
-    private function buildUpcomingEvent(string $province): ?array
+    private function buildUpcomingEvent(string $province, ?string $district = null): ?array
     {
         $query = Booking::query()
             ->join('vendors', 'vendors.id', '=', 'bookings.vendor_id')
@@ -754,14 +807,9 @@ class AdminAnalyticsService
                 Booking::STATUS_CANCELLED,
                 Booking::STATUS_REJECTED,
             ])
-            ->whereDate('bookings.event_date', '>=', now()->toDateString());
+            ->whereDate('bookings.event_date', '>=', $this->reportingNow()->toDateString());
 
-        if ($province !== 'all') {
-            $query->whereRaw(
-                SriLankanRegions::provinceCaseSql('vendors.location').' = ?',
-                [$province],
-            );
-        }
+        $this->applyRegionFilter($query, $province, $district);
 
         $row = (clone $query)
             ->selectRaw('bookings.event_date as event_date, COUNT(bookings.id) as booking_count, SUM(bookings.total_amount) as total_value')
@@ -825,6 +873,7 @@ class AdminAnalyticsService
      */
     private function buildMatrix(
         string $province,
+        ?string $district,
         string $period,
         ?Carbon $periodStart,
         ?Carbon $periodEnd,
@@ -851,7 +900,7 @@ class AdminAnalyticsService
             return $normalized;
         };
 
-        $bookingRows = $this->bookingQuery($province, $periodStart, $periodEnd, false)
+        $bookingRows = $this->bookingQuery($province, $periodStart, $periodEnd, false, $district)
             ->selectRaw('bookings.vendor_category_snapshot as category_label, SUM(bookings.total_amount) as total_value, COUNT(bookings.id) as booking_count')
             ->groupBy('bookings.vendor_category_snapshot')
             ->get();
@@ -879,7 +928,7 @@ class AdminAnalyticsService
 
         $previousValueBySlug = [];
         if ($period !== 'all' && $previousStart !== null && $previousEnd !== null) {
-            $previousRows = $this->bookingQuery($province, $previousStart, $previousEnd, false)
+            $previousRows = $this->bookingQuery($province, $previousStart, $previousEnd, false, $district)
                 ->selectRaw('bookings.vendor_category_snapshot as category_label, SUM(bookings.total_amount) as total_value')
                 ->groupBy('bookings.vendor_category_snapshot')
                 ->get();
@@ -894,7 +943,7 @@ class AdminAnalyticsService
             }
         }
 
-        $payoutRows = $this->payoutQuery($province, $periodStart, $periodEnd)
+        $payoutRows = $this->payoutQuery($province, $periodStart, $periodEnd, $district)
             ->selectRaw('vendors.category as vendor_category, SUM(vendor_payouts.platform_fee) as fee_total')
             ->groupBy('vendors.category')
             ->get();
@@ -909,16 +958,14 @@ class AdminAnalyticsService
             $feesBySlug[$slug] = ($feesBySlug[$slug] ?? 0.0) + (float) $row->fee_total;
         }
 
-        if ($province === 'all') {
+        if ($province === 'all' && $district === null) {
             $vendorCounts = VendorCategory::vendorCountsByCanonicalSlug(true);
         } else {
             $vendorCounts = [];
-            $scopedVendorRows = Vendor::query()
-                ->approved()
-                ->whereRaw(
-                    SriLankanRegions::provinceCaseSql('vendors.location').' = ?',
-                    [$province],
-                )
+            $scopedVendorQuery = Vendor::query()->approved();
+            $this->applyRegionFilter($scopedVendorQuery, $province, $district, 'vendors.location');
+
+            $scopedVendorRows = $scopedVendorQuery
                 ->selectRaw('vendors.category as vendor_category, COUNT(*) as total')
                 ->groupBy('vendors.category')
                 ->pluck('total', 'vendor_category');
@@ -1044,7 +1091,7 @@ class AdminAnalyticsService
             'count' => count($rows),
             'total_value_label' => $this->formatLkr($totalBookingValue),
             'growth_available' => $period !== 'all',
-            'sort_links' => $this->matrixSortLinks($period, $province, $sort, $dir),
+            'sort_links' => $this->matrixSortLinks($period, $province, $sort, $dir, $district),
             'sort' => $sort,
             'dir' => $dir,
         ];
@@ -1065,13 +1112,13 @@ class AdminAnalyticsService
     /**
      * @return array<string, string>
      */
-    private function matrixSortLinks(string $period, string $province, string $sort, string $dir): array
+    private function matrixSortLinks(string $period, string $province, string $sort, string $dir, ?string $district = null): array
     {
         $links = [];
 
         foreach (array_keys(self::MATRIX_SORTS) as $key) {
             $nextDir = ($sort === $key && $dir === 'desc') ? 'asc' : 'desc';
-            $params = $this->queryParams($period, $province, $key, $nextDir, true);
+            $params = $this->queryParams($period, $province, $key, $nextDir, true, $district);
             $links[$key] = route('admin.analytics', $params);
         }
 
@@ -1166,19 +1213,27 @@ class AdminAnalyticsService
      *
      * @return array<string, mixed>
      */
-    private function buildRegions(string $province, Builder $activeBookingQuery, float $totalBookingValue): array
-    {
-        $locationRows = (clone $activeBookingQuery)
+    private function buildRegions(
+        string $province,
+        ?string $district,
+        string $period,
+        string $sort,
+        string $dir,
+        Builder $regionBookingQuery,
+    ): array {
+        $locationRows = (clone $regionBookingQuery)
             ->selectRaw('vendors.location as location_key, COUNT(bookings.id) as booking_count, SUM(bookings.total_amount) as total_value')
             ->groupBy('vendors.location')
             ->get();
 
+        $regionTotalBookingValue = (float) $locationRows->sum('total_value');
+
         $buckets = [];
         foreach ($locationRows as $row) {
             $rawLocation = trim((string) ($row->location_key ?? ''));
-            $district = SriLankanRegions::normalizeDistrict($rawLocation);
-            $provinceKey = $district !== null
-                ? (SriLankanRegions::DISTRICT_TO_PROVINCE[$district] ?? null)
+            $normDistrict = SriLankanRegions::normalizeDistrict($rawLocation);
+            $provinceKey = $normDistrict !== null
+                ? (SriLankanRegions::DISTRICT_TO_PROVINCE[$normDistrict] ?? null)
                 : null;
 
             if ($province === 'all') {
@@ -1196,21 +1251,21 @@ class AdminAnalyticsService
                         'count' => 0,
                     ];
                 }
-                if ($district !== null) {
-                    $buckets[$key]['districts'][$district] = SriLankanRegions::DISTRICTS[$district] ?? $district;
+                if ($normDistrict !== null) {
+                    $buckets[$key]['districts'][$normDistrict] = SriLankanRegions::DISTRICTS[$normDistrict] ?? $normDistrict;
                 }
                 $buckets[$key]['value'] += (float) $row->total_value;
                 $buckets[$key]['count'] += (int) $row->booking_count;
             } else {
-                if ($district === null) {
+                if ($normDistrict === null) {
                     continue;
                 }
-                $key = $district;
+                $key = $normDistrict;
                 if (! isset($buckets[$key])) {
                     $buckets[$key] = [
                         'key' => $key,
                         'area' => SriLankanRegions::PROVINCES[$province] ?? 'Province',
-                        'districts' => [$district => SriLankanRegions::DISTRICTS[$district] ?? $district],
+                        'districts' => [$normDistrict => SriLankanRegions::DISTRICTS[$normDistrict] ?? $normDistrict],
                         'value' => 0.0,
                         'count' => 0,
                     ];
@@ -1233,8 +1288,8 @@ class AdminAnalyticsService
             ));
 
         foreach ($approvedVendorLocations as $rawLocation) {
-            $district = SriLankanRegions::normalizeDistrict((string) $rawLocation);
-            if ($district === null) {
+            $normDistrict = SriLankanRegions::normalizeDistrict((string) $rawLocation);
+            if ($normDistrict === null) {
                 $unassignedVendorCount++;
                 if ($province === 'all') {
                     $vendorCountsByProvince['unassigned'] = ($vendorCountsByProvince['unassigned'] ?? 0) + 1;
@@ -1243,13 +1298,13 @@ class AdminAnalyticsService
                 continue;
             }
 
-            $regionProvince = SriLankanRegions::DISTRICT_TO_PROVINCE[$district] ?? null;
+            $regionProvince = SriLankanRegions::DISTRICT_TO_PROVINCE[$normDistrict] ?? null;
             if ($province !== 'all' && $regionProvince !== $province) {
                 continue;
             }
 
-            $districtCoverage[$district] = true;
-            $vendorCountsByDistrict[$district] = ($vendorCountsByDistrict[$district] ?? 0) + 1;
+            $districtCoverage[$normDistrict] = true;
+            $vendorCountsByDistrict[$normDistrict] = ($vendorCountsByDistrict[$normDistrict] ?? 0) + 1;
             if ($regionProvince !== null) {
                 $vendorCountsByProvince[$regionProvince] = ($vendorCountsByProvince[$regionProvince] ?? 0) + 1;
             }
@@ -1274,22 +1329,33 @@ class AdminAnalyticsService
                 $name = $districtNames[0] ?? $bucket['key'];
             }
 
-            $share = $totalBookingValue > 0.0 ? round(($value / $totalBookingValue) * 100, 1) : 0.0;
+            $share = $regionTotalBookingValue > 0.0 ? round(($value / $regionTotalBookingValue) * 100, 1) : 0.0;
             $vendorDescription = $bucket['key'] === 'unassigned'
                 ? number_format($vendorCount).' approved vendor'.($vendorCount === 1 ? '' : 's').' with islandwide or untagged locations'
                 : number_format($vendorCount).' approved vendor'.($vendorCount === 1 ? '' : 's').' based here';
+
+            $isSelected = $province !== 'all' && $district === $bucket['key'];
+            $href = null;
+            if ($province === 'all' && $bucket['key'] !== 'unassigned') {
+                $href = route('admin.analytics', $this->queryParams($period, $bucket['key'], $sort, $dir, true, null));
+            } elseif ($province !== 'all') {
+                $nextDistrict = $isSelected ? null : $bucket['key'];
+                $href = route('admin.analytics', $this->queryParams($period, $province, $sort, $dir, true, $nextDistrict));
+            }
 
             $cards[] = [
                 'key' => $bucket['key'],
                 'area' => $bucket['area'],
                 'name' => $name,
-                'tag' => count($cards) === 0 ? 'Highest Booking Value' : 'Active Region',
+                'tag' => 'Active Region',
                 'value' => $value,
                 'gmv_label' => $this->formatLkrCompact($value),
                 'bookings_label' => number_format($count).' booking'.($count === 1 ? '' : 's'),
                 'description' => number_format($share, 1).'% of booking value · '.$vendorDescription,
                 'avg_label' => 'Avg Booking: '.($count > 0 ? $this->formatLkrCompact($value / $count) : '—'),
                 'share_pct' => $share,
+                'href' => $href,
+                'is_selected' => $isSelected,
             ];
         }
 
@@ -1301,9 +1367,15 @@ class AdminAnalyticsService
             return strcasecmp($a['name'], $b['name']);
         });
 
-        $cards = array_slice($cards, 0, 4);
+        $initialLimit = 4;
+        $selectedIndex = null;
         foreach ($cards as $index => &$card) {
-            $card['tag'] = $index === 0 ? 'Highest Booking Value' : 'Active Region';
+            if ($card['is_selected']) {
+                $selectedIndex = $index;
+            }
+            $card['tag'] = $card['is_selected']
+                ? 'Selected District'
+                : ($index === 0 ? 'Highest Booking Value' : 'Active Region');
             $card['tag_classes'] = match ($index % 3) {
                 0 => 'bg-wine-dark text-white',
                 1 => 'bg-[#735a22] text-white',
@@ -1322,8 +1394,20 @@ class AdminAnalyticsService
             ? $approvedVendorLocations->count()
             : array_sum($vendorCountsByDistrict);
 
+        $totalCount = count($cards);
+
         return [
             'cards' => $cards,
+            'initial_limit' => $initialLimit,
+            'total_count' => $totalCount,
+            'has_more' => $totalCount > $initialLimit,
+            'hidden_count' => max(0, $totalCount - $initialLimit),
+            'default_expanded' => $selectedIndex !== null && $selectedIndex >= $initialLimit,
+            'selected_district' => $district,
+            'selected_label' => $district !== null ? (SriLankanRegions::DISTRICTS[$district] ?? null) : null,
+            'clear_href' => $district !== null
+                ? route('admin.analytics', $this->queryParams($period, $province, $sort, $dir, true, null))
+                : null,
             'mode' => $province === 'all' ? 'province' : 'district',
             'coverage' => [
                 'district_count' => count($districtCoverage),
@@ -1340,6 +1424,7 @@ class AdminAnalyticsService
      */
     private function buildFunnel(
         string $province,
+        ?string $district,
         ?Carbon $periodStart,
         ?Carbon $periodEnd,
         string $periodLabel,
@@ -1347,7 +1432,7 @@ class AdminAnalyticsService
         Builder $inquiryQuery,
     ): array {
         $inquiryCount = (int) (clone $inquiryQuery)->count('vendor_inquiries.id');
-        $allBookingsQuery = $this->bookingQuery($province, $periodStart, $periodEnd, true);
+        $allBookingsQuery = $this->bookingQuery($province, $periodStart, $periodEnd, true, $district);
         $requests = (int) (clone $allBookingsQuery)->count('bookings.id');
         $deposits = (int) (clone $allBookingsQuery)
             ->whereIn('bookings.status', [Booking::STATUS_DEPOSIT_PAID, Booking::STATUS_CONFIRMED])
@@ -1414,11 +1499,15 @@ class AdminAnalyticsService
             ? 'No stage-to-stage decrease in this selection.'
             : 'Largest step-down: '.$largestDrop['label'].' (−'.number_format($largestDrop['count']).').';
 
+        $scopeLabel = $district !== null
+            ? (SriLankanRegions::DISTRICTS[$district] ?? $this->provinceLabel($province))
+            : $this->provinceLabel($province);
+
         return [
             'period_label' => $periodLabel,
             'subtitle' => $province === 'all'
                 ? 'Independent stage record counts across all provinces; stage changes compare aggregate totals, not a deduplicated cohort.'
-                : 'Vendor inquiry-to-confirmation record counts for '.$this->provinceLabel($province).'. Couple registration is platform-wide and appears in the KPI cards above.',
+                : 'Vendor inquiry-to-confirmation record counts for '.$scopeLabel.'. Couple registration is platform-wide and appears in the KPI cards above.',
             'stages' => $stages,
             'drop_summary' => $dropSummary,
             'bars_note' => 'Bars scale to the largest stage count. Stages are independent records in scope.',

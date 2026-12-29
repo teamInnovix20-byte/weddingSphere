@@ -244,7 +244,7 @@ class AdminAnalyticsTest extends TestCase
         return $keyed;
     }
 
-    public function test_analytics_enforces_admin_authorization_and_remains_excluded_from_async_contract(): void
+    public function test_analytics_enforces_admin_authorization_and_uses_shared_async_contract(): void
     {
         $this->get(route('admin.analytics'))->assertRedirect(route('login'));
         $this->get(route('admin.analytics.export'))->assertRedirect(route('login'));
@@ -267,7 +267,9 @@ class AdminAnalyticsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.analytics'))
             ->assertOk()
-            ->assertDontSee('data-admin-async', false);
+            ->assertSee('data-admin-async', false)
+            ->assertSee('data-async-form', false)
+            ->assertDontSee('CSV export includes the filtered category matrix.');
 
         $this->actingAs($admin)
             ->get(route('admin.analytics.export'))
@@ -295,7 +297,8 @@ class AdminAnalyticsTest extends TestCase
         $response->assertSee('No active bookings matched the selected period and province.');
         $response->assertSee('Coverage: 0 of 25 districts represented by approved vendor locations (0 approved vendors)');
         $response->assertSee('Calculated from recorded platform tables on request');
-        $response->assertDontSee('data-admin-async', false);
+        $response->assertSee('data-admin-async', false);
+        $response->assertDontSee('CSV export includes the filtered category matrix.');
 
         foreach ([
             'LKR 162.8M',
@@ -753,6 +756,89 @@ class AdminAnalyticsTest extends TestCase
         $this->assertSame('western', $log->metadata['province']);
         $this->assertSame('gmv', $log->metadata['sort']);
         $this->assertSame('desc', $log->metadata['dir']);
+        $this->assertNull($log->metadata['district']);
         $this->assertSame($admin->id, $log->actor_id);
+    }
+
+    public function test_regions_expand_beyond_four_and_support_clickable_district_filtering(): void
+    {
+        $admin = $this->createAdmin();
+        $couple = $this->createCouple();
+
+        // Five distinct provinces -> all 5 cards returned, 4 shown initially with toggle button.
+        foreach (['colombo', 'kandy', 'galle', 'jaffna', 'badulla'] as $index => $loc) {
+            $vendor = $this->createVendor('photography', $loc, 100000 + ($index * 10000));
+            $this->createBooking($couple, $vendor, [
+                'total_amount' => 100000 + ($index * 50000),
+                'status' => Booking::STATUS_CONFIRMED,
+                'payment_status' => Booking::PAYMENT_DEPOSIT_PAID,
+                'created_at' => Carbon::parse('2026-12-10 10:00:00'),
+            ]);
+        }
+
+        // Extra district inside Western Province so district filtering can be verified.
+        $gampaha = $this->createVendor('catering', 'gampaha', 120000);
+        $this->createBooking($couple, $gampaha, [
+            'total_amount' => 80000,
+            'status' => Booking::STATUS_DEPOSIT_PAID,
+            'payment_status' => Booking::PAYMENT_DEPOSIT_PAID,
+            'created_at' => Carbon::parse('2026-12-11 10:00:00'),
+        ]);
+
+        $allRegionsRes = $this->actingAs($admin)->get(route('admin.analytics', ['period' => '30d']))->assertOk();
+        $this->assertCount(5, $allRegionsRes->viewData('regions')['cards']);
+        $this->assertTrue($allRegionsRes->viewData('regions')['has_more']);
+        $allRegionsRes->assertSee('View All Regions (5)');
+        $allRegionsRes->assertSee('data-regions-toggle', false);
+        $allRegionsRes->assertSee('Independent 6-Month Trend');
+
+        // Clicking Western Province card -> filters to Western and shows Colombo + Gampaha district cards.
+        $westernRes = $this->actingAs($admin)->get(route('admin.analytics', ['period' => '30d', 'province' => 'western']))->assertOk();
+        $this->assertSame('district', $westernRes->viewData('regions')['mode']);
+        $this->assertCount(2, $westernRes->viewData('regions')['cards']);
+
+        // Selecting Gampaha district filters KPIs + CSV export + keeps clear-district link.
+        $districtRes = $this->actingAs($admin)->get(route('admin.analytics', [
+            'period' => '30d',
+            'province' => 'western',
+            'district' => 'gampaha',
+        ]))->assertOk();
+        $this->assertSame('gampaha', $districtRes->viewData('filters')['district']);
+        $districtRes->assertSee('District: Gampaha');
+        $districtRes->assertSee('LKR 80K');
+
+        $csvRes = $this->actingAs($admin)->get(route('admin.analytics.export', [
+            'period' => '30d',
+            'province' => 'western',
+            'district' => 'gampaha',
+        ]))->assertOk();
+        $this->assertStringContainsString('weddingsphere-analytics-30d-western-gampaha-', (string) $csvRes->headers->get('Content-Disposition'));
+        $log = AuditLog::query()->where('action', 'analytics.exported')->latest('id')->firstOrFail();
+        $this->assertSame('gampaha', $log->metadata['district']);
+    }
+
+    public function test_upcoming_event_respects_asia_colombo_calendar_date(): void
+    {
+        // 2026-12-29 20:00 UTC is 2026-12-30 01:30 Asia/Colombo.
+        $this->travelTo(Carbon::parse('2026-12-29 20:00:00', 'UTC'));
+        $couple = $this->createCouple();
+        $vendor = $this->createVendor('photography', 'colombo', 100000);
+
+        $this->createBooking($couple, $vendor, [
+            'event_date' => '2026-12-29',
+            'status' => Booking::STATUS_CONFIRMED,
+            'total_amount' => 150000,
+        ]);
+        $this->createBooking($couple, $vendor, [
+            'event_date' => '2026-12-30',
+            'status' => Booking::STATUS_PENDING_APPROVAL,
+            'total_amount' => 220000,
+        ]);
+
+        $data = app(AdminAnalyticsService::class)->build();
+        $this->assertNotNull($data['upcoming']);
+        $this->assertSame('2026-12-30', $data['upcoming']['date_iso']);
+        $this->assertSame(1, $data['upcoming']['booking_count']);
+        $this->assertSame(220000.0, (float) $data['upcoming']['total_value']);
     }
 }

@@ -246,5 +246,9 @@ class PaymentManagementTest extends TestCase
         $audit = AuditLog::query()->where('action', 'payment.ledger_exported')->latest('id')->firstOrFail();
         $this->assertSame('esc', $audit->domain);
         $this->assertTrue(app(AuditLogger::class)->verifyChain()['valid']);
+
+        // Index View Details link renders on one line (whitespace-nowrap).
+        $indexHtml = $this->actingAs($admin)->get(route('admin.payments'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/whitespace-nowrap[^>]*>\s*View Details\s*<\/a>/s', $indexHtml);
     }
 }
