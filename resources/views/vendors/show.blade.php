@@ -423,15 +423,6 @@
                     <span class="block text-[9.5px] font-bold uppercase tracking-[.1em] text-wine-dark/80">Direct Studio Inquiries</span>
                     <h2 class="mt-1 font-serif text-[20px] font-bold leading-snug text-ink">Check Availability &amp; Request Booking</h2>
 
-                    {{-- Starting package strip --}}
-                    <div class="mt-3.5 flex items-center justify-between gap-2 rounded-xl bg-[#fbf3f1] px-3.5 py-2.5">
-                        <span class="text-[11.5px] text-muted">Starting package:</span>
-                        <div class="text-right">
-                            <strong class="block font-serif text-[16px] font-bold text-wine-dark">LKR {{ number_format((float) $vendor->starting_price) }}</strong>
-                            <span class="block text-[9.5px] text-muted">{{ $vendor->island_wide ? 'Island-wide travel quoted' : $vendor->location_label }}</span>
-                        </div>
-                    </div>
-
                     @if (session('inquiry_success'))
                         <div role="status" class="mt-3.5 rounded-lg border border-success-ink/20 bg-success-bg px-3.5 py-2.5 text-[12px] text-success-ink">
                             @if (session('inquiry_reference'))
