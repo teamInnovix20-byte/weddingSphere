@@ -327,7 +327,7 @@ class ReportService
                 'name' => $booking->vendor_name_snapshot,
                 'service' => $vendor?->category_label ?? $booking->vendor_category_snapshot,
                 'date' => ($booking->confirmed_at ?? $booking->event_date)?->format('M d, Y') ?? '—',
-                'url' => \Illuminate\Support\Facades\Route::has('workspace.bookings.review') ? route('workspace.bookings.review') : '#',
+                'url' => \Illuminate\Support\Facades\Route::has('workspace.bookings.review') ? route('workspace.bookings.review', ['ref' => $booking->reference_code]) : '#',
             ];
         }
         $reviewsToWrite = array_values(array_unique($reviewsToWrite, SORT_REGULAR));

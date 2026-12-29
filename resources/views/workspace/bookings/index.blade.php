@@ -13,6 +13,7 @@
         ['key' => 'rejected', 'label' => 'Rejected'],
         ['key' => 'deposit_paid', 'label' => 'Deposit Paid'],
         ['key' => 'confirmed', 'label' => 'Confirmed'],
+        ['key' => 'cancelled', 'label' => 'Cancelled'],
     ];
 @endphp
 
@@ -30,7 +31,7 @@
         </div>
         <div class="flex flex-wrap gap-2.5">
             <x-ws.btn variant="outline" icon="receipt" size="lg" :href="route('workspace.bookings.invoices')">Invoices &amp; History</x-ws.btn>
-            <x-ws.btn variant="primary" icon="plus" size="lg" :href="route('workspace.bookings.request')">New Booking Request</x-ws.btn>
+            <x-ws.btn variant="primary" icon="search" size="lg" :href="route('vendors.explore')">Explore Vendors</x-ws.btn>
         </div>
     </div>
 
@@ -129,8 +130,7 @@
                 {{ $stats['total'] === 0 ? 'You have not submitted any booking requests yet. Pick an approved vendor to get started.' : 'No bookings match your current filter or search.' }}
             </p>
             <div class="mt-5 flex justify-center gap-2.5">
-                <x-ws.btn variant="primary" icon="plus" :href="route('workspace.bookings.request')">New Booking Request</x-ws.btn>
-                <x-ws.btn variant="outline" :href="route('vendors.explore')">Explore Vendors</x-ws.btn>
+                <x-ws.btn variant="primary" icon="search" :href="route('vendors.explore')">Explore Vendors</x-ws.btn>
             </div>
         </x-ws.card>
     @else
@@ -207,6 +207,11 @@
                                     <x-ws.btn variant="primary" size="md" :href="route('workspace.bookings.invoices', ['ref' => $booking->reference_code])">
                                         Invoice
                                     </x-ws.btn>
+                                    @if (in_array($booking->status, ['deposit_paid', 'confirmed'], true) && ! in_array((int) $booking->vendor_id, $reviewedVendorIds ?? [], true))
+                                        <x-ws.btn variant="soft" size="md" icon="star" :href="route('workspace.bookings.review', ['ref' => $booking->reference_code])">
+                                            Write Review
+                                        </x-ws.btn>
+                                    @endif
                                 @endif
                             </div>
                         </div>

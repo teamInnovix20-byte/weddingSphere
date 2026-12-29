@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreWeddingTaskRequest;
+use App\Models\Booking;
 use App\Models\Guest;
 use App\Models\User;
 use App\Models\VendorInquiry;
@@ -12,9 +13,7 @@ use App\Services\ChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class OverviewController extends Controller
@@ -149,7 +148,7 @@ class OverviewController extends Controller
                 ->get();
         }
 
-        // Vendor inquiries (existing table) + optional bookings count if module table exists
+        // Vendor inquiries (guest/legacy requests) + real couple bookings
         $inquiries = VendorInquiry::query()
             ->with('vendor:id,business_name,slug,category,location')
             ->where('user_id', $user->id)
@@ -165,19 +164,28 @@ class OverviewController extends Controller
             'bookings_active' => 0,
         ];
 
-        $recentBookings = collect();
-        if (Schema::hasTable('bookings')) {
-            $vendorStats['bookings_total'] = DB::table('bookings')->where('user_id', $user->id)->count();
-            $vendorStats['bookings_active'] = DB::table('bookings')
-                ->where('user_id', $user->id)
-                ->whereIn('status', ['accepted', 'deposit_paid', 'confirmed'])
-                ->count();
-            $recentBookings = DB::table('bookings')
-                ->where('user_id', $user->id)
-                ->orderByDesc('created_at')
-                ->limit(5)
-                ->get();
-        }
+        $vendorStats['bookings_total'] = Booking::query()->where('user_id', $user->id)->count();
+        $vendorStats['bookings_active'] = Booking::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', [Booking::STATUS_ACCEPTED, Booking::STATUS_DEPOSIT_PAID, Booking::STATUS_CONFIRMED])
+            ->count();
+        $vendorStats['bookings_pending'] = Booking::query()
+            ->where('user_id', $user->id)
+            ->where('status', Booking::STATUS_PENDING_APPROVAL)
+            ->count();
+        $vendorStats['bookings_awaiting_deposit'] = Booking::query()
+            ->where('user_id', $user->id)
+            ->where('status', Booking::STATUS_ACCEPTED)
+            ->where('payment_status', Booking::PAYMENT_UNPAID)
+            ->count();
+
+        $recentBookings = Booking::query()
+            ->where('user_id', $user->id)
+            ->with('depositPayment')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
 
         // Build honest event timeline from real weddings, due tasks, and due expenses
         $timeline = $this->buildTimeline($weddings, $wedding);

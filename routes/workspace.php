@@ -108,14 +108,13 @@ Route::prefix('workspace')->middleware('auth')->name('workspace.')->group(functi
 
     Route::prefix('bookings')->name('bookings.')->group(function () {
         Route::get('/', [BookingController::class, 'index'])->name('index');
-        Route::get('/request', [BookingController::class, 'create'])->name('request');
-        Route::post('/', [BookingController::class, 'store'])->name('store');
         Route::get('/checkout', [BookingController::class, 'checkout'])->name('checkout');
         Route::get('/payment-success', [BookingController::class, 'paymentSuccess'])->name('payment-success');
         Route::get('/invoices', [BookingController::class, 'invoices'])->name('invoices');
         Route::get('/invoices/export', [BookingController::class, 'exportInvoices'])->name('invoices.export');
         Route::get('/invoices/{payment:invoice_number}/print', [BookingController::class, 'printInvoice'])->name('invoices.print');
-        Route::get('/review', [WorkspaceController::class, 'review'])->name('review');
+        Route::get('/review', [BookingController::class, 'review'])->name('review');
+        Route::post('/review', [BookingController::class, 'storeReview'])->name('review.store');
         Route::get('/{booking:reference_code}', [BookingController::class, 'show'])->name('show');
         Route::post('/{booking:reference_code}/deposit', [BookingController::class, 'payDeposit'])->name('deposit.store');
         Route::post('/{booking:reference_code}/dismiss-notice', [BookingController::class, 'dismissNotice'])->name('dismiss-notice');

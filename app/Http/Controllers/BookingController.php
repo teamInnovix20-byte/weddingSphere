@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreBookingRequest;
 use App\Http\Requests\StoreDepositPaymentRequest;
 use App\Models\Booking;
 use App\Models\BookingPayment;
-use App\Models\Vendor;
-use App\Models\VendorPackage;
+use App\Models\VendorReview;
 use App\Services\BookingService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -24,83 +22,10 @@ class BookingController extends Controller
     ) {}
 
     /**
-     * Step 1: Dedicated Booking Request form using real approved vendors and packages.
-     */
-    public function create(Request $request): View
-    {
-        $user = $this->activeUser();
-        abort_unless($user !== null, 403);
-
-        $wedding = $this->activeWedding();
-        $vendors = Vendor::query()
-            ->approved()
-            ->with(['packages' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('price')])
-            ->orderBy('business_name')
-            ->get();
-
-        $selectedVendorId = (int) $request->query('vendor_id', 0);
-        if ($selectedVendorId <= 0 && $request->filled('vendor')) {
-            $selectedVendorId = (int) ($vendors->firstWhere('slug', (string) $request->query('vendor'))?->id ?? 0);
-        }
-
-        return view('workspace.bookings.request', [
-            'user' => $user,
-            'wedding' => $wedding,
-            'vendors' => $vendors,
-            'addons' => array_values(Booking::ADDONS),
-            'selectedVendorId' => $selectedVendorId,
-            'selectedPackageId' => (int) $request->query('package_id', 0),
-            'defaultDate' => $wedding?->wedding_date?->toDateString() ?? '',
-            'defaultVenue' => $wedding?->venue_name ?? '',
-            'defaultGuests' => $wedding?->guest_count_target ?: '',
-        ]);
-    }
-
-    /**
-     * Step 1 submit: Create a booking in pending_approval status (no payment taken).
-     */
-    public function store(StoreBookingRequest $request): RedirectResponse
-    {
-        $user = $this->activeUser();
-        abort_unless($user !== null, 403);
-
-        $validated = $request->validated();
-        $vendor = $request->resolvedVendor();
-        $package = ! empty($validated['vendor_package_id'])
-            ? VendorPackage::query()
-                ->where('vendor_id', $vendor->id)
-                ->where('is_active', true)
-                ->findOrFail((int) $validated['vendor_package_id'])
-            : null;
-
-        try {
-            $booking = $this->bookings->createRequest(
-                $user,
-                $vendor,
-                $package,
-                $this->activeWedding(),
-                $validated,
-            );
-        } catch (DomainException $e) {
-            return back()
-                ->withInput()
-                ->withErrors(['event_date' => $e->getMessage()]);
-        }
-
-        return redirect()
-            ->route('workspace.bookings.index', ['highlight' => $booking->reference_code])
-            ->with('status', 'Booking request '.$booking->reference_code.' sent to '.$vendor->business_name.'. Payment opens only after vendor approval.');
-    }
-
-    /**
      * Step 2: My Bookings list with live KPIs, status tabs, search, sort, and decision notices.
      */
     public function index(Request $request): View|RedirectResponse
     {
-        if ($request->boolean('request')) {
-            return redirect()->route('workspace.bookings.request');
-        }
-
         $user = $this->activeUser();
         abort_unless($user !== null, 403);
 
@@ -168,6 +93,7 @@ class BookingController extends Controller
             'search' => $search,
             'sort' => $sort,
             'highlightRef' => (string) $request->query('highlight', ''),
+            'reviewedVendorIds' => VendorReview::query()->where('user_id', $user->id)->pluck('vendor_id')->all(),
             'notices' => $notices,
             'stats' => [
                 'total' => $allBookings->count(),
@@ -359,6 +285,98 @@ class BookingController extends Controller
             'ref' => $ref,
             'txn' => $txn,
         ]);
+    }
+
+    /**
+     * Verified artisan review for one of the couple's own deposit-paid or
+     * confirmed bookings. Without a valid ?ref= the page lists eligible
+     * bookings instead of rendering a form against sample data.
+     */
+    public function review(Request $request): View
+    {
+        $user = $this->activeUser();
+        abort_unless($user !== null, 403);
+
+        $reviewedVendorIds = VendorReview::query()
+            ->where('user_id', $user->id)
+            ->pluck('vendor_id')
+            ->all();
+
+        $eligibleBookings = Booking::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', [Booking::STATUS_DEPOSIT_PAID, Booking::STATUS_CONFIRMED])
+            ->whereNotIn('vendor_id', $reviewedVendorIds)
+            ->with('vendor:id,slug,business_name,category,location,cover_image_path')
+            ->latest('event_date')
+            ->get();
+
+        $ref = trim((string) $request->query('ref', ''));
+        $booking = $ref !== ''
+            ? $eligibleBookings->firstWhere('reference_code', $ref)
+            : null;
+
+        return view('workspace.bookings.review', [
+            'booking' => $booking,
+            'eligibleBookings' => $eligibleBookings,
+            'refInvalid' => $ref !== '' && $booking === null,
+        ]);
+    }
+
+    /**
+     * Persist a verified review (one per couple per vendor) for an eligible booking.
+     */
+    public function storeReview(Request $request): RedirectResponse
+    {
+        $user = $this->activeUser();
+        abort_unless($user !== null, 403);
+
+        $validated = $request->validate([
+            'reference_code' => ['required', 'string', 'max:32'],
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'title' => ['required', 'string', 'max:180'],
+            'body' => ['required', 'string', 'min:10', 'max:5000'],
+            'certify' => ['accepted'],
+        ], [
+            'certify.accepted' => 'Please certify that this review reflects your genuine experience.',
+        ]);
+
+        $booking = Booking::query()
+            ->where('reference_code', $validated['reference_code'])
+            ->where('user_id', $user->id)
+            ->whereIn('status', [Booking::STATUS_DEPOSIT_PAID, Booking::STATUS_CONFIRMED])
+            ->first();
+
+        if ($booking === null) {
+            return redirect()
+                ->route('workspace.bookings.index')
+                ->withErrors(['booking' => 'That booking is not eligible for a review.']);
+        }
+
+        $alreadyReviewed = VendorReview::query()
+            ->where('user_id', $user->id)
+            ->where('vendor_id', $booking->vendor_id)
+            ->exists();
+
+        if ($alreadyReviewed) {
+            return back()
+                ->withInput()
+                ->withErrors(['booking' => 'You have already reviewed this vendor.']);
+        }
+
+        VendorReview::create([
+            'vendor_id' => $booking->vendor_id,
+            'user_id' => $user->id,
+            'couple_name' => $booking->customer_name ?: $user->name,
+            'event_meta' => trim(($booking->event_date?->format('M j, Y') ?? '').' • '.$booking->venue_name),
+            'title' => trim($validated['title']),
+            'body' => trim($validated['body']),
+            'rating' => (int) $validated['rating'],
+            'is_verified' => true,
+        ]);
+
+        return redirect()
+            ->route('workspace.bookings.index', ['highlight' => $booking->reference_code])
+            ->with('status', 'Review submitted for '.$booking->vendor_name_snapshot.'. Thank you!');
     }
 
     /**
