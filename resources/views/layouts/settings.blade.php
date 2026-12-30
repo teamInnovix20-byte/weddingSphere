@@ -19,7 +19,6 @@
 
 @section('content')
     <div class="pp-embed mx-auto w-full max-w-[1400px]">
-        @include('settings.partials.portal-nav')
         @yield('account')
     </div>
 

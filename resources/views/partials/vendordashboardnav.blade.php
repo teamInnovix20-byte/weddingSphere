@@ -57,7 +57,6 @@
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
         ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.invoices'), 'route' => 'vendor.invoices*'],
-        ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => ['settings.*', 'profile.*']],
     ]);
 @endphp
 
@@ -125,6 +124,8 @@
                 <span class="sidebar-tooltip">{{ $item['name'] }}</span>
             </a>
         @endforeach
+
+        <x-settings.sidebar-group variant="vendor" label="Settings" />
     </nav>
 
     {{-- Bottom Artisan Profile Card (logout now lives in the top-right avatar menu) --}}

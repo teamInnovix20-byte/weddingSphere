@@ -74,8 +74,6 @@
                 ['name' => 'Wishlist', 'icon' => 'heart', 'url' => $link('workspace.wishlist')],
                 ['name' => 'Messages', 'icon' => 'mail', 'url' => $link('workspace.messages')],
                 ['name' => 'Reports', 'icon' => 'file-text', 'url' => $link('workspace.reports.index')],
-                ['name' => 'My Profile', 'icon' => 'user', 'url' => $link('profile.show'), 'route' => 'profile.*'],
-                ['name' => 'Settings', 'icon' => 'settings', 'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
             ];
         @endphp
 
@@ -137,6 +135,8 @@
                 </span>
             </a>
         @endforeach
+
+        <x-settings.sidebar-group variant="couple" label="Settings" />
     </nav>
 
     {{-- Bottom User Profile Card --}}

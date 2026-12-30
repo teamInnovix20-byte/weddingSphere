@@ -28,7 +28,6 @@
         ]],
         ['title' => 'System', 'items' => [
             ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'route' => null],
-            ['label' => 'Account Settings', 'icon' => 'settings', 'route' => 'settings.show', 'params' => 'security', 'match' => ['settings.*', 'profile.*']],
         ]],
     ];
 
@@ -80,6 +79,11 @@
                         </a>
                     </li>
                 @endforeach
+                @if ($group['title'] === 'System')
+                    <li>
+                        <x-settings.sidebar-group variant="admin" label="Account Settings" />
+                    </li>
+                @endif
             </ul>
         @endforeach
     </nav>
