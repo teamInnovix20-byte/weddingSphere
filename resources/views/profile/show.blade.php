@@ -9,10 +9,7 @@
     $bride = $members->firstWhere('role', \App\Models\WeddingMember::ROLE_BRIDE);
     $groom = $members->firstWhere('role', \App\Models\WeddingMember::ROLE_GROOM);
     $deferredServices = [
-        ['icon' => 'message',  'name' => 'WhatsApp',        'note' => 'External messaging integration not connected'],
         ['icon' => 'calendar', 'name' => 'Google Calendar', 'note' => 'Calendar sync not connected yet'],
-        ['icon' => 'wallet',   'name' => 'Apple Wallet',    'note' => 'Digital passes coming later'],
-        ['icon' => 'mail',     'name' => 'Email & SMS',     'note' => 'External delivery not connected yet'],
     ];
     $profileError = $errors->first();
 @endphp
@@ -362,7 +359,7 @@
 
 {{-- ============ Bottom info line ============ --}}
 <div class="pp-bottom">
-    <span><x-pf-icon name="circle-check" :size="13" /> Account ID: <strong>#{{ $user->id }}</strong></span>
+    <span><x-pf-icon name="circle-check" :size="13" /> Profile &amp; Identity</span>
     <span>
         <em style="font-style:normal">Last updated: {{ $user->updated_at?->diffForHumans() ?? 'Just now' }}</em>
         <a href="{{ route('settings.show', 'security') }}">View Activity Log</a>
