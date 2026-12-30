@@ -10,7 +10,6 @@
     $preferences = $preferences ?? \App\Support\NotificationPreferences::defaults();
     $quietOn = (bool) $preferences['quiet_hours']['enabled'];
     $appOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['app'] ?? false));
-    $whatsappOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['whatsapp'] ?? false));
     $sessionCount = isset($sessions) ? count($sessions) : 0;
     $twoFactorOn = isset($security) && $security->hasTwoFactorEnabled();
     $idleMinutes = isset($security) ? (int) $security->idle_timeout_minutes : \App\Models\UserSecuritySetting::DEFAULT_IDLE_TIMEOUT_MINUTES;
@@ -37,7 +36,6 @@
             'chips' => [
                 ['label' => $quietOn ? 'Quiet Hours On' : 'Quiet Hours Off', 'tone' => $quietOn ? 'gray' : 'green', 'icon' => 'clock'],
                 ['label' => $appOn ? 'In-app alerts on' : 'In-app alerts off', 'tone' => $appOn ? 'green' : 'gray', 'icon' => 'bell'],
-                ['label' => $whatsappOn ? 'WhatsApp saved' : 'WhatsApp off', 'tone' => 'gray', 'icon' => 'message'],
                 ['label' => 'Colombo time', 'tone' => 'gold', 'icon' => 'sparkles'],
             ],
             'actions' => [

@@ -94,7 +94,7 @@
 
         {{-- ---------- Login alerts ---------- --}}
         <x-st-card title="Login Alerts" icon="bell" tone="wine"
-                   desc="Preferences are saved now. External email and WhatsApp delivery are not connected yet.">
+                   desc="Preferences are saved now. External email delivery is not connected yet.">
             <div class="st-list">
                 <div class="pp-panel st-row">
                     <span class="st-tile"><x-pf-icon name="mail" :size="16" /></span>
@@ -105,17 +105,6 @@
                     <x-st-toggle name="login_alerts_email" value="1"
                                  label="Email login alerts"
                                  :checked="(bool) $security->login_alerts_email" />
-                </div>
-
-                <div class="pp-panel st-row">
-                    <span class="st-tile"><x-pf-icon name="message" :size="16" /></span>
-                    <div class="st-grow">
-                        <b class="st-strong">WhatsApp alert</b>
-                        <p class="pp-note">Delivery not connected yet</p>
-                    </div>
-                    <x-st-toggle name="login_alerts_whatsapp" value="1"
-                                 label="WhatsApp login alerts"
-                                 :checked="(bool) $security->login_alerts_whatsapp" />
                 </div>
 
                 <div class="pp-panel st-row">
