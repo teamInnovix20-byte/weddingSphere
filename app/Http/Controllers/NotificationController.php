@@ -98,7 +98,7 @@ class NotificationController extends Controller
             'workspace.notifications',
             'workspace.notifications',
             "You're all caught up.",
-            'New guest RSVP replies will show up here.',
+            'New updates will show up here.',
         );
     }
 

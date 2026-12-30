@@ -40,6 +40,20 @@ body.pp-body {
 .pp-body button { font-family: inherit; cursor: pointer; border: 0; }
 .pp-body p, .pp-body h1, .pp-body h2, .pp-body h3 { margin: 0; }
 .pp-body svg { flex-shrink: 0; }
+
+/* Applies the profile/settings base styles inside admin & vendor dashboard shells */
+.pp-embed {
+    color: var(--pp-ink);
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+}
+.pp-embed a { text-decoration: none; }
+.pp-embed button { font-family: inherit; cursor: pointer; border: 0; }
+.pp-embed p, .pp-embed h1, .pp-embed h2, .pp-embed h3 { margin: 0; }
+.pp-embed svg { flex-shrink: 0; }
+
 .pp-serif { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; }
 
 /* ---------- page frame: sidebar + main ---------- */

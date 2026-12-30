@@ -220,14 +220,13 @@ class SecuritySettingsTest extends TestCase
             ],
         ]);
 
-        $expectedCode = '#WS-'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT);
-
         $this->actingAs($user)
             ->get(route('settings.show', 'security'))
             ->assertOk()
             ->assertSee('Shenali &amp; Dinuka', false)
             ->assertSee('Two-step off')
-            ->assertSee($expectedCode)
+            ->assertSee('Settings for your account')
+            ->assertDontSee('#WS-')
             ->assertDontSee('Claire &amp; Julian', false)
             ->assertDontSee('2 trusted devices')
             ->assertDontSee('#EVT-4912')
