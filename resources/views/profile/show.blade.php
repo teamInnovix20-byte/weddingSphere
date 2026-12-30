@@ -23,7 +23,6 @@
 <div class="pp-crumbs">
     <span>Settings</span><span>/</span><span class="pp-here">Profile &amp; Identity</span>
     <i class="pp-sep"></i>
-    <span class="pp-chip pp-chip--gray">Account #{{ $user->id }}</span>
     <span class="pp-chip pp-chip--gold">{{ $user->accountTypeLabel() }} Account</span>
     <span class="pp-chip pp-chip--{{ $emailVerified ? 'green' : 'gray' }}">
         <x-pf-icon :name="$emailVerified ? 'circle-check' : 'mail'" :size="10" />

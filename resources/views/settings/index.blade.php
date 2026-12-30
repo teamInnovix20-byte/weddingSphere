@@ -18,7 +18,6 @@
     $hasVat = isset($billingProfile) && $billingProfile->hasVatNumber();
     $vatVerified = isset($billingProfile) && $billingProfile->hasVerifiedVat();
     $otherSessionCount = isset($sessions) ? collect($sessions)->where('is_current', false)->count() : 0;
-    $accountCode = 'WS-'.str_pad((string) ($authUser?->id ?? 1), 4, '0', STR_PAD_LEFT);
 
     $sections = [
         'security' => [
@@ -163,7 +162,7 @@
 
 {{-- ============ Bottom info line ============ --}}
 <div class="pp-bottom">
-    <span><x-pf-icon name="circle-check" :size="13" /> Settings for account <strong>#{{ $accountCode }}</strong></span>
+    <span><x-pf-icon name="circle-check" :size="13" /> Settings for your account</span>
     <span>
         <span>Last activity: {{ $lastActivityLabel }}</span>
         @if ($section === 'security')
