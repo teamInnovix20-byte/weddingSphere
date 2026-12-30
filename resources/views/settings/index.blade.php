@@ -1,4 +1,4 @@
-@extends('layouts.profile')
+@extends('layouts.settings')
 
 {{--
     Settings shell - one page frame shared by every Settings section.
@@ -10,7 +10,6 @@
     $preferences = $preferences ?? \App\Support\NotificationPreferences::defaults();
     $quietOn = (bool) $preferences['quiet_hours']['enabled'];
     $appOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['app'] ?? false));
-    $whatsappOn = collect($preferences['channels'])->contains(fn ($channelStates) => (bool) ($channelStates['whatsapp'] ?? false));
     $sessionCount = isset($sessions) ? count($sessions) : 0;
     $twoFactorOn = isset($security) && $security->hasTwoFactorEnabled();
     $idleMinutes = isset($security) ? (int) $security->idle_timeout_minutes : \App\Models\UserSecuritySetting::DEFAULT_IDLE_TIMEOUT_MINUTES;
@@ -18,7 +17,6 @@
     $hasVat = isset($billingProfile) && $billingProfile->hasVatNumber();
     $vatVerified = isset($billingProfile) && $billingProfile->hasVerifiedVat();
     $otherSessionCount = isset($sessions) ? collect($sessions)->where('is_current', false)->count() : 0;
-    $accountCode = 'WS-'.str_pad((string) ($authUser?->id ?? 1), 4, '0', STR_PAD_LEFT);
 
     $sections = [
         'security' => [
@@ -29,9 +27,7 @@
                 ['label' => $twoFactorOn ? 'Two-step on' : 'Two-step off', 'tone' => $twoFactorOn ? 'green' : 'gray', 'icon' => 'shield-check'],
                 ['label' => $sessionCount.' '.($sessionCount === 1 ? 'active session' : 'active sessions'), 'tone' => 'gray', 'icon' => 'monitor'],
             ],
-            'actions' => [
-                ['label' => 'Download Activity Log (CSV)', 'icon' => 'download', 'href' => route('settings.security.activity.export')],
-            ],
+            'actions' => [],
         ],
         'notifications' => [
             'label' => 'Notification Preferences',
@@ -40,7 +36,6 @@
             'chips' => [
                 ['label' => $quietOn ? 'Quiet Hours On' : 'Quiet Hours Off', 'tone' => $quietOn ? 'gray' : 'green', 'icon' => 'clock'],
                 ['label' => $appOn ? 'In-app alerts on' : 'In-app alerts off', 'tone' => $appOn ? 'green' : 'gray', 'icon' => 'bell'],
-                ['label' => $whatsappOn ? 'WhatsApp saved' : 'WhatsApp off', 'tone' => 'gray', 'icon' => 'message'],
                 ['label' => 'Colombo time', 'tone' => 'gold', 'icon' => 'sparkles'],
             ],
             'actions' => [
@@ -78,7 +73,6 @@
                 ['label' => 'Locks after '.$idleLabel, 'tone' => 'green', 'icon' => 'lock'],
             ],
             'actions' => array_values(array_filter([
-                ['label' => 'Download Sign-in History (CSV)', 'icon' => 'download', 'href' => route('settings.sessions.export')],
                 $otherSessionCount > 0
                     ? ['label' => 'Sign Out Other Devices', 'icon' => 'log-out', 'primary' => true, 'dialog' => 'signOutOthers']
                     : null,
@@ -116,32 +110,34 @@
         <p class="pp-lead">{{ $meta['lead'] }}</p>
     </div>
 
-    <div class="pp-actions">
-        @foreach ($meta['actions'] as $action)
-            @if (! empty($action['action']))
-                <form method="POST" action="{{ $action['action'] }}">
-                    @csrf
-                    <button type="submit" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
+    @if (! empty($meta['actions']))
+        <div class="pp-actions">
+            @foreach ($meta['actions'] as $action)
+                @if (! empty($action['action']))
+                    <form method="POST" action="{{ $action['action'] }}">
+                        @csrf
+                        <button type="submit" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
+                            <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
+                        </button>
+                    </form>
+                @elseif (! empty($action['dialog']))
+                    <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
+                            data-open-dialog="{{ $action['dialog'] }}">
                         <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
                     </button>
-                </form>
-            @elseif (! empty($action['dialog']))
-                <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
-                        data-open-dialog="{{ $action['dialog'] }}">
-                    <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
-                </button>
-            @elseif (! empty($action['href']))
-                <a href="{{ $action['href'] }}" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
-                    <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
-                </a>
-            @else
-                <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
-                        @isset($action['toast']) data-toast="{{ $action['toast'] }}" @endisset>
-                    <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
-                </button>
-            @endif
-        @endforeach
-    </div>
+                @elseif (! empty($action['href']))
+                    <a href="{{ $action['href'] }}" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
+                        <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
+                    </a>
+                @else
+                    <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
+                            @isset($action['toast']) data-toast="{{ $action['toast'] }}" @endisset>
+                        <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
+                    </button>
+                @endif
+            @endforeach
+        </div>
+    @endif
 </div>
 
 @if (session('status'))
@@ -163,12 +159,10 @@
 
 {{-- ============ Bottom info line ============ --}}
 <div class="pp-bottom">
-    <span><x-pf-icon name="circle-check" :size="13" /> Settings for account <strong>#{{ $accountCode }}</strong></span>
+    <span><x-pf-icon name="circle-check" :size="13" /> Settings for your account</span>
     <span>
         <span>Last activity: {{ $lastActivityLabel }}</span>
-        @if ($section === 'security')
-            <a href="{{ route('settings.security.activity.download') }}">Export activity log</a>
-        @else
+        @if ($section !== 'security')
             <a href="{{ route('settings.show', 'security') }}">View activity log</a>
         @endif
     </span>

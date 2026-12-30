@@ -170,7 +170,7 @@
                             {{ ($category !== 'all' || $unreadOnly) ? 'No notifications match this filter.' : 'You’re all caught up.' }}
                         </p>
                         <p class="mt-1 text-[11.5px] text-muted">
-                            {{ ($category !== 'all' || $unreadOnly) ? 'Try another category or clear the filters.' : 'New guest RSVP replies will show up here.' }}
+                            {{ ($category !== 'all' || $unreadOnly) ? 'Try another category or clear the filters.' : 'New updates will show up here.' }}
                         </p>
                     </div>
                 @endforelse

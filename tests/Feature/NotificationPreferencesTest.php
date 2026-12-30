@@ -61,7 +61,8 @@ class NotificationPreferencesTest extends TestCase
             ->assertSee('In-app alerts on')
             ->assertSee('alerts@example.lk')
             ->assertSee('+94 71 234 5678')
-            ->assertSee('+94 76 345 6789')
+            ->assertDontSee('+94 76 345 6789')
+            ->assertDontSee('WhatsApp')
             ->assertSee('backup@example.lk')
             ->assertSee('23:00', false)
             ->assertSee('06:00', false);
