@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CoupleManagementController;
 use App\Http\Controllers\Admin\DocumentVaultController;
 use App\Http\Controllers\Admin\InvoicesPayoutsController;
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PaymentManagementController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     // Admin console
     Route::redirect('/admin', '/admin/overview');
-    Route::view('/admin/overview', 'admin.overview')->name('admin.overview');
+    Route::get('/admin/overview', [OverviewController::class, 'index'])->name('admin.overview');
     Route::view('/admin/analytics', 'admin.analytics')->name('admin.analytics');
 
     // Categories registry: database-backed taxonomy management, status actions and CSV export.

@@ -25,7 +25,7 @@
 
     {{-- ============ Page header ============ --}}
     <x-admin.page-header
-        crumb="Commerce & Transactions / Payment Management"
+        crumb="Payment Management"
         title="Payment Management"
         description="Monitor recorded booking deposit payments, payment methods, invoices, and flagged bookings. No live payment gateway is connected.">
         <x-slot:badge>
@@ -246,7 +246,7 @@
                     <span class="font-normal text-muted">matching current filters</span>
                 @endif
             </p>
-            <p class="text-[10px] text-muted">Source: Authoritative booking deposits (PR #61)</p>
+            <p class="text-[10px] text-muted">Source: Authoritative booking deposits</p>
         </div>
 
         <div class="overflow-x-auto bg-white">

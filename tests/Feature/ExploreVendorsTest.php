@@ -483,6 +483,7 @@ class ExploreVendorsTest extends TestCase
             ->assertSee('Curated Nuptial Visuals')
             ->assertSee('Coverage Packages & Tiers')
             ->assertSee('Real-Time Availability Calendar')
+            ->assertDontSee('Live Sync Active')
             ->assertSee('Verified Couple Testimonials')
             ->assertSee('Check Availability & Request Booking')
             ->assertSee('Studio Location')
@@ -499,5 +500,162 @@ class ExploreVendorsTest extends TestCase
             'message' => 'Trying to request a date that is already booked.',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['wedding_date']);
+    }
+
+    public function test_special_nuptial_details_field_is_optional_and_supports_empty_short_and_long_text(): void
+    {
+        $vendor = $this->createVendor([
+            'business_name' => 'Ceylon Brass & Harmony Ensemble',
+            'slug' => 'ceylon-brass-harmony-ensemble-'.uniqid(),
+            'starting_price' => 145000,
+        ]);
+        $owner = User::findOrFail($vendor->user_id);
+        $couple = User::factory()->create(['role' => 'couple']);
+
+        // 1. Vendor profile form renders optional label without required/minlength/maxlength attributes
+        $profileHtml = $this->get(route('vendors.show', $vendor))
+            ->assertOk()
+            ->assertSee('Special Nuptial Details (Optional)')
+            ->assertDontSee('Special Nuptial Details <span', false)
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/<textarea\s+[^>]*id="booking-message"[^>]*>/',
+            $profileHtml
+        );
+        preg_match('/<textarea\s+[^>]*id="booking-message"[^>]*>/', $profileHtml, $textareaMatch);
+        $textareaTag = $textareaMatch[0] ?? '';
+        $this->assertStringNotContainsString('required', $textareaTag);
+        $this->assertStringNotContainsString('minlength', $textareaTag);
+        $this->assertStringNotContainsString('maxlength', $textareaTag);
+
+        // 2. Signed-in couple booking flow: empty, omitted, short, and long Special Nuptial Details
+        $weddingDate = now()->addMonths(4)->toDateString();
+        $coupleEmptyResponse = $this->actingAs($couple)->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Sandali & Enuri',
+            'email' => 'sanenu@gmail.com',
+            'phone' => '+94706446600',
+            'wedding_date' => $weddingDate,
+            'event_venue' => 'Marriott Weligama',
+            'package_tier' => 'Signature',
+            'message' => '',
+        ])->assertCreated()
+            ->assertJsonPath('ok', true);
+
+        $coupleEmptyBooking = Booking::findOrFail($coupleEmptyResponse->json('booking_id'));
+        $this->assertNull($coupleEmptyBooking->notes);
+
+        $this->actingAs($couple)->post(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Omitted Details Couple',
+            'email' => 'omitted@example.lk',
+            'phone' => '+94 77 200 3000',
+            'wedding_date' => now()->addMonths(4)->addDay()->toDateString(),
+            'event_venue' => 'Galle Face Hotel',
+            'package_tier' => 'Signature',
+        ])->assertRedirect()
+            ->assertSessionHas('inquiry_success');
+
+        $coupleOmittedBooking = Booking::query()
+            ->where('customer_name', 'Omitted Details Couple')
+            ->firstOrFail();
+        $this->assertNull($coupleOmittedBooking->notes);
+
+        $longMessage = str_repeat('Detailed Kandyan Poruwa ceremony schedule, lighting cues, and guest hospitality notes. ', 75).'END-MARKER-UNTRUNCATED';
+        $this->assertGreaterThan(6000, strlen($longMessage));
+
+        $coupleLongResponse = $this->actingAs($couple)->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Long Story Couple',
+            'email' => 'longcouple@example.lk',
+            'phone' => '+94 77 400 5001',
+            'wedding_date' => now()->addMonths(4)->addDays(2)->toDateString(),
+            'package_tier' => 'Signature',
+            'message' => $longMessage,
+        ])->assertCreated();
+
+        $coupleLongBooking = Booking::findOrFail($coupleLongResponse->json('booking_id'));
+        $this->assertSame($longMessage, $coupleLongBooking->notes);
+
+        // 3. Guest inquiry flow: empty, omitted, short (previously blocked by min:10), and long (previously blocked by max:2000)
+        auth()->logout();
+
+        $guestEmptyResponse = $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Guest Empty Details',
+            'email' => 'guest-empty@example.lk',
+            'phone' => '+94 77 250 3000',
+            'wedding_date' => now()->addMonths(5)->toDateString(),
+            'event_venue' => 'Shangri-La Colombo',
+            'package_tier' => 'Signature',
+            'message' => '',
+        ])->assertCreated()
+            ->assertJsonPath('ok', true);
+
+        $emptyInquiry = VendorInquiry::findOrFail($guestEmptyResponse->json('inquiry_id'));
+        $this->assertNull($emptyInquiry->message);
+
+        // Notification handles empty inquiry message gracefully without empty quotes
+        $notification = $owner->notifications()->latest()->first();
+        $this->assertNotNull($notification);
+        $this->assertStringNotContainsString('Message: ""', (string) ($notification->data['body'] ?? ''));
+
+        $shortResponse = $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Short Note Couple',
+            'email' => 'short@example.lk',
+            'phone' => '+94 77 300 4000',
+            'wedding_date' => now()->addMonths(5)->addDay()->toDateString(),
+            'package_tier' => 'Signature',
+            'message' => 'Hi',
+        ])->assertCreated();
+
+        $shortInquiry = VendorInquiry::findOrFail($shortResponse->json('inquiry_id'));
+        $this->assertSame('Hi', $shortInquiry->message);
+
+        $longResponse = $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => 'Long Story Guest',
+            'email' => 'long@example.lk',
+            'phone' => '+94 77 400 5000',
+            'wedding_date' => now()->addMonths(6)->toDateString(),
+            'package_tier' => 'Signature',
+            'message' => $longMessage,
+        ])->assertCreated();
+
+        $longInquiry = VendorInquiry::findOrFail($longResponse->json('inquiry_id'));
+        $this->assertSame($longMessage, $longInquiry->message);
+
+        // 4. Vendor dashboard and bookings dossier handle empty and long details cleanly for both Bookings and Inquiries
+        $this->actingAs($owner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk()
+            ->assertSee('Sandali &amp; Enuri', false)
+            ->assertSee('Guest Empty Details');
+
+        $this->actingAs($owner)
+            ->get(route('vendor.bookings'))
+            ->assertOk()
+            ->assertSee('Sandali &amp; Enuri', false)
+            ->assertSee('No special nuptial details provided.')
+            ->assertDontSee('&ldquo;&rdquo;', false);
+
+        $this->actingAs($owner)
+            ->get(route('vendor.bookings', ['inquiry' => $emptyInquiry->id]))
+            ->assertOk()
+            ->assertSee('Guest Empty Details')
+            ->assertSee('No special nuptial details provided.');
+
+        $this->actingAs($owner)
+            ->get(route('vendor.bookings', ['inquiry' => $longInquiry->id]))
+            ->assertOk()
+            ->assertSee('END-MARKER-UNTRUNCATED');
+
+        // 5. Validation rules for all other booking fields remain unchanged
+        auth()->logout();
+        $this->postJson(route('vendors.inquire', $vendor), [
+            'couple_name' => '',
+            'email' => 'not-an-email',
+            'phone' => '',
+            'wedding_date' => now()->subDay()->toDateString(),
+            'package_tier' => 'InvalidTierName',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['couple_name', 'email', 'phone', 'wedding_date', 'package_tier'])
+            ->assertJsonMissingValidationErrors(['message']);
     }
 }
