@@ -38,9 +38,6 @@
     </div>
 
     <div class="pp-actions">
-        <a href="{{ route('profile.download') }}" class="pp-btn">
-            <x-pf-icon name="download" :size="14" /> Download Profile
-        </a>
         <button type="button" data-open-edit class="pp-btn pp-btn--primary">
             <x-pf-icon name="edit" :size="14" /> Edit Profile
         </button>

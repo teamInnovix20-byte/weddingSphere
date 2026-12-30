@@ -28,9 +28,7 @@
                 ['label' => $twoFactorOn ? 'Two-step on' : 'Two-step off', 'tone' => $twoFactorOn ? 'green' : 'gray', 'icon' => 'shield-check'],
                 ['label' => $sessionCount.' '.($sessionCount === 1 ? 'active session' : 'active sessions'), 'tone' => 'gray', 'icon' => 'monitor'],
             ],
-            'actions' => [
-                ['label' => 'Download Activity Log (CSV)', 'icon' => 'download', 'href' => route('settings.security.activity.export')],
-            ],
+            'actions' => [],
         ],
         'notifications' => [
             'label' => 'Notification Preferences',
@@ -77,7 +75,6 @@
                 ['label' => 'Locks after '.$idleLabel, 'tone' => 'green', 'icon' => 'lock'],
             ],
             'actions' => array_values(array_filter([
-                ['label' => 'Download Sign-in History (CSV)', 'icon' => 'download', 'href' => route('settings.sessions.export')],
                 $otherSessionCount > 0
                     ? ['label' => 'Sign Out Other Devices', 'icon' => 'log-out', 'primary' => true, 'dialog' => 'signOutOthers']
                     : null,
@@ -115,32 +112,34 @@
         <p class="pp-lead">{{ $meta['lead'] }}</p>
     </div>
 
-    <div class="pp-actions">
-        @foreach ($meta['actions'] as $action)
-            @if (! empty($action['action']))
-                <form method="POST" action="{{ $action['action'] }}">
-                    @csrf
-                    <button type="submit" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
+    @if (! empty($meta['actions']))
+        <div class="pp-actions">
+            @foreach ($meta['actions'] as $action)
+                @if (! empty($action['action']))
+                    <form method="POST" action="{{ $action['action'] }}">
+                        @csrf
+                        <button type="submit" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
+                            <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
+                        </button>
+                    </form>
+                @elseif (! empty($action['dialog']))
+                    <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
+                            data-open-dialog="{{ $action['dialog'] }}">
                         <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
                     </button>
-                </form>
-            @elseif (! empty($action['dialog']))
-                <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
-                        data-open-dialog="{{ $action['dialog'] }}">
-                    <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
-                </button>
-            @elseif (! empty($action['href']))
-                <a href="{{ $action['href'] }}" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
-                    <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
-                </a>
-            @else
-                <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
-                        @isset($action['toast']) data-toast="{{ $action['toast'] }}" @endisset>
-                    <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
-                </button>
-            @endif
-        @endforeach
-    </div>
+                @elseif (! empty($action['href']))
+                    <a href="{{ $action['href'] }}" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}">
+                        <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
+                    </a>
+                @else
+                    <button type="button" class="pp-btn {{ ! empty($action['primary']) ? 'pp-btn--primary' : '' }}"
+                            @isset($action['toast']) data-toast="{{ $action['toast'] }}" @endisset>
+                        <x-pf-icon :name="$action['icon']" :size="14" /> {{ $action['label'] }}
+                    </button>
+                @endif
+            @endforeach
+        </div>
+    @endif
 </div>
 
 @if (session('status'))
@@ -165,9 +164,7 @@
     <span><x-pf-icon name="circle-check" :size="13" /> Settings for your account</span>
     <span>
         <span>Last activity: {{ $lastActivityLabel }}</span>
-        @if ($section === 'security')
-            <a href="{{ route('settings.security.activity.download') }}">Export activity log</a>
-        @else
+        @if ($section !== 'security')
             <a href="{{ route('settings.show', 'security') }}">View activity log</a>
         @endif
     </span>
