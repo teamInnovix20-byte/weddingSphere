@@ -477,4 +477,23 @@ class NotificationCenterTest extends TestCase
         $this->assertStringContainsString('All quiet for now', $html);
         $this->assertStringContainsString('RSVP replies will show up here.', $html);
     }
+
+    public function test_default_empty_notification_panels_do_not_mention_rsvp(): void
+    {
+        $user = User::factory()->create(['role' => 'couple']);
+
+        $page = $this->actingAs($user)->get(route('workspace.notifications'));
+
+        $page->assertOk()
+            ->assertSee('New updates will show up here.')
+            ->assertSee('data-notification-empty-message="New updates will show up here."', false)
+            ->assertDontSee('New guest RSVP replies will show up here.');
+
+        $live = $this->actingAs($user)->getJson(route('workspace.notifications.live'));
+
+        $live->assertOk();
+        $html = (string) $live->json('popover_html');
+        $this->assertStringContainsString('New updates will show up here.', $html);
+        $this->assertStringNotContainsString('New guest RSVP replies will show up here.', $html);
+    }
 }
