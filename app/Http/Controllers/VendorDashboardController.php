@@ -213,6 +213,7 @@ class VendorDashboardController extends Controller
         $profileStrength = (int) round(($completedChecks / count($strengthChecks)) * 100);
 
         $recentReviews = VendorReview::query()
+            ->published()
             ->where('vendor_id', $vendor->id)
             ->latest()
             ->limit(2)
@@ -693,6 +694,7 @@ class VendorDashboardController extends Controller
         $inquiryStats = $this->ownedInquiryStats($ownedVendorIds);
 
         $reviews = VendorReview::query()
+            ->published()
             ->with('vendor:id,business_name,slug')
             ->whereIn('vendor_id', $ownedVendorIds)
             ->latest()

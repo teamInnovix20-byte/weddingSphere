@@ -5,6 +5,22 @@
     // and the sidebar link becomes live automatically (no sidebar edit needed).
     $to = fn (?string $name, array|string|null $params = null) => ($name && \Illuminate\Support\Facades\Route::has($name)) ? route($name, $params ?? []) : '#';
 
+    $reviewsReportsOpenCount = 0;
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('moderation_reports')) {
+            $reviewsReportsOpenCount += \App\Models\ModerationReport::query()
+                ->whereIn('status', [\App\Models\ModerationReport::STATUS_OPEN, \App\Models\ModerationReport::STATUS_INVESTIGATING])
+                ->count();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('vendor_reviews') && \Illuminate\Support\Facades\Schema::hasColumn('vendor_reviews', 'moderation_status')) {
+            $reviewsReportsOpenCount += \App\Models\VendorReview::query()
+                ->where('moderation_status', \App\Models\VendorReview::STATUS_FLAGGED)
+                ->count();
+        }
+    } catch (\Throwable) {
+        $reviewsReportsOpenCount = 0;
+    }
+
     $nav = [
         ['title' => 'Core', 'items' => [
             ['label' => 'Overview', 'icon' => 'layout-grid', 'route' => 'admin.overview'],
@@ -22,12 +38,18 @@
             ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'route' => 'admin.invoices-payouts'],
         ]],
         ['title' => 'Integrity & Compliance', 'items' => [
-            ['label' => 'Reviews & Reports', 'icon' => 'message-alert', 'route' => null, 'badge' => '3', 'badgeTone' => 'red'],
+            array_filter([
+                'label' => 'Reviews & Reports',
+                'icon' => 'message-alert',
+                'route' => 'admin.reviews-reports',
+                'badge' => $reviewsReportsOpenCount > 0 ? (string) $reviewsReportsOpenCount : null,
+                'badgeTone' => 'red',
+            ], fn ($v) => $v !== null),
             ['label' => 'Document Vault', 'icon' => 'shield-check', 'route' => 'admin.document-vault'],
             ['label' => 'System Activity & Audit Logs', 'icon' => 'history', 'route' => 'admin.audit'],
         ]],
         ['title' => 'System', 'items' => [
-            ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'route' => null],
+            ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'route' => 'admin.platform-settings'],
         ]],
     ];
 

@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\InvoicesPayoutsController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PaymentManagementController;
+use App\Http\Controllers\Admin\PlatformSettingsController;
+use App\Http\Controllers\Admin\ReviewsReportsController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VendorActivationController;
 use App\Http\Controllers\Admin\VendorApplicationController;
@@ -198,4 +200,34 @@ Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit');
     Route::get('/admin/audit/verify', [AuditLogController::class, 'verify'])->name('admin.audit.verify');
     Route::get('/admin/audit/export', [AuditLogController::class, 'export'])->name('admin.audit.export');
+
+    // Reviews & Compliance Reports: review verification/moderation + dispute queue.
+    Route::get('/admin/reviews-reports', [ReviewsReportsController::class, 'index'])
+        ->name('admin.reviews-reports');
+    Route::post('/admin/reviews-reports/reviews/{review}/moderate', [ReviewsReportsController::class, 'moderateReview'])
+        ->whereNumber('review')
+        ->name('admin.reviews-reports.reviews.moderate');
+    Route::get('/admin/reviews-reports/reviews/export', [ReviewsReportsController::class, 'exportReviews'])
+        ->name('admin.reviews-reports.reviews.export');
+    Route::post('/admin/reviews-reports/reports', [ReviewsReportsController::class, 'storeReport'])
+        ->name('admin.reviews-reports.reports.store');
+    Route::patch('/admin/reviews-reports/reports/{report}', [ReviewsReportsController::class, 'updateReport'])
+        ->whereNumber('report')
+        ->name('admin.reviews-reports.reports.update');
+    Route::get('/admin/reviews-reports/reports/export', [ReviewsReportsController::class, 'exportReports'])
+        ->name('admin.reviews-reports.reports.export');
+
+    // Platform Settings & Fee Rules: global commission, deposit rule, category & vendor overrides.
+    Route::get('/admin/platform-settings', [PlatformSettingsController::class, 'index'])
+        ->name('admin.platform-settings');
+    Route::put('/admin/platform-settings/global', [PlatformSettingsController::class, 'updateGlobal'])
+        ->name('admin.platform-settings.global.update');
+    Route::patch('/admin/platform-settings/categories/{category}', [PlatformSettingsController::class, 'updateCategory'])
+        ->whereNumber('category')
+        ->name('admin.platform-settings.categories.update');
+    Route::patch('/admin/platform-settings/vendors/{vendor}', [PlatformSettingsController::class, 'updateVendor'])
+        ->whereNumber('vendor')
+        ->name('admin.platform-settings.vendors.update');
+    Route::get('/admin/platform-settings/export', [PlatformSettingsController::class, 'export'])
+        ->name('admin.platform-settings.export');
 });
