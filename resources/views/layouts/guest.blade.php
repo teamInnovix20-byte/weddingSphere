@@ -21,19 +21,15 @@
     Header + footer are different from the couple dashboard, so this is its own layout.
 --}}
 <body class="flex min-h-screen flex-col bg-[#fff8f6] text-ink">
-    <header class="sticky top-0 z-30 bg-[#fff8f6]/90 backdrop-blur-md">
-        <div class="mx-auto grid h-16 w-[min(1040px,100%-32px)] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-            <span aria-hidden="true"></span>
-
-            <a href="{{ url('/') }}" class="justify-self-center transition hover:opacity-80" aria-label="WeddingSphere home">
+    <header class="bg-[#fff8f6]/90">
+        <div class="relative mx-auto flex h-16 w-[min(1040px,100%-32px)] items-center justify-center">
+            <a href="{{ url('/') }}" class="transition hover:opacity-80" aria-label="WeddingSphere home">
                 <img src="{{ asset('images/logo.png') }}" alt="WeddingSphere" class="h-9 w-auto">
             </a>
 
-            <div class="justify-self-end">
-                <button type="button" id="ambiance-toggle" class="inline-flex items-center gap-1.5 rounded-full bg-[#f3e7e4] px-3 py-1.5 text-[10.5px] font-semibold text-wine-dark transition hover:bg-[#ecd9d5]" aria-pressed="false">
-                    <x-ws.icon name="music" :size="12" /> Ambiance
-                </button>
-            </div>
+            <button type="button" id="ambiance-toggle" class="absolute right-0 inline-flex items-center gap-1.5 rounded-full bg-[#f3e7e4] px-3 py-1.5 text-[10.5px] font-semibold text-wine-dark transition hover:bg-[#ecd9d5]" aria-pressed="false">
+                <x-ws.icon name="music" :size="12" /> Ambiance
+            </button>
         </div>
     </header>
 

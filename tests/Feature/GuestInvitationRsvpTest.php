@@ -75,6 +75,7 @@ class GuestInvitationRsvpTest extends TestCase
         $this->get(route('guest.invitation', ['token' => $party->invitation_token]))
             ->assertOk()
             ->assertSee('alt="WeddingSphere"', false)
+            ->assertDontSee('sticky top-0', false)
             ->assertDontSee('Invitation &amp; Details', false)
             ->assertDontSee('Travel &amp; Stay', false)
             ->assertDontSee('Gift Registry')
