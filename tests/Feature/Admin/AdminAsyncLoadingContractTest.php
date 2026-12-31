@@ -235,22 +235,80 @@ class AdminAsyncLoadingContractTest extends TestCase
         $this->assertStringContainsString('resources/js/admin-async.js', $layout);
         $this->assertStringNotContainsString("import('./admin-async.js')", $appJs);
         $this->assertStringContainsString('data-async-order-form', $asyncJs);
+        $this->assertStringContainsString('data-async-focus', $asyncJs);
+        $this->assertStringContainsString('resetScroll', $asyncJs);
         $this->assertStringNotContainsString('window.location.reload', $asyncJs);
         $this->assertStringNotContainsString('location.reload', $asyncJs);
     }
 
-    public function test_overview_and_analytics_are_not_opted_into_admin_async(): void
+    public function test_overview_and_analytics_opt_into_shared_admin_async(): void
     {
         $admin = $this->createAdmin();
 
-        $this->actingAs($admin)
+        $overviewHtml = $this->actingAs($admin)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'text/html',
+            ])
             ->get(route('admin.overview'))
             ->assertOk()
-            ->assertDontSee('data-admin-async', false);
+            ->getContent();
 
-        $this->actingAs($admin)
+        $this->assertStringContainsString('data-admin-async', $overviewHtml);
+        $this->assertStringContainsString('data-async-error-slot', $overviewHtml);
+
+        foreach ([
+            'period-menu',
+            'kpis',
+            'bookings-filter-menu',
+            'bookings-table',
+            'bookings-footer',
+            'market',
+        ] as $region) {
+            $this->assertStringContainsString(
+                'data-async-region="'.$region.'"',
+                $overviewHtml,
+                "Missing data-async-region=\"{$region}\" on overview",
+            );
+        }
+
+        foreach (['period-label', 'bookings-filter-label'] as $sync) {
+            $this->assertStringContainsString(
+                'data-async-sync="'.$sync.'"',
+                $overviewHtml,
+                "Missing data-async-sync=\"{$sync}\" on overview",
+            );
+        }
+
+        $this->assertStringContainsString('data-async-targets="period-menu,period-label,kpis,market,bookings-filter-menu,bookings-table,bookings-footer"', $overviewHtml);
+        $this->assertStringContainsString('data-async-targets="bookings-filter-menu,bookings-filter-label,bookings-table,bookings-footer,period-menu"', $overviewHtml);
+        $this->assertStringContainsString('data-async-targets="bookings-table,bookings-footer"', $overviewHtml);
+        $this->assertStringContainsString('data-async-no-window-scroll', $overviewHtml);
+        $this->assertStringContainsString('data-async-scroll-reset', $overviewHtml);
+        $this->assertStringContainsString('data-async-focus="#periodBtn"', $overviewHtml);
+        $this->assertStringContainsString('data-async-focus="#filterBtn"', $overviewHtml);
+        $this->assertStringContainsString('data-async-focus="#overviewBookingsResults"', $overviewHtml);
+        $this->assertStringContainsString('<noscript>', $overviewHtml);
+        $this->assertStringNotContainsString('data-async-order-form', $overviewHtml);
+        $this->assertStringNotContainsString('form.submit()', $overviewHtml);
+        $this->assertStringNotContainsString('requestSubmit()', $overviewHtml);
+
+        $analyticsHtml = $this->actingAs($admin)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'text/html',
+            ])
             ->get(route('admin.analytics'))
             ->assertOk()
-            ->assertDontSee('data-admin-async', false);
+            ->getContent();
+
+        $this->assertStringContainsString('data-admin-async', $analyticsHtml);
+        $this->assertStringContainsString('data-async-form', $analyticsHtml);
+        $this->assertStringContainsString('data-async-autosubmit', $analyticsHtml);
+        $this->assertStringContainsString('data-async-error-slot', $analyticsHtml);
+        foreach (['filter-reset', 'kpis', 'trend-row', 'matrix', 'regions', 'bottom-row', 'analytics-footer'] as $region) {
+            $this->assertStringContainsString('data-async-region="'.$region.'"', $analyticsHtml, "Missing {$region} on analytics");
+        }
+        $this->assertStringNotContainsString('data-async-order-form', $analyticsHtml);
     }
 }

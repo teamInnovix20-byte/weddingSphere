@@ -145,6 +145,7 @@ class VendorNotificationTest extends TestCase
         $this->assertStringContainsString('Nimali & Kasun requested Signature Photography Package', $notification->data['body']);
         $this->assertSame($booking->reference_code, $notification->data['reference']);
         $this->assertSame(route('vendor.bookings').'#vendor-booking-requests', $notification->data['action_url']);
+        $this->assertSame(route('vendor.dashboard').'#vendor-booking-requests', $notification->data['action_url']);
         $this->assertSame($booking->id, $notification->data['meta']['booking_id']);
         $this->assertSame($booking->reference_code, $notification->data['meta']['reference_code']);
         $this->assertSame(Booking::STATUS_PENDING_APPROVAL, $notification->data['meta']['status']);

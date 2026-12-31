@@ -106,9 +106,6 @@
         </div>
 
         <div class="pp-full st-actions">
-            <a href="{{ route('settings.billing.download') }}" class="pp-btn">
-                <x-pf-icon name="download" :size="14" /> Download Summary (JSON)
-            </a>
             <button type="submit" class="pp-btn pp-btn--primary">Save Billing Details</button>
         </div>
     </form>
@@ -164,12 +161,6 @@
 {{-- ---------- Invoice history (real database records) ---------- --}}
 <x-st-card title="Invoice History" icon="download" tone="wine"
            desc="Real local invoices recorded for your account.">
-    <x-slot:aside>
-        <a href="{{ route('settings.billing.statement') }}" class="pp-btn">
-            <x-pf-icon name="download" :size="14" /> Statement (CSV)
-        </a>
-    </x-slot:aside>
-
     <div class="st-table-wrap">
         <table class="st-table">
             <thead>
@@ -179,7 +170,6 @@
                     <th>Description</th>
                     <th>Total (with VAT)</th>
                     <th>Status</th>
-                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -190,16 +180,10 @@
                         <td class="st-muted">{{ $invoice->description }}</td>
                         <td class="st-strong st-nowrap">{{ $invoice->currency }} {{ number_format((float) $invoice->total, 2) }}</td>
                         <td><x-st-chip :tone="$invoice->statusTone()">{{ $invoice->statusLabel() }}</x-st-chip></td>
-                        <td>
-                            <a href="{{ route('settings.billing.invoices.download', $invoice) }}" class="st-icon-btn"
-                               aria-label="Download invoice {{ $invoice->number }}">
-                                <x-pf-icon name="download" :size="15" />
-                            </a>
-                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="st-muted">No invoices have been issued yet.</td>
+                        <td colspan="5" class="st-muted">No invoices have been issued yet.</td>
                     </tr>
                 @endforelse
             </tbody>

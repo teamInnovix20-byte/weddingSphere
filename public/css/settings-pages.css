@@ -27,6 +27,7 @@
 
 /* ---------- card extras ---------- */
 .pp-card + .pp-card { margin-top: 0; }
+.pp-sec-head + .pp-panel { margin-top: 16px; }
 .st-card-title { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
 .st-card-desc { margin-top: 1px; font-size: 10px; color: var(--pp-muted); }
 .st-muted { color: var(--pp-muted); }

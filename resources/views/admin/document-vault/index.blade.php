@@ -61,7 +61,7 @@
 
     {{-- ============ Page header ============ --}}
     <x-admin.page-header
-        crumb="Integrity & Compliance / Document Vault"
+        crumb="Document Vault"
         title="Artisan Legal & Regulatory Document Vault"
         description="Centralized compliance repository aggregating vendor verification documents alongside Admin-managed regulatory documents in private storage.">
         <a href="{{ route('admin.document-vault.export', $exportQuery) }}"

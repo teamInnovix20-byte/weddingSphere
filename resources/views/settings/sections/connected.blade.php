@@ -10,11 +10,7 @@
 
     <div class="st-list">
         @foreach ([
-            ['message',  'WhatsApp Business',     'Requires external WhatsApp provider credentials'],
-            ['calendar', 'Google Calendar',       'Requires Google OAuth app and calendar sync'],
-            ['wallet',   'Apple Wallet',          'Requires signed pass certificates'],
-            ['message',  'SMS Gateway',           'Requires SMS provider integration'],
-            ['mail',     'Email Delivery (SMTP)', 'Requires transactional email provider setup'],
+            ['calendar', 'Google Calendar', 'Requires Google OAuth app and calendar sync'],
         ] as [$icon, $name, $note])
             <div class="pp-panel st-row">
                 <span class="st-tile"><x-pf-icon :name="$icon" :size="16" /></span>

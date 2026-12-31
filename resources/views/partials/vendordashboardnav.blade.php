@@ -11,6 +11,7 @@
     $pendingBookings = $authUser !== null && $authUser->role === 'vendor'
         ? \App\Models\Booking::query()
             ->whereHas('vendor', fn ($q) => $q->where('user_id', $authUser->id))
+<<<<<<< HEAD
             ->whereIn('status', [
                 \App\Models\Booking::STATUS_PENDING_APPROVAL,
                 \App\Models\Booking::STATUS_DEPOSIT_PAID,
@@ -18,6 +19,12 @@
             ->count()
         : 0;
     $pendingCount = $pendingBookings;
+=======
+            ->where('status', \App\Models\Booking::STATUS_PENDING_APPROVAL)
+            ->count()
+        : 0;
+    $pendingCount = (int) ($inquiryStats['new'] ?? 0) + $pendingBookings;
+>>>>>>> main
     $chatUnread = ($authUser !== null && $authUser->role === 'vendor')
         ? app(\App\Services\ChatService::class)->unreadTotal($authUser)
         : 0;
@@ -60,7 +67,6 @@
         ['name' => 'Packages & Pricing',           'icon' => 'tag',           'url' => $link('vendor.packages'), 'route' => 'vendor.packages*'],
         ['name' => 'Reviews & Reputation',         'icon' => 'star',          'url' => $link('vendor.reviews'), 'route' => 'vendor.reviews*'],
         ['name' => 'Invoices & Payouts',           'icon' => 'receipt',       'url' => $link('vendor.invoices'), 'route' => 'vendor.invoices*'],
-        ['name' => 'Settings',                     'icon' => 'settings',      'url' => \Illuminate\Support\Facades\Route::has('settings.show') ? route('settings.show', 'security') : '#', 'route' => 'settings.*'],
     ]);
 @endphp
 
@@ -103,8 +109,9 @@
     <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 text-[12.5px] custom-scrollbar" aria-label="Vendor navigation">
         @foreach ($navItems as $item)
             @php
-                $isActive = ! empty($item['route'])
-                    ? request()->routeIs($item['route'])
+                $routePatterns = ! empty($item['route']) ? (array) $item['route'] : [];
+                $isActive = $routePatterns !== []
+                    ? request()->routeIs(...$routePatterns)
                     : ($item['name'] === $currentNav);
             @endphp
             <a href="{{ $item['url'] }}"
@@ -127,6 +134,8 @@
                 <span class="sidebar-tooltip">{{ $item['name'] }}</span>
             </a>
         @endforeach
+
+        <x-settings.sidebar-group variant="vendor" label="Settings" />
     </nav>
 
     {{-- Bottom Artisan Profile Card (logout now lives in the top-right avatar menu) --}}

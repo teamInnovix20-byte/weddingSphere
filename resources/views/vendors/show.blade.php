@@ -328,14 +328,6 @@
                         </div>
                         <div data-cal-days class="mt-2 grid grid-cols-7 gap-1.5"></div>
                     </div>
-
-                    <div class="mt-4 flex items-start gap-2.5 rounded-xl bg-[#fbf5ef] px-4 py-3 text-[11.5px] leading-relaxed text-muted">
-                        <x-icon name="rotate-ccw" :size="14" class="mt-0.5 shrink-0 text-gold-ink" />
-                        <p>
-                            <strong class="font-semibold text-ink">Live Sync Active:</strong>
-                            Real-time calendar synchronized with WeddingSphere Planner OS. Dates booked by couples on our verified network are locked instantly to prevent double-booking. Click any available date above to pre-fill your booking request.
-                        </p>
-                    </div>
                 </section>
 
                 {{-- 5. COUPLE FEEDBACK — Verified Couple Testimonials --}}
@@ -533,8 +525,8 @@
 
                         {{-- Special Nuptial Details --}}
                         <div>
-                            <label for="booking-message" class="mb-1 block text-[11px] font-semibold text-ink">Special Nuptial Details <span class="text-[#c43d4b]">*</span></label>
-                            <textarea id="booking-message" name="message" rows="3" required minlength="10" data-booking-message
+                            <label for="booking-message" class="mb-1 block text-[11px] font-semibold text-ink">Special Nuptial Details (Optional)</label>
+                            <textarea id="booking-message" name="message" rows="3" data-booking-message
                                       placeholder="Mention Nekath Poruwa timings, estimated guest count, special requirements..."
                                       class="w-full rounded-lg border border-line bg-[#fbf8f6] p-3 text-[12px] text-ink outline-none transition placeholder:text-muted-2 focus:border-wine focus:bg-white focus:ring-[3px] focus:ring-wine/10">{{ old('message') }}</textarea>
                             @error('message')
@@ -564,6 +556,14 @@
                                 Remaining 80% split into pre-wedding milestone &amp; final delivery approval.
                             </p>
                         </div>
+
+                        @if (auth()->check() && auth()->user()?->role === 'couple')
+                            <p class="text-[10.5px] leading-snug text-muted">
+                                Your request will be tracked in
+                                <a href="{{ route('workspace.bookings.index') }}" class="font-semibold text-wine-dark hover:underline">My Bookings</a>
+                                where you can pay the deposit after the vendor accepts.
+                            </p>
+                        @endif
 
                         @if ($hasBudgetLimit)
                             <div data-budget-warning
@@ -637,7 +637,11 @@
 
                 {{-- Saved Booking Requests for This Studio (persisted Booking records) --}}
                 <div data-recent-inquiries-section
+<<<<<<< HEAD
                      @if (($recentBookings ?? collect())->isEmpty()) hidden @endif
+=======
+                     @if ($recentInquiries->isEmpty() && ($recentBookings ?? collect())->isEmpty()) hidden @endif
+>>>>>>> main
                      class="rounded-2xl border border-line/70 bg-white p-5 shadow-[0_10px_28px_rgba(92,19,46,.05)]">
                     <div class="flex items-center justify-between gap-2">
                         <div>
@@ -645,12 +649,54 @@
                             <h3 class="mt-0.5 text-[13.5px] font-bold text-ink">Your Recent Requests</h3>
                         </div>
                         <span class="rounded-full bg-chip px-2 py-0.5 text-[10px] font-bold text-wine-dark" data-recent-inquiries-count>
+<<<<<<< HEAD
                             {{ ($recentBookings ?? collect())->count() }}
+=======
+                            {{ $recentInquiries->count() + ($recentBookings ?? collect())->count() }}
+>>>>>>> main
                         </span>
                     </div>
 
                     <div data-recent-inquiries-list class="mt-3 space-y-2.5">
                         @foreach (($recentBookings ?? collect()) as $bk)
+<<<<<<< HEAD
+=======
+                            @php
+                                $bkMeta = $bk->statusMeta();
+                                $bkCls = match ($bkMeta['tone']) {
+                                    'green' => 'bg-success-bg text-success-ink',
+                                    'red' => 'bg-[#fde3e3] text-[#b3303f]',
+                                    'wine' => 'bg-wine text-white',
+                                    default => 'bg-gold-bg text-gold-ink',
+                                };
+                            @endphp
+                            <div class="rounded-xl border border-line/70 bg-[#fbf8f6] p-3 text-[11px]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10.5px] font-bold text-wine-dark">
+                                        {{ $bk->reference_code }}
+                                    </span>
+                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold {{ $bkCls }}">
+                                        {{ $bkMeta['label'] }}
+                                    </span>
+                                </div>
+                                <p class="mt-1.5 font-semibold text-ink">{{ $bk->package_name_snapshot }}</p>
+                                <p class="mt-0.5 text-muted">
+                                    {{ $bk->event_date?->format('M d, Y') ?: 'Date flexible' }}
+                                    @if ($bk->venue_name)
+                                        &bull; {{ $bk->venue_name }}
+                                    @endif
+                                </p>
+                                <div class="mt-1.5 flex items-center justify-between border-t border-line/60 pt-1.5 text-[10.5px]">
+                                    <span class="font-semibold text-ink">LKR {{ number_format((float) $bk->total_amount) }}</span>
+                                    <span class="text-muted">Deposit: LKR {{ number_format((float) $bk->deposit_amount) }}</span>
+                                </div>
+                                <a href="{{ route('workspace.bookings.index', ['highlight' => $bk->reference_code]) }}" class="mt-2 inline-block font-semibold text-wine-dark hover:underline">
+                                    Track in My Bookings
+                                </a>
+                            </div>
+                        @endforeach
+                        @foreach ($recentInquiries as $inq)
+>>>>>>> main
                             @php
                                 $bkMeta = $bk->statusMeta();
                                 $bkCls = match ($bkMeta['tone']) {

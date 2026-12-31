@@ -68,7 +68,11 @@
                                 &bull; Balance due: LKR {{ number_format((float) $req->balance_amount) }}
                             </p>
                             @if ($req->notes)
+<<<<<<< HEAD
                                 <p class="text-[11px] italic text-muted">&ldquo;{{ $req->notes }}&rdquo;</p>
+=======
+                                <p class="text-[11px] italic text-muted whitespace-pre-line break-words">“{{ $req->notes }}”</p>
+>>>>>>> main
                             @endif
                             @if ($req->status === 'rejected' && $req->rejection_reason)
                                 <p class="text-[11px] font-medium text-[#9c2b2e]">Rejection reason: {{ $req->rejection_reason }}</p>
