@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PlatformSetting;
 use App\Models\Vendor;
 use App\Models\VendorInquiry;
 use App\Models\VendorPayout;
@@ -48,7 +49,7 @@ class VendorInvoicesController extends Controller
             ->get();
 
         $payoutAccount = $vendor->payoutAccount;
-        $commissionRate = (float) ($payoutAccount?->commission_rate ?? 5.00);
+        $commissionRate = PlatformSetting::effectiveCommissionRateForVendor($vendor);
         $settledPayouts = VendorPayout::query()
             ->with('inquiry:id,reference_code')
             ->whereIn('vendor_id', $ownedVendorIds)
@@ -227,7 +228,7 @@ class VendorInvoicesController extends Controller
         $inquiry->loadMissing(['vendor', 'payouts']);
         $bookingVendor = $inquiry->vendor ?? $vendor;
         $payoutAccount = $bookingVendor->payoutAccount ?? $vendor->payoutAccount;
-        $commissionRate = (float) ($payoutAccount?->commission_rate ?? 5.00);
+        $commissionRate = PlatformSetting::effectiveCommissionRateForVendor($bookingVendor);
 
         $contractTotal = $this->resolveContractTotal($inquiry);
         $advancePaid = $this->resolveAdvancePaid($inquiry, $contractTotal);

@@ -1,4 +1,4 @@
-@extends('layouts.profile')
+@extends('layouts.settings')
 
 @section('title', 'Profile & Identity - WeddingSphere')
 
@@ -9,10 +9,7 @@
     $bride = $members->firstWhere('role', \App\Models\WeddingMember::ROLE_BRIDE);
     $groom = $members->firstWhere('role', \App\Models\WeddingMember::ROLE_GROOM);
     $deferredServices = [
-        ['icon' => 'message',  'name' => 'WhatsApp',        'note' => 'External messaging integration not connected'],
         ['icon' => 'calendar', 'name' => 'Google Calendar', 'note' => 'Calendar sync not connected yet'],
-        ['icon' => 'wallet',   'name' => 'Apple Wallet',    'note' => 'Digital passes coming later'],
-        ['icon' => 'mail',     'name' => 'Email & SMS',     'note' => 'External delivery not connected yet'],
     ];
     $profileError = $errors->first();
 @endphp
@@ -23,7 +20,6 @@
 <div class="pp-crumbs">
     <span>Settings</span><span>/</span><span class="pp-here">Profile &amp; Identity</span>
     <i class="pp-sep"></i>
-    <span class="pp-chip pp-chip--gray">Account #{{ $user->id }}</span>
     <span class="pp-chip pp-chip--gold">{{ $user->accountTypeLabel() }} Account</span>
     <span class="pp-chip pp-chip--{{ $emailVerified ? 'green' : 'gray' }}">
         <x-pf-icon :name="$emailVerified ? 'circle-check' : 'mail'" :size="10" />
@@ -39,9 +35,6 @@
     </div>
 
     <div class="pp-actions">
-        <a href="{{ route('profile.download') }}" class="pp-btn">
-            <x-pf-icon name="download" :size="14" /> Download Profile
-        </a>
         <button type="button" data-open-edit class="pp-btn pp-btn--primary">
             <x-pf-icon name="edit" :size="14" /> Edit Profile
         </button>
@@ -366,7 +359,7 @@
 
 {{-- ============ Bottom info line ============ --}}
 <div class="pp-bottom">
-    <span><x-pf-icon name="circle-check" :size="13" /> Account ID: <strong>#{{ $user->id }}</strong></span>
+    <span><x-pf-icon name="circle-check" :size="13" /> Profile &amp; Identity</span>
     <span>
         <em style="font-style:normal">Last updated: {{ $user->updated_at?->diffForHumans() ?? 'Just now' }}</em>
         <a href="{{ route('settings.show', 'security') }}">View Activity Log</a>

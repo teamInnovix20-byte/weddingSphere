@@ -172,7 +172,7 @@
                 {{-- Notification Bell with Recent Notifications Popover --}}
                 <x-ws.notification-bell
                     :index-url="\Illuminate\Support\Facades\Route::has('workspace.notifications') ? route('workspace.notifications') : null"
-                    empty-message="New guest RSVP replies will show up here."
+                    empty-message="New updates will show up here."
                 />
 
                 {{-- Signed-in user chip + interactive account dropdown --}}

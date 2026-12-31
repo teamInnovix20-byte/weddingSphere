@@ -3,7 +3,23 @@
     // Resolve a named route, or fall back to "#" while that page is not built yet.
     // Later admin features only need to register a route with the name shown below
     // and the sidebar link becomes live automatically (no sidebar edit needed).
-    $to = fn (?string $name) => ($name && \Illuminate\Support\Facades\Route::has($name)) ? route($name) : '#';
+    $to = fn (?string $name, array|string|null $params = null) => ($name && \Illuminate\Support\Facades\Route::has($name)) ? route($name, $params ?? []) : '#';
+
+    $reviewsReportsOpenCount = 0;
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('moderation_reports')) {
+            $reviewsReportsOpenCount += \App\Models\ModerationReport::query()
+                ->whereIn('status', [\App\Models\ModerationReport::STATUS_OPEN, \App\Models\ModerationReport::STATUS_INVESTIGATING])
+                ->count();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('vendor_reviews') && \Illuminate\Support\Facades\Schema::hasColumn('vendor_reviews', 'moderation_status')) {
+            $reviewsReportsOpenCount += \App\Models\VendorReview::query()
+                ->where('moderation_status', \App\Models\VendorReview::STATUS_FLAGGED)
+                ->count();
+        }
+    } catch (\Throwable) {
+        $reviewsReportsOpenCount = 0;
+    }
 
     $nav = [
         ['title' => 'Core', 'items' => [
@@ -22,12 +38,18 @@
             ['label' => 'Tax Invoices & Payouts', 'icon' => 'receipt', 'route' => 'admin.invoices-payouts'],
         ]],
         ['title' => 'Integrity & Compliance', 'items' => [
-            ['label' => 'Reviews & Reports', 'icon' => 'message-alert', 'route' => null, 'badge' => '3', 'badgeTone' => 'red'],
+            array_filter([
+                'label' => 'Reviews & Reports',
+                'icon' => 'message-alert',
+                'route' => 'admin.reviews-reports',
+                'badge' => $reviewsReportsOpenCount > 0 ? (string) $reviewsReportsOpenCount : null,
+                'badgeTone' => 'red',
+            ], fn ($v) => $v !== null),
             ['label' => 'Document Vault', 'icon' => 'shield-check', 'route' => 'admin.document-vault'],
             ['label' => 'System Activity & Audit Logs', 'icon' => 'history', 'route' => 'admin.audit'],
         ]],
         ['title' => 'System', 'items' => [
-            ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'route' => null],
+            ['label' => 'Platform Settings & Fee Rules', 'icon' => 'settings', 'route' => 'admin.platform-settings'],
         ]],
     ];
 
@@ -35,8 +57,9 @@
     foreach ($nav as $g => $group) {
         foreach ($group['items'] as $i => $item) {
             $name = $item['route'] ?? null;
-            $nav[$g]['items'][$i]['href'] = $to($name);
-            $nav[$g]['items'][$i]['active'] = $name && request()->routeIs($name, $name . '.*');
+            $patterns = $item['match'] ?? ($name ? [$name, $name.'.*'] : []);
+            $nav[$g]['items'][$i]['href'] = $to($name, $item['params'] ?? null);
+            $nav[$g]['items'][$i]['active'] = $patterns !== [] && request()->routeIs(...$patterns);
         }
     }
 @endphp
@@ -78,6 +101,11 @@
                         </a>
                     </li>
                 @endforeach
+                @if ($group['title'] === 'System')
+                    <li>
+                        <x-settings.sidebar-group variant="admin" label="Account Settings" />
+                    </li>
+                @endif
             </ul>
         @endforeach
     </nav>

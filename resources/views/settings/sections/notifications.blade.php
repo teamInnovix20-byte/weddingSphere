@@ -4,7 +4,7 @@
 
 @php
     $preferences = $preferences ?? \App\Support\NotificationPreferences::defaults();
-    $channels = \App\Support\NotificationPreferences::CHANNELS;
+    $channels = collect(\App\Support\NotificationPreferences::CHANNELS)->except('whatsapp')->all();
     $topics = \App\Support\NotificationPreferences::TOPICS;
     $quiet = $preferences['quiet_hours'];
     $contact = $preferences['contact'];
@@ -49,7 +49,7 @@
         </div>
 
         <p class="st-note">
-            In-app alerts are delivered now. Email, text and WhatsApp choices are saved for when those channels are connected.
+            In-app alerts are delivered now. Email and text choices are saved for when those channels are connected.
         </p>
 
         <div class="st-actions st-actions--split">
@@ -141,9 +141,6 @@
 
         <x-st-field id="notify_phone" name="notify_phone" label="Mobile number" icon="phone" type="tel"
                     :value="old('notify_phone', $contact['phone'])" autocomplete="tel" />
-
-        <x-st-field id="notify_whatsapp" name="notify_whatsapp" label="WhatsApp number" icon="message" type="tel"
-                    :value="old('notify_whatsapp', $contact['whatsapp'])" />
 
         <x-st-field id="notify_backup" name="notify_backup_email" label="Backup email" icon="mail" type="email"
                     :value="old('notify_backup_email', $contact['backup_email'])"

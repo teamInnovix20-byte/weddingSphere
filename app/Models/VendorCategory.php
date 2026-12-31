@@ -89,6 +89,7 @@ class VendorCategory extends Model
         'icon',
         'is_active',
         'sort_order',
+        'commission_rate',
     ];
 
     /**
@@ -99,6 +100,7 @@ class VendorCategory extends Model
         return [
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'commission_rate' => 'decimal:2',
         ];
     }
 
