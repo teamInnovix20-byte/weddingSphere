@@ -325,7 +325,8 @@ All views adhere strictly to the WeddingSphere luxury nuptial palette and typogr
   * Used by all `/workspace/*` couple dashboard views.
   * Features a responsive collapsible sidebar (`partials/userdashboardnav.blade.php`), top header with notification alerts, and active couple chip.
 * **`layouts/guest.blade.php`**:
-  * Standalone, distraction-free luxury layout for external guests viewing invitations or RSVP forms.
+  * Standalone, distraction-free luxury layout for external guests viewing invitations, RSVP forms and the expired-invitation page.
+  * Non-sticky minimal header with a centered WeddingSphere logo and the Ambiance toggle absolutely positioned on the right; intentionally has no guest navigation links or profile/user badge.
 * **`layouts/app.blade.php`**:
   * Public-facing layout for homepage and vendor discovery with header/footer.
 * **`layouts/admin.blade.php`**:
@@ -357,13 +358,15 @@ In `resources/views/partials/userdashboardnav.blade.php`:
 * Solid `--inv-accent` is only for small elements whose content is white (buttons, chips, seals). Large surfaces (block bands, highlighted rows) use `--inv-accent-soft` (a 10% accent tint over the background) with `--inv-accent-line` borders, so accent-coloured block content never sits on a solid accent fill.
 * The block `background` setting is `none` / `soft` / `theme`, where `theme` renders the accent tint — the editor labels it "Accent tint".
 * Secondary-language copy renders only when `theme.languages.secondary !== 'none'` and the block supplies a `*_secondary` field.
+* The public guest layout stays intentionally minimal: no visitor-facing navigation links, Gift Registry/Photo Album placeholders or profile badge; keep the WeddingSphere logo centered and the header non-sticky. The expired-invitation page links only to the FAQ (no Travel & Lodging Guides link).
+* The RSVP block does not render a Travel & Transport selector. `transport_preference` remains validated/stored on the backend for guest-management compatibility, but it is not part of the public invitation form. The Accept and Decline options carry check and × icons respectively.
 * The studio must never invent markup for blocks; add a definition in `BlockRegistry`, its Blade partial in `resources/views/invitation/blocks/`, and the editor automatically inherits fields and validation.
 
 ---
 
 ## 5. Progress Tracker
 
-_Last updated: 23 Dec 2026_
+_Last updated: 31 Dec 2026_
 
 **Finished** = shipped and tested · **In Progress** = active work · **On Hold** = designed, paused · **Upcoming** = approved, not started.
 
@@ -374,6 +377,8 @@ _Last updated: 23 Dec 2026_
 - [x] **Public guest RSVP (backend)**: token-authenticated invitation page, open counting, per-guest attendance/dietary/accessibility capture, declined-household handling, throttled submit route.
 - [x] **Digital invitation studio (backend)**: no-code block editor, 6 presets, 12 block types, whitelisted fonts/palettes/motifs, theme tokens, draft autosave, live preview, publish/unpublish snapshot workflow, image uploads, seeded published demo design.
 - [x] **Studio polish**: curated 36-swatch colour picker, accent-tint large surfaces, editorial itinerary rows, collapsible block cards, preview scroll retention.
+- [x] **Guest invitation cleanup**: public guest layout uses a non-sticky header with a centered WeddingSphere logo, right-positioned Ambiance toggle and no guest navigation links or profile badge; the RSVP form drops the Travel & Transport section (backend `transport_preference` validation/storage retained) and shows an × icon on Decline alongside the Accept check; the expired page drops the Travel & Lodging Guides link; covered by `GuestInvitationRsvpTest`.
+- [x] **Project documentation**: `README.md` rewritten as a concise WeddingSphere overview with quick start, demo accounts, common commands, limitations and a link to `AGENTS.md`.
 - [x] **Notifications (couple-side in-app)**: `notifications` table + database channel, `RsvpReceived` notification on guest RSVP submit/update (confirmed/declined/updated variants, resubmission dedupe), real notification center with category/unread filters, pagination, mark read/read-all/open, reusable `<x-ws.notification-bell>` popover with unread badge, `NotificationSeeder`, plain-language copy, feature tests.
 - [x] **Notifications (vendor-side in-app)**: vendor notification center at `/vendor/notifications` (category/unread filters, stats, read/read-all/open, safe same-host redirects) and vendor bell in `layouts/vendor-dashboard`; triggers for new inquiries (`InquiryReceived`), vendor inquiry responses to couples (`InquiryResponded`), application decisions/document reviews (`VendorApplicationUpdated`) and storefront activation (`VendorActivated`); scoping/no-sidebar-item coverage in `VendorNotificationTest`.
 - [x] **Notifications (admin-side in-app)**: admin notification center at `/admin/notifications` (category/unread filters, stats, read/read-all/open, safe same-host redirects, admin-only enforcement) and admin bell in `partials/admin-topbar`; triggers for new vendor application submissions (`VendorApplicationSubmitted`), verification document uploads (`VendorDocumentUploaded`), audit chain failures/verification errors and vendor activation (`SystemAlert`) to every `role === 'admin'` user; coverage in `AdminNotificationTest`.
