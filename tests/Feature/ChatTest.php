@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
@@ -765,5 +766,286 @@ class ChatTest extends TestCase
         $this->seed(ChatSeeder::class);
         $this->assertSame(2, Conversation::query()->count());
         $this->assertSame($messageCount, Message::query()->count());
+    }
+
+    public function test_all_three_vendor_categories_can_start_and_sync_conversations_from_booking_requests(): void
+    {
+        $categories = [
+            ['vendor_type' => 'portfolio', 'category' => 'photography', 'business_name' => 'Serendib Portfolio Studio'],
+            ['vendor_type' => 'service', 'category' => 'music-bands', 'business_name' => 'Ceylon Brass Ensemble'],
+            ['vendor_type' => 'rental', 'category' => 'tent-rental', 'business_name' => 'Lanka Royal Marquee Hire'],
+        ];
+
+        $otherCouple = $this->makeCouple(['name' => 'Unrelated Couple']);
+
+        foreach ($categories as $index => $spec) {
+            [$vendorOwner, $vendor] = $this->makeVendor([
+                'vendor' => [
+                    'vendor_type' => $spec['vendor_type'],
+                    'category' => $spec['category'],
+                    'business_name' => $spec['business_name'],
+                ],
+            ]);
+            $couple = $this->makeCouple(['name' => 'Couple Cat '.($index + 1)]);
+
+            // Couple submits a formal booking request through the unified Explore Vendors workflow (no VendorInquiry row).
+            $this->actingAs($couple)
+                ->post(route('vendors.inquire', $vendor), [
+                    'couple_name' => $couple->name,
+                    'email' => $couple->email,
+                    'phone' => '+94 77 200 000'.($index + 1),
+                    'wedding_date' => now()->addMonths(4 + $index)->toDateString(),
+                    'event_venue' => 'Heritance Tea Factory',
+                    'package_tier' => 'Signature',
+                    'message' => 'Booking request for '.$spec['business_name'],
+                ])
+                ->assertRedirect();
+
+            $booking = Booking::query()
+                ->where('vendor_id', $vendor->id)
+                ->where('user_id', $couple->id)
+                ->firstOrFail();
+
+            $this->assertSame(
+                0,
+                VendorInquiry::query()->where('vendor_id', $vendor->id)->where('user_id', $couple->id)->count()
+            );
+
+            // Booking Requests page renders the shared chat entry point with couple + booking context.
+            $this->actingAs($vendorOwner)
+                ->get(route('vendor.bookings'))
+                ->assertOk()
+                ->assertSee('data-chat-open-couple="'.$couple->id.'"', false)
+                ->assertSee('data-chat-open-booking="'.$booking->id.'"', false);
+
+            // Unauthorized couple without a booking or inquiry for this vendor is still blocked.
+            $this->actingAs($vendorOwner)
+                ->getJson(route('vendor.messages.draft', ['couple' => $otherCouple->id]))
+                ->assertNotFound();
+
+            $this->actingAs($vendorOwner)
+                ->postJson(route('vendor.messages.start'), [
+                    'couple' => $otherCouple->id,
+                    'body' => 'Should be rejected',
+                ])
+                ->assertStatus(422);
+
+            // Vendor opens draft from booking request (both with explicit booking ID and couple-only fallback).
+            $this->actingAs($vendorOwner)
+                ->getJson(route('vendor.messages.draft', ['couple' => $couple->id, 'booking' => $booking->id]))
+                ->assertOk()
+                ->assertJsonPath('existing', false)
+                ->assertJsonPath('title', $couple->name)
+                ->assertJsonPath('subtitle', 'Booking '.$booking->reference_code);
+
+            $this->actingAs($vendorOwner)
+                ->getJson(route('vendor.messages.draft', ['couple' => $couple->id]))
+                ->assertOk()
+                ->assertJsonPath('existing', false)
+                ->assertJsonPath('subtitle', 'Booking '.$booking->reference_code);
+
+            // Full Messages page draft fallback works without JS before any message is sent.
+            $this->actingAs($vendorOwner)
+                ->get(route('vendor.messages', ['couple' => $couple->id, 'booking' => $booking->id]))
+                ->assertOk()
+                ->assertSee('New message to '.$couple->name)
+                ->assertSee('Booking '.$booking->reference_code);
+
+            // Vendor sends first message -> creates single conversation, updates counts & notifies couple.
+            $vendorMessage = 'Hello from '.$spec['business_name'].' regarding '.$booking->reference_code;
+            $startResponse = $this->actingAs($vendorOwner)
+                ->postJson(route('vendor.messages.start'), [
+                    'couple' => $couple->id,
+                    'booking' => $booking->id,
+                    'body' => $vendorMessage,
+                ])
+                ->assertCreated()
+                ->assertJsonPath('title', $couple->name)
+                ->assertJsonPath('unread', 0)
+                ->assertJsonPath('count', 1);
+
+            $conversationId = (int) $startResponse->json('conversation_id');
+            $this->assertGreaterThan(0, $conversationId);
+
+            // Couple sees unread count = 1, receives notification, and finds conversation in list search data.
+            $this->actingAs($couple)
+                ->getJson(route('workspace.messages.live'))
+                ->assertOk()
+                ->assertJsonPath('unread', 1);
+
+            $coupleList = $this->actingAs($couple)
+                ->getJson(route('workspace.messages.list'))
+                ->assertOk()
+                ->assertJsonPath('count', 1)
+                ->assertJsonPath('unread', 1);
+            $this->assertStringContainsString(strtolower($spec['business_name']), (string) $coupleList->json('html'));
+            $this->assertStringContainsString('data-chat-search=', (string) $coupleList->json('html'));
+
+            $this->assertTrue(
+                $couple->notifications()->where('type', ChatMessageReceived::class)->exists()
+            );
+
+            // Couple opens existing conversation via draft endpoint (dock sync) -> reuses existing thread, no blank draft.
+            $this->actingAs($couple)
+                ->getJson(route('workspace.messages.draft', ['vendor' => $vendor->slug]))
+                ->assertOk()
+                ->assertJsonPath('existing', true)
+                ->assertJsonPath('conversation_id', $conversationId)
+                ->assertJsonPath('unread_in_conversation', 1)
+                ->assertJsonPath('count', 1);
+
+            // Couple replies -> two-way messaging updates vendor unread count and notification.
+            $coupleReply = 'Thank you! Looking forward to working with '.$spec['business_name'];
+            $this->actingAs($couple)
+                ->postJson(route('workspace.messages.send', $conversationId), [
+                    'body' => $coupleReply,
+                ])
+                ->assertCreated()
+                ->assertJsonPath('conversation_id', $conversationId)
+                ->assertJsonPath('count', 1);
+
+            $this->actingAs($vendorOwner)
+                ->getJson(route('vendor.messages.live'))
+                ->assertOk()
+                ->assertJsonPath('unread', 1);
+
+            $this->assertTrue(
+                $vendorOwner->notifications()->where('type', ChatMessageReceived::class)->exists()
+            );
+
+            // Vendor clicking "Message couple" again reuses the existing conversation in both dock and full page.
+            $reopenDock = $this->actingAs($vendorOwner)
+                ->getJson(route('vendor.messages.draft', ['couple' => $couple->id, 'booking' => $booking->id]))
+                ->assertOk()
+                ->assertJsonPath('existing', true)
+                ->assertJsonPath('conversation_id', $conversationId)
+                ->assertJsonPath('unread_in_conversation', 1)
+                ->assertJsonPath('count', 1);
+            $this->assertStringContainsString($coupleReply, (string) $reopenDock->json('messages_html'));
+
+            // Full Messages page opened with ?couple=&booking= opens the existing thread directly and marks it read.
+            $this->actingAs($vendorOwner)
+                ->get(route('vendor.messages', ['couple' => $couple->id, 'booking' => $booking->id]))
+                ->assertOk()
+                ->assertSee($vendorMessage)
+                ->assertSee($coupleReply)
+                ->assertDontSee('New message to '.$couple->name);
+
+            $this->actingAs($vendorOwner)
+                ->getJson(route('vendor.messages.live'))
+                ->assertOk()
+                ->assertJsonPath('unread', 0);
+
+            // Posting start again never creates a duplicate conversation.
+            $this->actingAs($vendorOwner)
+                ->postJson(route('vendor.messages.start'), [
+                    'couple' => $couple->id,
+                    'booking' => $booking->id,
+                    'body' => 'Follow-up note.',
+                ])
+                ->assertCreated()
+                ->assertJsonPath('conversation_id', $conversationId);
+
+            $this->assertSame(
+                1,
+                Conversation::query()
+                    ->where('couple_id', $couple->id)
+                    ->where('vendor_id', $vendor->id)
+                    ->count()
+            );
+        }
+    }
+
+    public function test_vendor_cannot_start_chat_using_another_vendors_booking_and_multi_storefront_owners_scope_correctly(): void
+    {
+        [$vendorOwner, $portfolioStorefront] = $this->makeVendor([
+            'vendor' => [
+                'vendor_type' => 'portfolio',
+                'category' => 'photography',
+                'business_name' => 'Multi-Storefront Photo',
+            ],
+        ]);
+        $rentalStorefront = Vendor::factory()->create([
+            'user_id' => $vendorOwner->id,
+            'vendor_type' => 'rental',
+            'category' => 'tent-rental',
+            'business_name' => 'Multi-Storefront Rental',
+            'slug' => 'multi-storefront-rental-'.Str::lower(Str::random(5)),
+            'verification_status' => 'approved',
+            'activation_status' => 'active',
+            'location' => 'colombo',
+        ]);
+        [$otherVendorOwner, $otherVendor] = $this->makeVendor([
+            'vendor' => [
+                'vendor_type' => 'service',
+                'category' => 'music-bands',
+                'business_name' => 'Other Storefront Band',
+            ],
+        ]);
+
+        $couple = $this->makeCouple(['name' => 'Scoped Couple']);
+
+        // Couple books the rental storefront and also books an unrelated vendor's storefront.
+        $this->actingAs($couple)
+            ->post(route('vendors.inquire', $rentalStorefront), [
+                'couple_name' => $couple->name,
+                'email' => $couple->email,
+                'phone' => '+94 77 333 4444',
+                'wedding_date' => now()->addMonths(5)->toDateString(),
+                'event_venue' => 'Cinnamon Grand',
+                'package_tier' => 'Signature',
+                'message' => 'Rental tent booking request.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($couple)
+            ->post(route('vendors.inquire', $otherVendor), [
+                'couple_name' => $couple->name,
+                'email' => $couple->email,
+                'phone' => '+94 77 333 4444',
+                'wedding_date' => now()->addMonths(6)->toDateString(),
+                'event_venue' => 'Cinnamon Grand',
+                'package_tier' => 'Signature',
+                'message' => 'Band booking request.',
+            ])
+            ->assertRedirect();
+
+        $rentalBooking = Booking::query()->where('vendor_id', $rentalStorefront->id)->firstOrFail();
+        $otherBooking = Booking::query()->where('vendor_id', $otherVendor->id)->firstOrFail();
+
+        // Multi-storefront owner cannot open chat with another vendor's booking ID.
+        $this->actingAs($vendorOwner)
+            ->getJson(route('vendor.messages.draft', ['couple' => $couple->id, 'booking' => $otherBooking->id]))
+            ->assertNotFound();
+
+        $this->actingAs($vendorOwner)
+            ->postJson(route('vendor.messages.start'), [
+                'couple' => $couple->id,
+                'booking' => $otherBooking->id,
+                'body' => 'Should fail',
+            ])
+            ->assertStatus(422);
+
+        // Other vendor owner cannot hijack the rental storefront's booking ID.
+        $this->actingAs($otherVendorOwner)
+            ->postJson(route('vendor.messages.start'), [
+                'couple' => $couple->id,
+                'booking' => $rentalBooking->id,
+                'body' => 'Should fail',
+            ])
+            ->assertStatus(422);
+
+        // Multi-storefront owner starting chat from the rental booking attaches the conversation to the rental storefront.
+        $this->actingAs($vendorOwner)
+            ->postJson(route('vendor.messages.start'), [
+                'couple' => $couple->id,
+                'booking' => $rentalBooking->id,
+                'body' => 'Confirming your tent delivery details.',
+            ])
+            ->assertCreated();
+
+        $conversation = Conversation::query()->sole();
+        $this->assertSame($rentalStorefront->id, $conversation->vendor_id);
+        $this->assertNotSame($portfolioStorefront->id, $conversation->vendor_id);
     }
 }

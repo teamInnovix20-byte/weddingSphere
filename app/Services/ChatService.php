@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Booking;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
@@ -68,6 +69,21 @@ class ChatService
     }
 
     /**
+     * Find an existing conversation between a couple and a vendor storefront, if any.
+     */
+    public function findExistingConversation(User $couple, Vendor $vendor): ?Conversation
+    {
+        return Conversation::query()
+            ->where('couple_id', $couple->id)
+            ->where('vendor_id', $vendor->id)
+            ->with([
+                'couple:id,name,profile_photo_path',
+                'vendor:id,user_id,business_name,slug,category,location,island_wide,verification_status',
+            ])
+            ->first();
+    }
+
+    /**
      * Find or create the single thread between a couple and an artisan.
      */
     public function findOrCreateForCouple(User $couple, Vendor $vendor): Conversation
@@ -94,13 +110,25 @@ class ChatService
     /**
      * Resolve the couple/vendor pair a vendor account may start a chat with.
      *
-     * A vendor may only message a couple who submitted an inquiry to one of
-     * their storefronts and whose inquiry is linked to a signed-in couple.
+     * A vendor (across any vendor category) may only message a couple who has a
+     * valid booking request or legacy inquiry linked to one of their owned
+     * storefronts and to a signed-in couple account.
      *
-     * @return array{couple: User, vendor: Vendor, inquiry: VendorInquiry}|null
+     * @return array{
+     *     couple: User,
+     *     vendor: Vendor,
+     *     booking: Booking|null,
+     *     inquiry: VendorInquiry|null,
+     *     source_type: 'booking'|'inquiry',
+     *     reference: string
+     * }|null
      */
-    public function resolveVendorDraft(User $vendorOwner, int $coupleId, ?int $inquiryId = null): ?array
-    {
+    public function resolveVendorDraft(
+        User $vendorOwner,
+        int $coupleId,
+        ?int $inquiryId = null,
+        ?int $bookingId = null,
+    ): ?array {
         if ($coupleId <= 0) {
             return null;
         }
@@ -122,33 +150,115 @@ class ChatService
             return null;
         }
 
-        $query = VendorInquiry::query()
-            ->with('vendor:id,user_id,business_name,slug')
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->where('user_id', $couple->id)
-            ->orderByDesc('id');
+        $vendorColumns = 'vendor:id,user_id,business_name,slug,category,location,island_wide,verification_status';
 
-        if ($inquiryId !== null && $inquiryId > 0) {
-            $query->whereKey($inquiryId);
+        // 1. Explicit booking request requested: strictly verify ownership & couple match.
+        if ($bookingId !== null && $bookingId > 0) {
+            $booking = Booking::query()
+                ->with($vendorColumns)
+                ->whereIn('vendor_id', $ownedVendorIds)
+                ->where('user_id', $couple->id)
+                ->whereKey($bookingId)
+                ->first();
+
+            if ($booking === null || $booking->vendor === null) {
+                return null;
+            }
+
+            return $this->makeVendorBookingDraft($couple, $booking);
         }
 
-        $inquiry = $query->first();
+        // 2. Explicit legacy inquiry requested: strictly verify ownership & couple match.
+        if ($inquiryId !== null && $inquiryId > 0) {
+            $inquiry = VendorInquiry::query()
+                ->with($vendorColumns)
+                ->whereIn('vendor_id', $ownedVendorIds)
+                ->where('user_id', $couple->id)
+                ->whereKey($inquiryId)
+                ->first();
+
+            if ($inquiry === null || $inquiry->vendor === null) {
+                return null;
+            }
+
+            return $this->makeVendorInquiryDraft($couple, $inquiry);
+        }
+
+        // 3. Couple-only lookup: prefer the most recent booking request for an owned storefront,
+        //    then fall back to a legacy vendor inquiry for backward compatibility.
+        $booking = Booking::query()
+            ->with($vendorColumns)
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('user_id', $couple->id)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($booking !== null && $booking->vendor !== null) {
+            return $this->makeVendorBookingDraft($couple, $booking);
+        }
+
+        $inquiry = VendorInquiry::query()
+            ->with($vendorColumns)
+            ->whereIn('vendor_id', $ownedVendorIds)
+            ->where('user_id', $couple->id)
+            ->orderByDesc('id')
+            ->first();
 
         if ($inquiry === null || $inquiry->vendor === null) {
             return null;
         }
 
+        return $this->makeVendorInquiryDraft($couple, $inquiry);
+    }
+
+    /**
+     * @return array{
+     *     couple: User,
+     *     vendor: Vendor,
+     *     booking: Booking,
+     *     inquiry: null,
+     *     source_type: 'booking',
+     *     reference: string
+     * }
+     */
+    private function makeVendorBookingDraft(User $couple, Booking $booking): array
+    {
+        return [
+            'couple' => $couple,
+            'vendor' => $booking->vendor,
+            'booking' => $booking,
+            'inquiry' => null,
+            'source_type' => 'booking',
+            'reference' => $booking->reference_code ?: '#'.$booking->id,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     couple: User,
+     *     vendor: Vendor,
+     *     booking: null,
+     *     inquiry: VendorInquiry,
+     *     source_type: 'inquiry',
+     *     reference: string
+     * }
+     */
+    private function makeVendorInquiryDraft(User $couple, VendorInquiry $inquiry): array
+    {
         return [
             'couple' => $couple,
             'vendor' => $inquiry->vendor,
+            'booking' => null,
             'inquiry' => $inquiry,
+            'source_type' => 'inquiry',
+            'reference' => $inquiry->reference_code ?: '#'.$inquiry->id,
         ];
     }
 
     /**
      * Conversation for a resolved vendor draft.
      *
-     * @param  array{couple: User, vendor: Vendor, inquiry: VendorInquiry}  $draft
+     * @param  array{couple: User, vendor: Vendor}  $draft
      */
     public function findOrCreateForVendorDraft(array $draft): Conversation
     {

@@ -16,8 +16,8 @@
     <x-ws.page-header
         eyebrow="Client Conversations"
         title="Messages"
-        subtitle="Private one-to-one chats with couples who contacted your storefront. Booking inquiries stay on the Bookings &amp; Inquiries page.">
-        <x-ws.btn variant="outline" href="{{ route('vendor.bookings') }}" icon="clipboard-check">Bookings &amp; Inquiries</x-ws.btn>
+        subtitle="Private one-to-one chats with couples who contacted your storefront. Booking requests stay on the Booking Requests page.">
+        <x-ws.btn variant="outline" href="{{ route('vendor.bookings') }}" icon="clipboard-check">Booking Requests</x-ws.btn>
     </x-ws.page-header>
 
     @if (session('status'))
@@ -42,7 +42,7 @@
             <div class="border-b border-line/70 px-4 py-3">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="font-serif text-[17px] font-bold text-ink">Conversations</h2>
-                    <span class="rounded-full bg-chip px-2.5 py-0.5 text-[10.5px] font-bold text-wine-dark">{{ $conversations->count() }}</span>
+                    <span data-chat-page-total class="rounded-full bg-chip px-2.5 py-0.5 text-[10.5px] font-bold text-wine-dark">{{ $conversations->count() }}</span>
                 </div>
                 <label class="relative mt-3 block">
                     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-2">
@@ -88,10 +88,10 @@
                     </span>
                     <h2 class="mt-3 font-serif text-[20px] font-bold text-ink">No conversation selected</h2>
                     <p class="mt-1 max-w-[360px] text-[12px] leading-relaxed text-muted">
-                        Choose a chat from the list, or open a couple's inquiry and select <strong>Message couple</strong> to start a new conversation.
+                        Choose a chat from the list, or open a couple's booking request and select <strong>Message couple</strong> to start a new conversation.
                     </p>
                     <x-ws.btn variant="soft" class="mt-4" href="{{ route('vendor.bookings') }}" icon="clipboard-check">
-                        View Bookings &amp; Inquiries
+                        View Booking Requests
                     </x-ws.btn>
                 </div>
             @endif

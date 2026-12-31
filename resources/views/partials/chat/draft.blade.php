@@ -12,11 +12,18 @@
         $hiddenFields = ['vendor' => $vendor->slug];
     } else {
         $couple = $draft['couple'];
-        $inquiry = $draft['inquiry'];
+        $booking = $draft['booking'] ?? null;
+        $inquiry = $draft['inquiry'] ?? null;
+        $sourceType = $draft['source_type'] ?? ($booking !== null ? 'booking' : 'inquiry');
         $title = trim((string) $couple->name) ?: 'Couple';
-        $reference = $inquiry->reference_code ?: '#'.$inquiry->id;
-        $subtitle = 'Inquiry '.$reference;
-        $hiddenFields = ['couple' => $couple->id, 'inquiry' => $inquiry->id];
+        $reference = $draft['reference'] ?? ($sourceType === 'booking'
+            ? ($booking->reference_code ?: '#'.$booking->id)
+            : ($inquiry->reference_code ?: '#'.$inquiry->id));
+        $contextLabel = $sourceType === 'booking' ? 'booking' : 'inquiry';
+        $subtitle = ($sourceType === 'booking' ? 'Booking ' : 'Inquiry ').$reference;
+        $hiddenFields = $sourceType === 'booking'
+            ? ['couple' => $couple->id, 'booking' => $booking->id]
+            : ['couple' => $couple->id, 'inquiry' => $inquiry->id];
     }
 @endphp
 
@@ -49,7 +56,7 @@
             @if ($portal === 'couple')
                 Send a private message to {{ $title }} about your wedding plans or their packages. Replies will appear here and in your notifications.
             @else
-                Start a private chat with {{ $title }} about inquiry {{ $reference }}. Only you and the couple can read this conversation.
+                Start a private chat with {{ $title }} about {{ $contextLabel }} {{ $reference }}. Only you and the couple can read this conversation.
             @endif
         </div>
         @if ($portal === 'couple')

@@ -19,7 +19,7 @@
 
     <a href="{{ route($prefix, ['conversation' => $conversation->id]) }}"
        data-chat-conversation="{{ $conversation->id }}"
-       data-chat-search="{{ strtolower($title.' '.$conversation->previewText()) }}"
+       data-chat-search="{{ strtolower(trim($title.' '.$subtitle.' '.$conversation->previewText())) }}"
        class="flex gap-3 border-b border-line/50 px-4 py-3 text-left transition last:border-b-0 {{ $isActive ? 'bg-[#fff0ed]' : ($unread > 0 ? 'bg-[#fffbfa]' : 'hover:bg-bg-soft') }}">
         <x-ws.avatar :name="$title" size="10" :tone="$portal === 'couple' ? 'rose' : 'gold'" />
         <span class="min-w-0 flex-1">
@@ -45,7 +45,7 @@
         </span>
         <p class="mt-3 text-[12.5px] font-semibold text-ink">No conversations yet</p>
         <p class="mt-1 text-[11px] text-muted">
-            {{ $portal === 'couple' ? 'Start a chat from an artisan profile.' : 'Start a chat from a couple inquiry.' }}
+            {{ $portal === 'couple' ? 'Start a chat from an artisan profile.' : 'Start a chat from a couple booking request.' }}
         </p>
     </div>
 @endforelse

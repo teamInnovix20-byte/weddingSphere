@@ -86,8 +86,9 @@
 
                             <div class="flex flex-wrap gap-2 lg:justify-end">
                                 @if ($req->user_id)
-                                    <a href="{{ route('vendor.messages', ['couple' => $req->user_id]) }}"
+                                    <a href="{{ route('vendor.messages', ['couple' => $req->user_id, 'booking' => $req->id]) }}"
                                        data-chat-open-couple="{{ $req->user_id }}"
+                                       data-chat-open-booking="{{ $req->id }}"
                                        class="rounded-lg bg-chip px-3 py-1.5 text-[11px] font-semibold text-wine-dark transition hover:bg-wine hover:text-white">
                                         Message couple
                                     </a>

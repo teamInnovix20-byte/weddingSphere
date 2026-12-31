@@ -42,7 +42,7 @@
             <div class="border-b border-line/70 px-4 py-3">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="font-serif text-[17px] font-bold text-ink">Conversations</h2>
-                    <span class="rounded-full bg-chip px-2.5 py-0.5 text-[10.5px] font-bold text-wine-dark">{{ $conversations->count() }}</span>
+                    <span data-chat-page-total class="rounded-full bg-chip px-2.5 py-0.5 text-[10.5px] font-bold text-wine-dark">{{ $conversations->count() }}</span>
                 </div>
                 <label class="relative mt-3 block">
                     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-2">
