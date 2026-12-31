@@ -1398,4 +1398,30 @@ class VendorApplicationAdminTest extends TestCase
 
         return [$application, $vendor, $owner];
     }
+
+    public function test_sidebar_vendor_applications_badge_reflects_live_actionable_count(): void
+    {
+        $admin = $this->makeAdmin();
+
+        // Empty queue: hardcoded 14 pill must not appear
+        $emptyHtml = $this->actingAs($admin)
+            ->get(route('admin.vendor-applications'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/Vendor Applications.*?<span[^>]*>\s*14\s*<\/span>/s', $emptyHtml);
+
+        // 2 pending + 1 documents_requested + 1 rejected = actionable badge should be 3
+        $this->makeLive(['status' => 'pending']);
+        $this->makeLive(['status' => 'pending']);
+        $this->makeLive(['status' => 'documents_requested']);
+        $this->makeLive(['status' => 'rejected']);
+
+        $liveHtml = $this->actingAs($admin)
+            ->get(route('admin.vendor-applications'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/Vendor Applications.*?<span[^>]*>\s*3\s*<\/span>/s', $liveHtml);
+    }
 }
