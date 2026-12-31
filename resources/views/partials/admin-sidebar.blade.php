@@ -6,6 +6,7 @@
     $to = fn (?string $name, array|string|null $params = null) => ($name && \Illuminate\Support\Facades\Route::has($name)) ? route($name, $params ?? []) : '#';
 
     $reviewsReportsOpenCount = 0;
+    $vendorApplicationsPendingCount = 0;
     try {
         if (\Illuminate\Support\Facades\Schema::hasTable('moderation_reports')) {
             $reviewsReportsOpenCount += \App\Models\ModerationReport::query()
@@ -17,8 +18,15 @@
                 ->where('moderation_status', \App\Models\VendorReview::STATUS_FLAGGED)
                 ->count();
         }
+        if (\Illuminate\Support\Facades\Schema::hasTable('vendor_applications')) {
+            $vendorApplicationsPendingCount = \App\Models\VendorApplication::query()
+                ->whereIn('record_origin', array_keys(\App\Models\VendorApplication::ORIGINS))
+                ->whereIn('status', ['pending', 'documents_requested'])
+                ->count();
+        }
     } catch (\Throwable) {
         $reviewsReportsOpenCount = 0;
+        $vendorApplicationsPendingCount = 0;
     }
 
     $nav = [
@@ -28,7 +36,13 @@
         ]],
         ['title' => 'Directory & Governance', 'items' => [
             ['label' => 'Couple Management', 'icon' => 'heart', 'route' => 'admin.couples'],
-            ['label' => 'Vendor Applications', 'icon' => 'user-check', 'route' => 'admin.vendor-applications', 'badge' => '14', 'badgeTone' => 'gold'],
+            array_filter([
+                'label' => 'Vendor Applications',
+                'icon' => 'user-check',
+                'route' => 'admin.vendor-applications',
+                'badge' => $vendorApplicationsPendingCount > 0 ? (string) $vendorApplicationsPendingCount : null,
+                'badgeTone' => 'gold',
+            ], fn ($v) => $v !== null),
             ['label' => 'Vendor Management', 'icon' => 'store', 'route' => 'admin.vendors'],
             ['label' => 'Categories', 'icon' => 'shapes', 'route' => 'admin.categories'],
         ]],

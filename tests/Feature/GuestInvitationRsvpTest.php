@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Guest;
 use App\Models\GuestParty;
 use App\Models\User;
 use App\Models\Wedding;
@@ -69,12 +68,30 @@ class GuestInvitationRsvpTest extends TestCase
         $this->assertNotNull($party->last_opened_at);
     }
 
+    public function test_guest_invitation_uses_minimal_header_and_rsvp_without_transport(): void
+    {
+        [, $party] = $this->invitation();
+
+        $this->get(route('guest.invitation', ['token' => $party->invitation_token]))
+            ->assertOk()
+            ->assertSee('alt="WeddingSphere"', false)
+            ->assertDontSee('sticky top-0', false)
+            ->assertDontSee('Invitation &amp; Details', false)
+            ->assertDontSee('Travel &amp; Stay', false)
+            ->assertDontSee('Gift Registry')
+            ->assertDontSee('Photo Album')
+            ->assertDontSee('Travel &amp; Transport', false)
+            ->assertDontSee('name="transport_preference"', false);
+    }
+
     public function test_an_unknown_token_redirects_to_the_expired_page(): void
     {
         $this->get(route('guest.invitation', ['token' => 'not-a-real-token']))
             ->assertRedirect(route('guest.invitation.expired'));
 
-        $this->get(route('guest.invitation.expired'))->assertOk();
+        $this->get(route('guest.invitation.expired'))
+            ->assertOk()
+            ->assertDontSee('Travel &amp; Lodging Guides', false);
     }
 
     public function test_accepting_records_per_guest_status_dietary_and_logistics(): void
