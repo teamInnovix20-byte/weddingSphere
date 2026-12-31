@@ -1,58 +1,78 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# WeddingSphere
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+WeddingSphere is a wedding planning and vendor marketplace platform for Sri Lankan celebrations. It brings couples, wedding vendors and platform administrators together in one place — from guest lists and digital invitations to vendor discovery, bookings, payments, analytics and verification.
 
-## About Laravel
+## What's Included
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Couple workspace** — multi-ceremony wedding profiles, guest lists and households, seating tables, RSVP tracking, digital invitation studio, checklist, budget and expenses, saved vendors, bookings, invoices, reviews, reports and account settings.
+- **Public experience** — landing page, vendor directory with search and comparison, vendor profiles and public guest invitations with RSVP.
+- **Vendor portal** — registration and verification, storefront and portfolio, packages and services, inquiries and booking requests, calendar and availability, invoices, payouts, reviews, equipment rental inventory and service roster management.
+- **Artisan chat** — private couple-to-vendor messaging with a Messenger-style dock, notification alerts and private attachments.
+- **Notifications** — in-app notification centers for couples, vendors and admins, with configurable preferences, quiet hours and live bell polling.
+- **Admin console** — overview and analytics, vendor applications and document review, couple/vendor/booking/payment/invoice/payout management, document vault, categories and a hash-chained audit ledger.
+- **Account settings** — role-aware settings area with profile, security (2FA and sessions), notification preferences and billing, rendered inside each portal's own dashboard shell.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Tech Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Laravel 13 · PHP 8.3+
+- Blade templates · Tailwind CSS v4 · Vite 8 · vanilla JavaScript
+- PostgreSQL (Docker) or SQLite for local development
+- PHPUnit for automated tests
 
-## Learning Laravel
+## Quick Start
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Docker
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+docker compose up -d
+docker exec weddingsphere-app php artisan migrate --seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+The app runs at `http://localhost:8000`. PostgreSQL is exposed on host port `5433`.
 
-## Contributing
+### Manual
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan storage:link
+npm install && npm run build
+php artisan serve
+```
 
-## Code of Conduct
+## Demo Accounts
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+All seeded accounts use the password `password`.
 
-## Security Vulnerabilities
+| Role   | Email                          |
+| ------ | ------------------------------ |
+| Couple | `couple@weddingsphere.lk`      |
+| Couple | `couple2@weddingsphere.lk`     |
+| Vendor | `vendor@weddingsphere.lk`      |
+| Vendor | `vendor2@weddingsphere.lk`     |
+| Admin  | `admin@weddingsphere.lk`       |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Additional seeded vendor accounts (`portfolio.vendor@`, `service.vendor@`, `rental.vendor@`) cover vendor-specific portals.
 
-## License
+## Common Commands
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+php artisan test                 # run test suite
+./vendor/bin/pint               # format PHP code
+npm run dev                      # Vite dev server
+npm run build                    # production assets
+php artisan migrate --seed       # reset and seed demo data
+```
+
+Inside Docker, prefix commands with `docker exec weddingsphere-app`.
+
+## Limitations
+
+- Only in-app notifications are delivered; email, SMS and WhatsApp delivery are not connected yet.
+- Live payment gateway and email dispatch integrations are not wired.
+- Connected accounts currently supports Google Calendar only.
+- Some seeded demo data and placeholder content remain in areas still being expanded.
+
+For detailed architecture, routes, data models and conventions, see [`AGENTS.md`](AGENTS.md).
