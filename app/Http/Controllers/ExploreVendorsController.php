@@ -9,11 +9,6 @@ use App\Models\VendorCompare;
 use App\Models\VendorPackage;
 use App\Models\VendorSearch;
 use App\Models\VendorView;
-use App\Models\VendorInquiry;
-use App\Models\VendorPackage;
-use App\Models\VendorSearch;
-use App\Models\VendorView;
-use App\Notifications\InquiryReceived;
 use App\Services\BookingService;
 use App\Services\WeddingBudgetSyncService;
 use Carbon\Carbon;
@@ -300,7 +295,6 @@ class ExploreVendorsController extends Controller
 
         $pendingDates = array_values(array_unique([...$pendingDates, ...$bookingPendingDates]));
 
-        $reviews = $vendor->reviews()->latest()->get();
         $reviews = $vendor->reviews()->published()->latest()->get();
         $ratingValue = max(0.0, min(5.0, (float) $vendor->rating));
         $ratingBreakdown = [
@@ -331,16 +325,6 @@ class ExploreVendorsController extends Controller
                 ->get()
             : collect();
 
-        $recentBookings = $authUser
-            ? Booking::query()
-                ->where('vendor_id', $vendor->id)
-                ->where('user_id', $authUser->id)
-                ->latest('created_at')
-                ->latest('id')
-                ->limit(5)
-                ->get()
-            : collect();
-
         return view('vendors.show', [
             'vendor' => $vendor,
             'gallery' => $gallery,
@@ -354,7 +338,6 @@ class ExploreVendorsController extends Controller
             'selectedDate' => $defaultDate,
             'defaultVenue' => $defaultWedding?->venue_name ?? '',
             'isAvailableOnSelectedDate' => $defaultDate ? ! in_array($defaultDate, $lockedDates, true) : true,
-            'recentInquiries' => $recentInquiries,
             'recentBookings' => $recentBookings,
             'budgetSummary' => $budgetSummary,
             'activeWedding' => $defaultWedding,
@@ -492,6 +475,8 @@ class ExploreVendorsController extends Controller
             'phone.required' => 'Please enter a contact phone number.',
             'wedding_date.after_or_equal' => 'Wedding date cannot be in the past.',
             'package_tier.in' => 'Please choose one of the listed vendor packages.',
+            'message.required' => 'Please include a short note about your wedding.',
+            'message.min' => 'Please write at least 10 characters in your message.',
         ]);
 
         if (! empty($validated['wedding_date'])
@@ -523,124 +508,6 @@ class ExploreVendorsController extends Controller
         $user = $request->user();
         $isCoupleBooking = $user !== null
             && ! in_array((string) ($user->role ?? ''), ['vendor', 'admin'], true);
-        // Signed-in couples create a real Booking (visible in My Bookings and
-        // in the vendor's booking-request workflow). Guests and other roles
-        // keep the legacy VendorInquiry path below.
-        $user = $request->user();
-        $isCoupleBooking = $user !== null
-            && ! in_array((string) ($user->role ?? ''), ['vendor', 'admin'], true);
-
-        if ($isCoupleBooking) {
-            $wedding = $user->weddings()->latest('wedding_date')->first();
-            $eventDate = $validated['wedding_date']
-                ?? $wedding?->wedding_date?->toDateString();
-
-            if (! $eventDate || $eventDate < now()->toDateString()) {
-                $errMsg = 'Please choose a future wedding date for this booking request.';
-                if ($request->expectsJson()) {
-                    return response()->json([
-                        'message' => $errMsg,
-                        'errors' => ['wedding_date' => [$errMsg]],
-                    ], 422);
-                }
-
-                return back()->withErrors(['wedding_date' => $errMsg])->withInput();
-            }
-
-            // Resolve the real package row for custom packages; synthetic
-            // tiers (Signature/Complete/Essential) become an unsaved snapshot
-            // package so BookingService prices strictly from the server value.
-            $packageModel = null;
-            if (str_starts_with((string) $selectedPackage['key'], 'pkg-')) {
-                $packageModel = VendorPackage::query()
-                    ->where('id', (int) substr((string) $selectedPackage['key'], 4))
-                    ->where('vendor_id', $vendor->id)
-                    ->where('is_active', true)
-                    ->first();
-            }
-
-            if ($packageModel === null) {
-                $packageModel = new VendorPackage();
-                $packageModel->forceFill([
-                    'vendor_id' => $vendor->id,
-                    'name' => $selectedPackage['name'],
-                    'price' => (float) $selectedPackage['price'],
-                    'advance_amount' => (float) ($selectedPackage['deposit'] ?? 0),
-                    'is_active' => true,
-                ]);
-            }
-
-            try {
-                $booking = $bookings->createRequest($user, $vendor, $packageModel, $wedding, [
-                    'event_date' => $eventDate,
-                    'event_name' => mb_substr(trim((string) ($wedding?->title ?: 'Wedding Celebration')), 0, 160),
-                    'event_time' => null,
-                    'venue_name' => $venue !== '' ? $venue : ($wedding?->venue_name ?: 'Venue to be confirmed'),
-                    'guest_count' => $wedding?->guest_count_target ?: null,
-                    'customer_name' => trim($validated['couple_name']),
-                    'customer_email' => strtolower(trim($validated['email'])),
-                    'customer_phone' => trim($validated['phone']),
-                    'notes' => $message !== '' ? $message : null,
-                    'addons' => [],
-                ]);
-            } catch (DomainException $e) {
-                $errMsg = $e->getMessage();
-                if ($request->expectsJson()) {
-                    return response()->json([
-                        'message' => $errMsg,
-                        'errors' => ['wedding_date' => [$errMsg]],
-                    ], 422);
-                }
-
-                return back()->withErrors(['wedding_date' => $errMsg])->withInput();
-            }
-
-            $successMsg = "Booking request {$booking->reference_code} sent to {$vendor->business_name}. Track it in My Bookings — payment opens after vendor approval.";
-            $myBookingsUrl = route('workspace.bookings.index', ['highlight' => $booking->reference_code]);
-
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'ok' => true,
-                    'booking_id' => $booking->id,
-                    'reference_code' => $booking->reference_code,
-                    'package_tier' => $selectedPackage['tier'],
-                    'package_name' => $booking->package_name_snapshot,
-                    'package_price' => (float) $booking->total_amount,
-                    'deposit_amount' => (float) $booking->deposit_amount,
-                    'wedding_date' => $booking->event_date?->toDateString(),
-                    'wedding_date_formatted' => $booking->event_date?->format('M d, Y'),
-                    'event_venue' => $booking->venue_name,
-                    'status' => $booking->status,
-                    'created_at_human' => 'Just now',
-                    'message' => $successMsg,
-                    'redirect_url' => $myBookingsUrl,
-                    'my_bookings_url' => $myBookingsUrl,
-                ], 201);
-            }
-
-            return redirect()
-                ->to($myBookingsUrl)
-                ->with('status', $successMsg)
-                ->with('inquiry_success', $successMsg);
-        }
-
-        $inquiry = DB::transaction(function () use ($vendor, $request, $validated, $selectedPackage, $venue, $message): VendorInquiry {
-            $record = VendorInquiry::create([
-                'vendor_id' => $vendor->id,
-                'user_id' => $request->user()?->id,
-                'wedding_id' => $request->user()?->weddings()->latest('wedding_date')->value('id'),
-                'couple_name' => trim($validated['couple_name']),
-                'email' => strtolower(trim($validated['email'])),
-                'phone' => trim($validated['phone']),
-                'wedding_date' => $validated['wedding_date'] ?? null,
-                'event_venue' => $venue !== '' ? $venue : null,
-                'package_tier' => $selectedPackage['tier'],
-                'package_name' => $selectedPackage['name'],
-                'package_price' => (float) $selectedPackage['price'],
-                'deposit_amount' => (float) $selectedPackage['deposit'],
-                'message' => $message !== '' ? $message : null,
-                'status' => 'new',
-            ]);
 
         if (! $isCoupleBooking) {
             $message = $user === null
@@ -709,7 +576,7 @@ class ExploreVendorsController extends Controller
                     'customer_name' => trim($validated['couple_name']),
                     'customer_email' => strtolower(trim($validated['email'])),
                     'customer_phone' => trim($validated['phone']),
-                    'notes' => trim($validated['message']),
+                    'notes' => $message !== '' ? $message : null,
                     'addons' => [],
                 ]);
             } catch (DomainException $e) {

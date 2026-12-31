@@ -11,7 +11,6 @@
     $pendingBookings = $authUser !== null && $authUser->role === 'vendor'
         ? \App\Models\Booking::query()
             ->whereHas('vendor', fn ($q) => $q->where('user_id', $authUser->id))
-<<<<<<< HEAD
             ->whereIn('status', [
                 \App\Models\Booking::STATUS_PENDING_APPROVAL,
                 \App\Models\Booking::STATUS_DEPOSIT_PAID,
@@ -19,12 +18,6 @@
             ->count()
         : 0;
     $pendingCount = $pendingBookings;
-=======
-            ->where('status', \App\Models\Booking::STATUS_PENDING_APPROVAL)
-            ->count()
-        : 0;
-    $pendingCount = (int) ($inquiryStats['new'] ?? 0) + $pendingBookings;
->>>>>>> main
     $chatUnread = ($authUser !== null && $authUser->role === 'vendor')
         ? app(\App\Services\ChatService::class)->unreadTotal($authUser)
         : 0;

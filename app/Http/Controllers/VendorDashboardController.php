@@ -198,9 +198,6 @@ class VendorDashboardController extends Controller
         ];
         $bookingStats['action_required'] = $bookingStats['pending'] + $bookingStats['deposit_paid'];
         $bookingStats['pending_total'] = $bookingStats['pending'] + $bookingStats['accepted'] + $bookingStats['deposit_paid'];
-            'deposit_paid' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)->count(),
-            'confirmed' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_CONFIRMED)->count(),
-        ];
 
         $totalBlockedCount = VendorUnavailableDate::query()
             ->whereIn('vendor_id', $ownedVendorIds)
@@ -653,39 +650,6 @@ class VendorDashboardController extends Controller
         $escrowRevenue = (float) $bookingQuery()
             ->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)
             ->sum('deposit_amount');
-        $escrowRevenue = (float) VendorInquiry::query()
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->where('status', 'confirmed')
-            ->get(['package_price', 'deposit_amount'])
-            ->sum(function ($inq): float {
-                if ($inq->deposit_amount !== null) {
-                    return (float) $inq->deposit_amount;
-                }
-
-                return $inq->package_price !== null ? round((float) $inq->package_price * 0.20, 2) : 0.0;
-            });
-
-        $escrowRevenue += (float) Booking::query()
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)
-            ->sum('deposit_amount');
-
-        $vendorBookingRequests = Booking::query()
-            ->with(['vendor:id,business_name,slug', 'depositPayment'])
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->latest('created_at')
-            ->latest('id')
-            ->limit(50)
-            ->get();
-
-        $selectedId = $request->integer('inquiry');
-        $selectedInquiry = $selectedId > 0
-            ? VendorInquiry::query()
-                ->with('vendor:id,business_name,slug')
-                ->whereIn('vendor_id', $ownedVendorIds)
-                ->whereKey($selectedId)
-                ->first()
-            : null;
 
         $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
             ? $vendor->vendor_type
@@ -699,10 +663,6 @@ class VendorDashboardController extends Controller
             'vendorBookingRequests' => $vendorBookingRequests,
             'bookingStats' => $bookingStats,
             'bookingTabCounts' => $bookingTabCounts,
-            'inquiries' => $inquiries,
-            'vendorBookingRequests' => $vendorBookingRequests,
-            'selectedInquiry' => $selectedInquiry,
-            'inquiryStats' => $inquiryStats,
             'ownedVendorsCount' => $ownedVendorIds->count(),
             'statusFilter' => $statusFilter,
             'escrowRevenue' => $escrowRevenue,

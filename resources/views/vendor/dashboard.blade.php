@@ -171,7 +171,6 @@
          2. FIVE KPI STAT CARDS
          ================================================================ --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-<<<<<<< HEAD
         <x-ws.stat-card label="Action Required" value="{{ str_pad((string) ($bookingStats['action_required'] ?? (($bookingStats['pending'] ?? 0) + ($bookingStats['deposit_paid'] ?? 0))), 2, '0', STR_PAD_LEFT) }}" icon="calendar-check" iconTone="gold">
             <p class="mt-1 text-[11.5px] font-semibold text-ink">Pending Booking Requests</p>
             <p class="mt-0.5 text-[10.5px] text-muted">SLA countdown: &lt;24h decision</p>
@@ -180,16 +179,6 @@
         <x-ws.stat-card label="Full Season" value="{{ str_pad((string) ($bookingStats['confirmed'] ?? 0), 2, '0', STR_PAD_LEFT) }}" icon="rings" iconTone="rose">
             <p class="mt-1 text-[11.5px] font-semibold text-ink">Confirmed Nuptials</p>
             <p class="mt-0.5 text-[10.5px] text-[#2f7544]">{{ $bookingStats['total'] ?? 0 }} total booking requests received</p>
-=======
-        <x-ws.stat-card label="Action Required" value="{{ str_pad((string) ($inquiryStats['new'] + ($bookingStats['pending'] ?? 0)), 2, '0', STR_PAD_LEFT) }}" icon="calendar-check" iconTone="gold">
-            <p class="mt-1 text-[11.5px] font-semibold text-ink">Pending Requests & Inquiries</p>
-            <p class="mt-0.5 text-[10.5px] text-muted">SLA countdown: &lt;24h decision</p>
-        </x-ws.stat-card>
-
-        <x-ws.stat-card label="Full Season" value="{{ str_pad((string) ($inquiryStats['confirmed'] + ($bookingStats['confirmed'] ?? 0)), 2, '0', STR_PAD_LEFT) }}" icon="rings" iconTone="rose">
-            <p class="mt-1 text-[11.5px] font-semibold text-ink">Confirmed Nuptials</p>
-            <p class="mt-0.5 text-[10.5px] text-[#2f7544]">{{ $inquiryStats['total'] + ($bookingStats['total'] ?? 0) }} total requests received</p>
->>>>>>> main
         </x-ws.stat-card>
 
         <x-ws.stat-card label="Immediate Ops" value="{{ str_pad((string) $upcomingThirtyDays, 2, '0', STR_PAD_LEFT) }}" icon="clock" iconTone="gold">
