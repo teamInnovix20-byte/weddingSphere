@@ -164,6 +164,26 @@ final class SriLankanRegions
     }
 
     /**
+     * Build a portable SQL CASE expression resolving a stored location to its
+     * canonical official district key (NULL for unknown/unassigned locations).
+     */
+    public static function districtCaseSql(string $locationSqlExpression): string
+    {
+        $cases = [];
+        $normalized = "LOWER(TRIM(COALESCE({$locationSqlExpression}, '')))";
+
+        foreach (self::LEGACY_ALIASES as $alias => $canonicalDistrict) {
+            $cases[] = "WHEN '{$alias}' THEN '{$canonicalDistrict}'";
+        }
+
+        foreach (array_keys(self::DISTRICTS) as $district) {
+            $cases[] = "WHEN '{$district}' THEN '{$district}'";
+        }
+
+        return "CASE {$normalized} ".implode(' ', $cases).' ELSE NULL END';
+    }
+
+    /**
      * Build a portable SQL CASE expression resolving a district expression to
      * its official province key (NULL for unknown/unassigned locations).
      */

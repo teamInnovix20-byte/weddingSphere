@@ -250,7 +250,7 @@
         </div>
 
         <div class="overflow-x-auto bg-white">
-            <table class="w-full min-w-[1040px] border-collapse text-left">
+            <table class="w-full min-w-[1080px] border-collapse text-left">
                 <thead>
                     <tr class="border-b border-line/70 bg-bg-soft/60 text-[9.5px] font-bold uppercase tracking-[.1em] text-[#6c5f63]">
                         <th class="px-4 py-3">Transaction Ref &amp; Date</th>
@@ -261,7 +261,7 @@
                         <th class="px-3 py-3 text-right">Total / Balance</th>
                         <th class="px-3 py-3">Status / Flag</th>
                         <th class="px-3 py-3">Invoice Ref</th>
-                        <th class="px-4 py-3 text-right">Actions</th>
+                        <th class="whitespace-nowrap px-4 py-3 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line/70">
@@ -334,9 +334,9 @@
                                 <span class="font-mono text-[10.5px] font-semibold text-[#4a3a3f]">{{ $payment->invoice_number }}</span>
                                 <p class="mt-0.5 text-[9px] text-muted">Deposit receipt</p>
                             </td>
-                            <td class="px-4 py-3.5 text-right align-top">
+                            <td class="whitespace-nowrap px-4 py-3.5 text-right align-top">
                                 <a href="{{ route('admin.payments.show', $payment->transaction_reference) }}"
-                                   class="inline-flex h-7 items-center rounded-md bg-wine-dark px-2.5 text-[10px] font-semibold text-white transition hover:bg-wine">
+                                   class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md bg-wine-dark px-3 text-[10px] font-semibold text-white transition hover:bg-wine">
                                     View Details
                                 </a>
                             </td>

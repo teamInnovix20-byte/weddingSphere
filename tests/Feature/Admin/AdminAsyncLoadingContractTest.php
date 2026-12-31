@@ -241,7 +241,7 @@ class AdminAsyncLoadingContractTest extends TestCase
         $this->assertStringNotContainsString('location.reload', $asyncJs);
     }
 
-    public function test_overview_opts_into_shared_admin_async_and_analytics_remains_excluded(): void
+    public function test_overview_and_analytics_opt_into_shared_admin_async(): void
     {
         $admin = $this->createAdmin();
 
@@ -293,9 +293,22 @@ class AdminAsyncLoadingContractTest extends TestCase
         $this->assertStringNotContainsString('form.submit()', $overviewHtml);
         $this->assertStringNotContainsString('requestSubmit()', $overviewHtml);
 
-        $this->actingAs($admin)
+        $analyticsHtml = $this->actingAs($admin)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'text/html',
+            ])
             ->get(route('admin.analytics'))
             ->assertOk()
-            ->assertDontSee('data-admin-async', false);
+            ->getContent();
+
+        $this->assertStringContainsString('data-admin-async', $analyticsHtml);
+        $this->assertStringContainsString('data-async-form', $analyticsHtml);
+        $this->assertStringContainsString('data-async-autosubmit', $analyticsHtml);
+        $this->assertStringContainsString('data-async-error-slot', $analyticsHtml);
+        foreach (['filter-reset', 'kpis', 'trend-row', 'matrix', 'regions', 'bottom-row', 'analytics-footer'] as $region) {
+            $this->assertStringContainsString('data-async-region="'.$region.'"', $analyticsHtml, "Missing {$region} on analytics");
+        }
+        $this->assertStringNotContainsString('data-async-order-form', $analyticsHtml);
     }
 }
