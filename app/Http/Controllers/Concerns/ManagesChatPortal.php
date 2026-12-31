@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Http\Requests\SendChatMessageRequest;
+use App\Models\Booking;
 use App\Models\Conversation;
 use App\Models\MessageAttachment;
 use App\Models\User;
@@ -77,7 +78,18 @@ trait ManagesChatPortal
                 return redirect()->route($this->prefix())->with('error', $draftResult);
             }
 
-            $draft = $draftResult;
+            if (is_array($draftResult)) {
+                $existing = $this->existingConversationForDraft($user, $draftResult);
+
+                if ($existing instanceof Conversation) {
+                    $conversation = $conversations->firstWhere('id', $existing->id) ?? $existing;
+                    $chat->markRead($conversation, $user);
+                    $conversation->unread_count = 0;
+                    $messages = $chat->messagesFor($conversation);
+                } else {
+                    $draft = $draftResult;
+                }
+            }
         }
 
         return view($this->pageView(), [
@@ -121,8 +133,9 @@ trait ManagesChatPortal
         $user = $this->guardPortal($request);
         $record = $this->findConversation($user, (int) $conversation);
         $chat = $this->chat();
+        $conversations = $chat->conversationsFor($user);
         $messages = $chat->messagesFor($record);
-        $unread = $chat->unreadTotal($user);
+        $unread = (int) $conversations->sum('unread_count');
 
         return $this->json(array_merge(
             $this->conversationMeta($record),
@@ -130,11 +143,12 @@ trait ManagesChatPortal
                 'conversation_id' => (int) $record->id,
                 'html' => $this->threadHtml($record, $messages),
                 'messages_html' => $this->messagesHtml($record, $messages),
-                'list_html' => $this->listHtml($chat->conversationsFor($user), (int) $record->id),
+                'list_html' => $this->listHtml($conversations, (int) $record->id),
                 'latest_message_id' => (int) ($messages->last()?->id ?? 0),
                 'unread_in_conversation' => $record->unreadCountFor($user),
                 'unread' => $unread,
                 'count_label' => $this->countLabel($unread),
+                'count' => $conversations->count(),
             ],
         ));
     }
@@ -148,7 +162,33 @@ trait ManagesChatPortal
             return $this->json(['message' => $draft ?: 'This chat cannot be started.'], 404);
         }
 
+        $existing = $this->existingConversationForDraft($user, $draft);
+
+        if ($existing instanceof Conversation) {
+            $chat = $this->chat();
+            $conversations = $chat->conversationsFor($user);
+            $messages = $chat->messagesFor($existing);
+            $unread = (int) $conversations->sum('unread_count');
+
+            return $this->json(array_merge(
+                $this->conversationMeta($existing),
+                [
+                    'existing' => true,
+                    'conversation_id' => (int) $existing->id,
+                    'html' => $this->threadHtml($existing, $messages),
+                    'messages_html' => $this->messagesHtml($existing, $messages),
+                    'list_html' => $this->listHtml($conversations, (int) $existing->id),
+                    'latest_message_id' => (int) ($messages->last()?->id ?? 0),
+                    'unread_in_conversation' => $existing->unreadCountFor($user),
+                    'unread' => $unread,
+                    'count_label' => $this->countLabel($unread),
+                    'count' => $conversations->count(),
+                ],
+            ));
+        }
+
         return $this->json(array_merge($this->draftMeta($draft), [
+            'existing' => false,
             'html' => $this->draftHtml($draft, true),
         ]));
     }
@@ -195,7 +235,8 @@ trait ManagesChatPortal
         $chat->markRead($record, $user);
 
         if ($request->expectsJson()) {
-            $unread = $chat->unreadTotal($user);
+            $conversations = $chat->conversationsFor($user);
+            $unread = (int) $conversations->sum('unread_count');
 
             return $this->json([
                 'ok' => true,
@@ -203,7 +244,8 @@ trait ManagesChatPortal
                 'unread_count' => 0,
                 'unread' => $unread,
                 'count_label' => $this->countLabel($unread),
-                'list_html' => $this->listHtml($chat->conversationsFor($user), (int) $record->id),
+                'count' => $conversations->count(),
+                'list_html' => $this->listHtml($conversations, (int) $record->id),
             ]);
         }
 
@@ -252,7 +294,8 @@ trait ManagesChatPortal
         $messages = $chat->messagesFor($conversation);
 
         if ($request->expectsJson()) {
-            $unread = $chat->unreadTotal($user);
+            $conversations = $chat->conversationsFor($user);
+            $unread = (int) $conversations->sum('unread_count');
 
             return $this->json(array_merge($this->conversationMeta($conversation), [
                 'ok' => true,
@@ -261,9 +304,10 @@ trait ManagesChatPortal
                 'html' => $this->threadHtml($conversation, $messages),
                 'messages_html' => $this->messagesHtml($conversation, $messages),
                 'latest_message_id' => (int) ($messages->last()?->id ?? 0),
-                'list_html' => $this->listHtml($chat->conversationsFor($user), (int) $conversation->id),
+                'list_html' => $this->listHtml($conversations, (int) $conversation->id),
                 'unread' => $unread,
                 'count_label' => $this->countLabel($unread),
+                'count' => $conversations->count(),
             ]), 201);
         }
 
@@ -273,7 +317,7 @@ trait ManagesChatPortal
     }
 
     /**
-     * @return array{vendor: Vendor}|array{couple: User, vendor: Vendor, inquiry: VendorInquiry}|string|null
+     * @return array{vendor: Vendor}|array{couple: User, vendor: Vendor, booking: Booking|null, inquiry: VendorInquiry|null, source_type: 'booking'|'inquiry', reference: string}|string|null
      */
     protected function resolveDraftFromRequest(Request $request, User $user): array|string|null
     {
@@ -295,14 +339,38 @@ trait ManagesChatPortal
 
         $coupleId = (int) $request->input('couple', $request->query('couple', 0));
         $inquiryId = (int) $request->input('inquiry', $request->query('inquiry', 0));
+        $bookingId = (int) $request->input('booking', $request->query('booking', 0));
 
         if ($coupleId <= 0) {
             return null;
         }
 
-        $resolved = $chat->resolveVendorDraft($user, $coupleId, $inquiryId > 0 ? $inquiryId : null);
+        $resolved = $chat->resolveVendorDraft(
+            $user,
+            $coupleId,
+            $inquiryId > 0 ? $inquiryId : null,
+            $bookingId > 0 ? $bookingId : null,
+        );
 
-        return $resolved ?? 'You can only message couples who sent an inquiry to your storefront.';
+        return $resolved ?? 'You can only message couples who have a booking request or inquiry with your storefront.';
+    }
+
+    /**
+     * Look up an existing conversation for a resolved draft so repeat visits
+     * open the existing thread instead of an empty draft.
+     *
+     * @param  array<string, mixed>  $draft
+     */
+    protected function existingConversationForDraft(User $user, array $draft): ?Conversation
+    {
+        $couple = $this->portal() === 'couple' ? $user : ($draft['couple'] ?? null);
+        $vendor = $draft['vendor'] ?? null;
+
+        if (! $couple instanceof User || ! $vendor instanceof Vendor) {
+            return null;
+        }
+
+        return $this->chat()->findExistingConversation($couple, $vendor);
     }
 
     protected function findConversation(User $user, int $id): Conversation
@@ -350,11 +418,15 @@ trait ManagesChatPortal
             ];
         }
 
-        $inquiry = $draft['inquiry'];
+        $sourceType = $draft['source_type'] ?? (! empty($draft['booking']) ? 'booking' : 'inquiry');
+        $reference = $draft['reference']
+            ?? ($sourceType === 'booking'
+                ? ($draft['booking']->reference_code ?: '#'.$draft['booking']->id)
+                : ($draft['inquiry']->reference_code ?: '#'.$draft['inquiry']->id));
 
         return [
             'title' => trim((string) $draft['couple']->name) ?: 'Couple',
-            'subtitle' => 'Inquiry '.($inquiry->reference_code ?: '#'.$inquiry->id),
+            'subtitle' => ($sourceType === 'booking' ? 'Booking ' : 'Inquiry ').$reference,
         ];
     }
 

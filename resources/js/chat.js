@@ -212,6 +212,13 @@
             latestMessageId: parseInt(page.dataset.latestMessageId, 10) || 0,
         };
 
+        const totalBadge = page.querySelector('[data-chat-page-total]');
+
+        const applyTotal = (count) => {
+            if (!totalBadge || typeof count !== 'number') return;
+            totalBadge.textContent = String(Math.max(0, count));
+        };
+
         const applyUnread = (unread, countLabel) => {
             const count = Math.max(0, parseInt(unread, 10) || 0);
             const label = countLabel || (count > 99 ? '99+' : String(count));
@@ -237,6 +244,7 @@
                 if (!response.ok || !data) return;
                 applyListHtml(data.html);
                 applyUnread(data.unread, data.count_label);
+                applyTotal(data.count);
             } catch (error) {
                 // Non-fatal; next tick retries.
             } finally {
@@ -255,6 +263,7 @@
                 });
                 if (!response.ok || !data) return;
                 applyUnread(data.unread, data.count_label);
+                applyTotal(data.count);
                 if (data.list_html) applyListHtml(data.list_html);
             } catch (error) {
                 // Non-fatal.
@@ -287,6 +296,7 @@
                 }
 
                 applyUnread(data.unread, data.count_label);
+                applyTotal(data.count);
                 if (data.list_html) applyListHtml(data.list_html);
 
                 if (Number(data.unread_in_conversation || 0) > 0) {
@@ -364,7 +374,7 @@
 
                 if (isDraft) {
                     const url = new URL(window.location.href);
-                    ['vendor', 'couple', 'inquiry'].forEach((key) => url.searchParams.delete(key));
+                    ['vendor', 'couple', 'inquiry', 'booking'].forEach((key) => url.searchParams.delete(key));
                     url.searchParams.set('conversation', String(conversationId));
                     window.location.assign(url.toString());
                     return;
@@ -378,6 +388,7 @@
 
                 if (data.list_html) applyListHtml(data.list_html);
                 applyUnread(data.unread, data.count_label);
+                applyTotal(data.count);
 
                 form.reset();
                 renderAttachmentChips(form);
@@ -586,6 +597,7 @@
                 });
                 if (!response.ok || !data) return;
                 applyUnread(data.unread, data.count_label);
+                applyTotal(data.count);
                 if (data.list_html && Number(state.conversationId) === Number(id)) {
                     applyListHtml(data.list_html);
                 }
@@ -643,6 +655,7 @@
 
                 state.latestMessageId = Math.max(state.latestMessageId, latest);
                 applyUnread(data.unread, data.count_label);
+                applyTotal(data.count);
                 if (data.list_html) applyListHtml(data.list_html);
                 if (initial) scrollMessages();
 
@@ -688,6 +701,27 @@
                 }
 
                 if (state.mode !== 'draft' || JSON.stringify(state.draft) !== JSON.stringify(params)) return;
+
+                const existingConversationId = parseInt(data.conversation_id, 10) || 0;
+                if (existingConversationId > 0) {
+                    state.mode = 'thread';
+                    state.conversationId = existingConversationId;
+                    state.draft = null;
+                    state.latestMessageId = parseInt(data.latest_message_id, 10) || 0;
+                    threadView.innerHTML = data.html || '';
+                    setModeVisual('thread');
+                    if (data.list_html) applyListHtml(data.list_html);
+                    applyUnread(data.unread, data.count_label);
+                    applyTotal(data.count);
+                    scrollMessages();
+                    persist();
+
+                    if (Number(data.unread_in_conversation || 0) > 0) {
+                        markRead(existingConversationId);
+                    }
+                    return;
+                }
+
                 threadView.innerHTML = data.html || '';
             } catch (error) {
                 showNotice('This chat cannot be started.');
@@ -794,6 +828,7 @@
                 setModeVisual('thread');
                 if (data.list_html) applyListHtml(data.list_html);
                 applyUnread(data.unread, data.count_label);
+                applyTotal(data.count);
                 scrollMessages();
                 persist();
                 threadView.querySelector('[data-chat-body]')?.focus();
@@ -868,7 +903,9 @@
             if (coupleTrigger) {
                 e.preventDefault();
                 const params = { couple: coupleTrigger.getAttribute('data-chat-open-couple') };
+                const bookingId = coupleTrigger.getAttribute('data-chat-open-booking');
                 const inquiryId = coupleTrigger.getAttribute('data-chat-open-inquiry');
+                if (bookingId) params.booking = bookingId;
                 if (inquiryId) params.inquiry = inquiryId;
                 openDraft(params);
             }
