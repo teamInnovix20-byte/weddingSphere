@@ -345,7 +345,7 @@
             </div>
         @else
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[1040px] border-collapse text-left">
+                <table class="w-full min-w-[1100px] border-collapse text-left">
                     <thead>
                         <tr class="border-b border-line/70 bg-[#faf6f3] text-[9.5px] font-bold uppercase tracking-[.08em] text-muted">
                             <th class="px-4 py-3">Booking Ref &amp; Status</th>
@@ -354,7 +354,7 @@
                             <th class="px-3 py-3">Category &amp; Package</th>
                             <th class="px-3 py-3">Value &amp; Deposit</th>
                             <th class="px-3 py-3">Schedule &amp; Lock</th>
-                            <th class="px-4 py-3 text-right">Actions</th>
+                            <th class="whitespace-nowrap px-4 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line/60 text-[11.5px]">
@@ -492,16 +492,16 @@
                                 </td>
 
                                 {{-- Actions --}}
-                                <td class="px-4 py-3.5 text-right">
-                                    <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                <td class="whitespace-nowrap px-4 py-3.5 text-right">
+                                    <div class="inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">
                                         <a href="{{ route('admin.bookings.show', $booking) }}"
-                                           class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-wine-dark px-3 text-[11px] font-semibold text-white transition hover:bg-wine">
+                                           class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-wine-dark px-3 text-[11px] font-semibold text-white transition hover:bg-wine">
                                             <x-admin.icon name="eye" :size="12" /> Inspect
                                         </a>
                                         @if ($booking->depositPayment)
                                             <a href="{{ route('admin.bookings.invoice', $booking) }}"
                                                target="_blank" rel="noopener"
-                                               class="inline-flex h-8 items-center gap-1 rounded-lg bg-[#f2ede5] px-2.5 text-[11px] font-semibold text-ink transition hover:bg-[#ebe4d9]">
+                                               class="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[#f2ede5] px-2.5 text-[11px] font-semibold text-ink transition hover:bg-[#ebe4d9]">
                                                 <x-admin.icon name="receipt" :size="12" class="text-muted" /> Invoice
                                             </a>
                                         @endif
@@ -520,7 +520,7 @@
                     of <strong class="font-semibold text-ink">{{ number_format($bookings->total()) }}</strong> booking{{ $bookings->total() === 1 ? '' : 's' }}
                 </p>
                 <div class="text-[11.5px]">
-                    {{ $bookings->links() }}
+                    {{ $bookings->links('vendor.pagination.ws') }}
                 </div>
             </div>
         @endif
