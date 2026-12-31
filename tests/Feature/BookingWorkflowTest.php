@@ -6,10 +6,12 @@ use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Models\User;
 use App\Models\Vendor;
+use Illuminate\Testing\TestResponse;
 use App\Models\VendorPackage;
 use App\Models\VendorUnavailableDate;
 use App\Models\Wedding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class BookingWorkflowTest extends TestCase
@@ -52,10 +54,26 @@ class BookingWorkflowTest extends TestCase
         return [$owner, $vendor, $package];
     }
 
+    /**
+     * Submit a booking request the only supported way: from the vendor
+     * profile (Explore Vendors) while signed in as a couple.
+     */
+    private function submitBookingViaVendorProfile(User $couple, Vendor $vendor, VendorPackage $package, array $overrides = []): TestResponse
+    {
+        return $this->actingAs($couple)->post(route('vendors.inquire', $vendor), array_merge([
+            'couple_name' => 'Nimali Perera',
+            'email' => 'nimali@example.lk',
+            'phone' => '+94 77 333 4444',
+            'wedding_date' => now()->addMonths(4)->toDateString(),
+            'event_venue' => 'Cinnamon Grand Colombo',
+            'package_tier' => $package->name,
+            'message' => 'We would like to request this package for our wedding celebration.',
+        ], $overrides));
+    }
+
     public function test_guests_are_redirected_to_login_for_booking_routes(): void
     {
         $this->get(route('workspace.bookings.index'))->assertRedirect(route('login'));
-        $this->get(route('workspace.bookings.request'))->assertRedirect(route('login'));
         $this->get(route('workspace.bookings.checkout'))->assertRedirect(route('login'));
         $this->get(route('workspace.bookings.payment-success'))->assertRedirect(route('login'));
         $this->get(route('workspace.bookings.invoices'))->assertRedirect(route('login'));
@@ -77,28 +95,34 @@ class BookingWorkflowTest extends TestCase
         [$vendorOwner, $vendor, $package] = $this->createVendorWithPackage();
         $eventDate = now()->addMonths(4)->toDateString();
 
-        // 1. Submit booking request (tampered client totals must be ignored)
-        $this->actingAs($couple)->post(route('workspace.bookings.store'), [
-            'vendor_id' => $vendor->id,
-            'vendor_package_id' => $package->id,
-            'event_date' => $eventDate,
-            'event_name' => 'Poruwa Ceremony',
-            'venue_name' => 'Cinnamon Grand Colombo',
-            'guest_count' => 220,
-            'customer_name' => 'Nimali Perera',
-            'customer_email' => 'nimali@example.lk',
-            'customer_phone' => '+94 77 333 4444',
-            'addons' => ['extra-hour'], // +25,000
-            'total_amount' => 1, // ignored!
-        ])->assertRedirect();
+        // 1. Submit booking request from the vendor profile (Explore Vendors).
+        // Signed-in couples create a real Booking, never a VendorInquiry, and
+        // the server prices strictly from the DB package.
+        $submitResponse = $this->submitBookingViaVendorProfile($couple, $vendor, $package, [
+            'wedding_date' => $eventDate,
+        ]);
+        $submitResponse->assertRedirect();
 
         $booking = Booking::query()->firstOrFail();
+        $submitResponse->assertRedirect(route('workspace.bookings.index', ['highlight' => $booking->reference_code]));
+        $this->assertDatabaseCount('vendor_inquiries', 0);
         $this->assertSame(Booking::STATUS_PENDING_APPROVAL, $booking->status);
         $this->assertSame(Booking::PAYMENT_UNPAID, $booking->payment_status);
-        // Server-side math: 200,000 + 25,000 = 225,000; deposit 20% = 45,000; balance = 180,000
-        $this->assertSame('225000.00', number_format((float) $booking->total_amount, 2, '.', ''));
-        $this->assertSame('45000.00', number_format((float) $booking->deposit_amount, 2, '.', ''));
-        $this->assertSame('180000.00', number_format((float) $booking->balance_amount, 2, '.', ''));
+        $this->assertSame($couple->id, $booking->user_id);
+        $this->assertSame($package->id, $booking->vendor_package_id);
+        // Server-side math: package 200,000; deposit 20% = 40,000; balance = 160,000
+        $this->assertSame('200000.00', number_format((float) $booking->total_amount, 2, '.', ''));
+        $this->assertSame('40000.00', number_format((float) $booking->deposit_amount, 2, '.', ''));
+        $this->assertSame('160000.00', number_format((float) $booking->balance_amount, 2, '.', ''));
+
+        // The new request is visible in the couple's My Bookings list
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.index'))
+            ->assertOk()
+            ->assertSee($booking->reference_code)
+            ->assertSee('Pending Approval')
+            ->assertSee('Explore Vendors')
+            ->assertDontSee('New Booking Request');
 
         // 2. Payment blocked while pending approval
         $this->actingAs($couple)
@@ -118,11 +142,18 @@ class BookingWorkflowTest extends TestCase
             ->assertSessionHasErrors('payment');
         $this->assertDatabaseCount('booking_payments', 0);
 
-        // 3. Vendor sees request on dashboard and accepts
+        // 3. Vendor sees request on dashboard and bookings page, then accepts
         $this->actingAs($vendorOwner)
             ->get(route('vendor.dashboard'))
             ->assertOk()
-            ->assertSee($booking->reference_code);
+            ->assertSee($booking->reference_code)
+            ->assertSee('Booking Requests');
+
+        $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings'))
+            ->assertOk()
+            ->assertSee($booking->reference_code)
+            ->assertSee('Accept Booking');
 
         $this->actingAs($vendorOwner)
             ->patch(route('vendor.booking-requests.accept', $booking))
@@ -148,7 +179,7 @@ class BookingWorkflowTest extends TestCase
             'ref' => $booking->reference_code,
             'txn' => $payment->transaction_reference,
         ]));
-        $this->assertSame('45000.00', number_format((float) $payment->amount, 2, '.', ''));
+        $this->assertSame('40000.00', number_format((float) $payment->amount, 2, '.', ''));
         $this->assertStringStartsWith('WS-TXN-', $payment->transaction_reference);
         $this->assertStringStartsWith('WS-INV-', $payment->invoice_number);
 
@@ -219,15 +250,12 @@ class BookingWorkflowTest extends TestCase
         [$vendorOwner, $vendor, $package] = $this->createVendorWithPackage();
         [$otherVendorOwner] = $this->createVendorWithPackage(['business_name' => 'Other Vendor']);
 
-        $this->actingAs($alice)->post(route('workspace.bookings.store'), [
-            'vendor_id' => $vendor->id,
-            'vendor_package_id' => $package->id,
-            'event_date' => now()->addMonths(3)->toDateString(),
-            'event_name' => 'Homecoming',
-            'venue_name' => 'Galle Face Hotel',
-            'customer_name' => 'Alice',
-            'customer_email' => 'alice@example.lk',
-            'customer_phone' => '+94 77 555 6666',
+        $this->submitBookingViaVendorProfile($alice, $vendor, $package, [
+            'couple_name' => 'Alice',
+            'email' => 'alice@example.lk',
+            'phone' => '+94 77 555 6666',
+            'wedding_date' => now()->addMonths(3)->toDateString(),
+            'event_venue' => 'Galle Face Hotel',
         ])->assertRedirect();
 
         $booking = Booking::query()->firstOrFail();
@@ -263,15 +291,214 @@ class BookingWorkflowTest extends TestCase
             'reason' => 'Already booked',
         ]);
 
-        $this->actingAs($alice)->post(route('workspace.bookings.store'), [
+        $this->submitBookingViaVendorProfile($alice, $vendor, $package, [
+            'wedding_date' => $blockedDate,
+        ])->assertSessionHasErrors('wedding_date');
+    }
+
+    public function test_dashboard_booking_request_routes_are_removed(): void
+    {
+        $couple = User::factory()->create(['role' => 'couple']);
+
+        $this->actingAs($couple)->get('/workspace/bookings/request')->assertNotFound();
+        $this->actingAs($couple)->post('/workspace/bookings')->assertStatus(405);
+
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.index'))
+            ->assertOk()
+            ->assertDontSee('New Booking Request')
+            ->assertSee(route('vendors.explore'), false);
+    }
+
+    public function test_verified_review_requires_eligible_booking_and_is_saved_once(): void
+    {
+        $couple = User::factory()->create(['role' => 'couple', 'name' => 'Nimali & Kasun']);
+        $otherCouple = User::factory()->create(['role' => 'couple']);
+        [$vendorOwner, $vendor, $package] = $this->createVendorWithPackage();
+
+        $this->submitBookingViaVendorProfile($couple, $vendor, $package)->assertRedirect();
+        $booking = Booking::query()->firstOrFail();
+
+        // No review form for a merely pending booking
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.review'))
+            ->assertOk()
+            ->assertSee('No bookings eligible for review yet');
+
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.review', ['ref' => $booking->reference_code]))
+            ->assertOk()
+            ->assertSee('not eligible for a review');
+
+        $this->actingAs($couple)
+            ->post(route('workspace.bookings.review.store'), [
+                'reference_code' => $booking->reference_code,
+                'rating' => 5,
+                'title' => 'Wonderful team',
+                'body' => 'They were punctual, kind and delivered beautiful work for our day.',
+                'certify' => '1',
+            ])
+            ->assertRedirect(route('workspace.bookings.index'))
+            ->assertSessionHasErrors('booking');
+
+        // Accept + pay deposit to make the booking review-eligible
+        $this->actingAs($vendorOwner)
+            ->patch(route('vendor.booking-requests.accept', $booking))
+            ->assertRedirect();
+
+        $this->actingAs($couple)
+            ->post(route('workspace.bookings.deposit.store', $booking), [
+                'method' => 'bank_transfer',
+                'payer_name' => 'Nimali Perera',
+                'payer_email' => 'nimali@example.lk',
+                'payer_phone' => '+94 77 333 4444',
+                'terms_accepted' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($couple)
+            ->get(route('workspace.bookings.review', ['ref' => $booking->reference_code]))
+            ->assertOk()
+            ->assertSee($booking->vendor_name_snapshot)
+            ->assertSee($booking->reference_code)
+            ->assertDontSee('Claire');
+
+        $this->actingAs($couple)
+            ->post(route('workspace.bookings.review.store'), [
+                'reference_code' => $booking->reference_code,
+                'rating' => 5,
+                'title' => 'Wonderful team',
+                'body' => 'They were punctual, kind and delivered beautiful work for our day.',
+                'certify' => '1',
+            ])
+            ->assertRedirect(route('workspace.bookings.index', ['highlight' => $booking->reference_code]));
+
+        $this->assertDatabaseHas('vendor_reviews', [
             'vendor_id' => $vendor->id,
-            'vendor_package_id' => $package->id,
-            'event_date' => $blockedDate,
-            'event_name' => 'Reception',
-            'venue_name' => 'Colombo',
-            'customer_name' => 'Alice',
-            'customer_email' => 'alice@example.lk',
-            'customer_phone' => '+94 77 555 6666',
-        ])->assertSessionHasErrors('event_date');
+            'user_id' => $couple->id,
+            'title' => 'Wonderful team',
+            'is_verified' => 1,
+        ]);
+
+        // A second review for the same vendor is blocked, for owner and others alike
+        $this->actingAs($couple)
+            ->post(route('workspace.bookings.review.store'), [
+                'reference_code' => $booking->reference_code,
+                'rating' => 4,
+                'title' => 'Second attempt',
+                'body' => 'Trying to submit a duplicate review for the same vendor.',
+                'certify' => '1',
+            ])
+            ->assertSessionHasErrors('booking');
+
+        $this->actingAs($otherCouple)
+            ->post(route('workspace.bookings.review.store'), [
+                'reference_code' => $booking->reference_code,
+                'rating' => 4,
+                'title' => 'Not my booking',
+                'body' => 'Trying to review a booking owned by another couple.',
+                'certify' => '1',
+            ])
+            ->assertRedirect(route('workspace.bookings.index'))
+            ->assertSessionHasErrors('booking');
+
+        $this->assertDatabaseCount('vendor_reviews', 1);
+    }
+
+    public function test_vendor_booking_requests_page_tabs_counts_and_confirm_flow(): void
+    {
+        $couple = User::factory()->create(['role' => 'couple', 'name' => 'Nimali & Kasun']);
+        [$vendorOwner, $vendor, $package] = $this->createVendorWithPackage();
+
+        $makeBooking = function (int $months) use ($couple, $vendor, $package): Booking {
+            $this->submitBookingViaVendorProfile($couple, $vendor, $package, [
+                'wedding_date' => now()->addMonths($months)->toDateString(),
+            ])->assertRedirect();
+
+            return Booking::query()->latest('id')->firstOrFail();
+        };
+
+        $pending = $makeBooking(2);
+        $accepted = $makeBooking(3);
+        $toConfirm = $makeBooking(4);
+        $rejected = $makeBooking(5);
+        $cancelled = $makeBooking(6);
+
+        // Accept -> deposit -> vendor confirm for one booking
+        $this->actingAs($vendorOwner)->patch(route('vendor.booking-requests.accept', $accepted))->assertRedirect(route('vendor.bookings').'#vendor-booking-requests');
+        $this->actingAs($vendorOwner)->patch(route('vendor.booking-requests.accept', $toConfirm))->assertRedirect();
+        $this->actingAs($couple)->post(route('workspace.bookings.deposit.store', $toConfirm), [
+            'method' => 'bank_transfer',
+            'payer_name' => 'Nimali Perera',
+            'payer_email' => 'nimali@example.lk',
+            'payer_phone' => '+94 77 333 4444',
+            'terms_accepted' => '1',
+        ])->assertRedirect();
+        $toConfirm->refresh();
+        $this->assertSame(Booking::STATUS_DEPOSIT_PAID, $toConfirm->status);
+
+        // Deposit-paid booking appears under Pending with Confirm Booking
+        $pendingPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'pending']))
+            ->assertOk()
+            ->assertDontSee('Incoming Booking Inquiries');
+        $pendingSection = Str::between($pendingPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString('All (5)', $pendingSection);
+        $this->assertStringContainsString('Pending (5)', $pendingSection);
+        $this->assertStringContainsString('Confirmed (0)', $pendingSection);
+        $this->assertStringContainsString('Declined (0)', $pendingSection);
+        $this->assertStringContainsString($toConfirm->reference_code, $pendingSection);
+        $this->assertStringContainsString('Confirm Booking', $pendingSection);
+        $this->assertStringContainsString($pending->reference_code, $pendingSection);
+
+        $this->actingAs($vendorOwner)
+            ->patch(route('vendor.booking-requests.confirm', $toConfirm))
+            ->assertRedirect(route('vendor.bookings').'#vendor-booking-requests');
+        $toConfirm->refresh();
+        $this->assertSame(Booking::STATUS_CONFIRMED, $toConfirm->status);
+
+        // Reject one (reason required) and cancel one as the couple
+        $this->actingAs($vendorOwner)->patch(route('vendor.booking-requests.reject', $rejected), [
+            'rejection_reason' => 'Already committed elsewhere that week.',
+        ])->assertRedirect();
+        $this->actingAs($couple)->delete(route('workspace.bookings.cancel', $cancelled))->assertRedirect();
+
+        // Confirmed tab
+        $confirmedPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'confirmed']))
+            ->assertOk();
+        $confirmedSection = Str::between($confirmedPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString('Pending (2)', $confirmedSection);
+        $this->assertStringContainsString('Confirmed (1)', $confirmedSection);
+        $this->assertStringContainsString('Declined (2)', $confirmedSection);
+        $this->assertStringContainsString($toConfirm->reference_code, $confirmedSection);
+        $this->assertStringNotContainsString($pending->reference_code, $confirmedSection);
+        $this->assertStringNotContainsString('Confirm Booking', $confirmedSection);
+
+        // Declined tab (rejected + cancelled) shows the rejection reason
+        $declinedPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'declined']))
+            ->assertOk();
+        $declinedSection = Str::between($declinedPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString($rejected->reference_code, $declinedSection);
+        $this->assertStringContainsString('Already committed elsewhere that week.', $declinedSection);
+        $this->assertStringContainsString($cancelled->reference_code, $declinedSection);
+        $this->assertStringNotContainsString($pending->reference_code, $declinedSection);
+
+        // All tab + invalid status falls back to all
+        $allPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'bogus']))
+            ->assertOk();
+        $allSection = Str::between($allPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString('All (5)', $allSection);
+        $this->assertStringContainsString($pending->reference_code, $allSection);
+        $this->assertStringContainsString($toConfirm->reference_code, $allSection);
+
+        // Dashboard no longer shows Incoming Booking Inquiries
+        $this->actingAs($vendorOwner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Incoming Booking Inquiries')
+            ->assertSee('Booking Requests');
     }
 }

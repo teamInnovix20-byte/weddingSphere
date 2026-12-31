@@ -23,6 +23,7 @@ class VendorNotificationController extends Controller
     public const CATEGORY_LABELS = [
         'all' => 'All',
         'inquiries' => 'Inquiries',
+        'bookings' => 'Bookings',
         'application' => 'Application',
         'system' => 'System',
     ];
@@ -45,7 +46,7 @@ class VendorNotificationController extends Controller
         $counts = $this->counts($user);
 
         $visibleCategories = ['all'];
-        foreach (['inquiries', 'application', 'system'] as $extra) {
+        foreach (['inquiries', 'bookings', 'application', 'system'] as $extra) {
             if ($counts[$extra]['total'] > 0) {
                 $visibleCategories[] = $extra;
             }

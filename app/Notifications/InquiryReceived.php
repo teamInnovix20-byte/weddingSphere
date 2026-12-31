@@ -67,7 +67,7 @@ class InquiryReceived extends WorkspaceNotification
             'body' => implode(' ', $parts) ?: 'Open your dashboard to read the full request.',
             'reference' => $this->reference,
             'action_label' => 'View inquiry',
-            'action_url' => route('vendor.dashboard').'#incoming-inquiries-heading',
+            'action_url' => route('vendor.bookings').'#vendor-booking-requests',
             'wedding_id' => null,
             'meta' => [
                 'inquiry_id' => $this->inquiryId,

@@ -34,7 +34,7 @@
         <x-ws.page-header
             eyebrow="Vendor Portal"
             title="Notifications"
-            :subtitle="'Booking inquiries and application updates for '.$vendor->business_name.'.'">
+            :subtitle="'Booking requests and application updates for '.$vendor->business_name.'.'">
             @if ($counts['all']['unread'] > 0)
                 <form method="POST" action="{{ route('vendor.notifications.read-all') }}">
                     @csrf
@@ -196,7 +196,7 @@
                 <p class="mt-1 text-[11px] text-muted">Jump to the pages where these updates come from.</p>
                 <ul class="mt-4 space-y-2">
                     @foreach ([
-                        ['calendar-check', 'Booking inquiries', 'Review and reply to incoming requests', route('vendor.dashboard').'#incoming-inquiries-heading'],
+                        ['calendar-check', 'Booking requests', 'Review and answer pending booking requests', route('vendor.bookings').'#vendor-booking-requests'],
                         ['file-text', 'Verification document', 'Upload or replace your document', route('vendor.dashboard').'#verification-document-heading'],
                         ['store', 'Public directory', 'See how couples view your storefront', $vendor->isPubliclyVisible() ? route('vendors.show', ['vendor' => $vendor->slug]) : route('vendor.dashboard')],
                     ] as [$icon, $title, $hint, $url])

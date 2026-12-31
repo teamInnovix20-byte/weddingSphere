@@ -702,18 +702,32 @@ class ChatTest extends TestCase
             ->assertSee(route('vendor.messages.live'), false)
             ->assertSee(route('vendor.messages.start'), false);
 
-        // Legacy inquiries URL redirects to the consolidated bookings page, where the inquiry dossier links to a draft chat.
+        // Legacy inquiries URL redirects to Booking Requests (legacy inquiry dossiers are no longer surfaced).
         $this->actingAs($vendorOwner)
             ->get(route('vendor.inquiries', ['inquiry' => $inquiry->id]))
-            ->assertRedirect(route('vendor.bookings', ['inquiry' => $inquiry->id]));
+            ->assertRedirect(route('vendor.bookings'));
+
+        // A couple booking request on the Booking Requests page links to the draft chat.
+        $this->actingAs($couple)
+            ->post(route('vendors.inquire', $vendor), [
+                'couple_name' => 'Amaya & Kavinda',
+                'email' => 'amaya@example.lk',
+                'phone' => '+94 77 111 2222',
+                'wedding_date' => now()->addMonths(4)->toDateString(),
+                'event_venue' => 'Heritance Kandalama',
+                'package_tier' => 'Complete',
+                'message' => 'Looking forward to booking your studio for our morning Poruwa.',
+            ])
+            ->assertRedirect();
 
         $this->actingAs($vendorOwner)
-            ->get(route('vendor.bookings', ['inquiry' => $inquiry->id]))
+            ->get(route('vendor.bookings'))
             ->assertOk()
-            ->assertSee('Booking Requests &amp; Inquiries', false)
+            ->assertSee('Booking Requests')
             ->assertSee('Message couple')
             ->assertSee('data-chat-open-couple="'.$couple->id.'"', false)
-            ->assertSee('data-chat-open-inquiry="'.$inquiry->id.'"', false);
+            ->assertDontSee('data-chat-open-inquiry', false)
+            ->assertDontSee('Booking Requests &amp; Inquiries', false);
 
         // Public vendor profile exposes the full-page fallback and no dock.
         auth()->logout();

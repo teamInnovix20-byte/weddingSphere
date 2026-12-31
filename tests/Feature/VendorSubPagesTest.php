@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\User;
 use App\Models\Vendor;
-use App\Models\VendorInquiry;
 use App\Models\VendorReview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -14,25 +14,24 @@ class VendorSubPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_vendor_can_open_dedicated_bookings_inquiries_and_reviews_pages_with_active_sidebar(): void
+    public function test_vendor_can_open_dedicated_bookings_and_reviews_pages_with_active_sidebar(): void
     {
         [$user, $vendor] = $this->makeVendor();
 
-        $inquiry = VendorInquiry::create([
-            'vendor_id' => $vendor->id,
-            'couple_name' => 'Amaya & Kavinda',
-            'email' => 'amaya@example.lk',
-            'phone' => '+94 77 111 2222',
-            'wedding_date' => now()->addMonths(2)->toDateString(),
-            'event_venue' => 'Heritance Kandalama',
-            'package_tier' => 'Signature',
-            'package_name' => 'Signature Poruwa Suite',
-            'package_price' => 225000,
-            'deposit_amount' => 45000,
-            'message' => 'Looking forward to booking your studio for our morning Poruwa.',
-            'status' => 'new',
-            'reference_code' => 'WS-INQ-2026-0101',
-        ]);
+        $couple = User::factory()->create(['role' => 'couple']);
+        $this->actingAs($couple)
+            ->post(route('vendors.inquire', $vendor), [
+                'couple_name' => 'Amaya & Kavinda',
+                'email' => 'amaya@example.lk',
+                'phone' => '+94 77 111 2222',
+                'wedding_date' => now()->addMonths(2)->toDateString(),
+                'event_venue' => 'Heritance Kandalama',
+                'package_tier' => 'Signature',
+                'message' => 'Looking forward to booking your studio for our morning Poruwa.',
+            ])
+            ->assertRedirect();
+
+        $booking = Booking::query()->firstOrFail();
 
         VendorReview::create([
             'vendor_id' => $vendor->id,
@@ -44,29 +43,39 @@ class VendorSubPagesTest extends TestCase
             'is_verified' => true,
         ]);
 
-        // 1. Booking Requests & Inquiries (single hub for booking requests + inquiries)
+        // 1. Booking Requests only (no Incoming Booking Inquiries section)
         $this->actingAs($user)
             ->get(route('vendor.bookings'))
             ->assertOk()
-            ->assertSee('Booking Requests &amp; Inquiries', false)
+            ->assertSee('Booking Requests')
             ->assertSee('aria-current="page"', false)
             ->assertSee('Amaya &amp; Kavinda', false)
             ->assertSee('Heritance Kandalama')
-            ->assertSee('WS-INQ-2026-0101')
+            ->assertSee($booking->reference_code)
+            ->assertSee('Accept Booking')
             ->assertSee(route('vendor.messages'), false)
+            ->assertDontSee('Booking Requests &amp; Inquiries', false)
+            ->assertDontSee('Incoming Booking Inquiries')
             ->assertDontSee('Client Inquiries &amp; Chat', false);
 
-        // 2. Legacy Client Inquiries & Chat URL redirects; the inquiry dossier lives on the bookings page
+        // 2. Legacy Client Inquiries & Chat URL redirects to Booking Requests
         $this->actingAs($user)
-            ->get(route('vendor.inquiries', ['inquiry' => $inquiry->id]))
-            ->assertRedirect(route('vendor.bookings', ['inquiry' => $inquiry->id]));
+            ->get(route('vendor.inquiries', ['inquiry' => 123]))
+            ->assertRedirect(route('vendor.bookings'));
 
         $this->actingAs($user)
-            ->get(route('vendor.bookings', ['inquiry' => $inquiry->id]))
+            ->get(route('vendor.bookings', ['status' => 'pending']))
             ->assertOk()
-            ->assertSee('Booking Requests &amp; Inquiries', false)
-            ->assertSee('Looking forward to booking your studio for our morning Poruwa.')
-            ->assertSee('mailto:amaya@example.lk', false);
+            ->assertSee($booking->reference_code)
+            ->assertSee('Pending (1)');
+
+        $confirmedPage = $this->actingAs($user)
+            ->get(route('vendor.bookings', ['status' => 'confirmed']))
+            ->assertOk();
+        $confirmedSection = Str::between($confirmedPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString('Confirmed (0)', $confirmedSection);
+        $this->assertStringNotContainsString($booking->reference_code, $confirmedSection);
+        $this->assertStringContainsString('No booking requests in this view.', $confirmedSection);
 
         // 3. Reviews & Reputation
         $this->actingAs($user)

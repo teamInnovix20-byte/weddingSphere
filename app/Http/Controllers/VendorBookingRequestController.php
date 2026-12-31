@@ -28,12 +28,12 @@ class VendorBookingRequestController extends Controller
             $this->bookings->accept($booking, $user);
         } catch (DomainException $e) {
             return redirect()
-                ->to(route('vendor.dashboard').'#vendor-booking-requests')
+                ->to(route('vendor.bookings').'#vendor-booking-requests')
                 ->withErrors(['booking_request' => $e->getMessage()]);
         }
 
         return redirect()
-            ->to(route('vendor.dashboard').'#vendor-booking-requests')
+            ->to(route('vendor.bookings').'#vendor-booking-requests')
             ->with('status', 'Booking request '.$booking->reference_code.' accepted. Deposit payment is now unlocked for the couple.');
     }
 
@@ -50,12 +50,12 @@ class VendorBookingRequestController extends Controller
             $this->bookings->reject($booking, $user, (string) $request->validated('rejection_reason'));
         } catch (DomainException $e) {
             return redirect()
-                ->to(route('vendor.dashboard').'#vendor-booking-requests')
+                ->to(route('vendor.bookings').'#vendor-booking-requests')
                 ->withErrors(['booking_request' => $e->getMessage()]);
         }
 
         return redirect()
-            ->to(route('vendor.dashboard').'#vendor-booking-requests')
+            ->to(route('vendor.bookings').'#vendor-booking-requests')
             ->with('status', 'Booking request '.$booking->reference_code.' declined.');
     }
 
@@ -72,12 +72,12 @@ class VendorBookingRequestController extends Controller
             $this->bookings->confirm($booking, $user);
         } catch (DomainException $e) {
             return redirect()
-                ->to(route('vendor.dashboard').'#vendor-booking-requests')
+                ->to(route('vendor.bookings').'#vendor-booking-requests')
                 ->withErrors(['booking_request' => $e->getMessage()]);
         }
 
         return redirect()
-            ->to(route('vendor.dashboard').'#vendor-booking-requests')
+            ->to(route('vendor.bookings').'#vendor-booking-requests')
             ->with('status', 'Booking '.$booking->reference_code.' confirmed and date locked on your calendar.');
     }
 }

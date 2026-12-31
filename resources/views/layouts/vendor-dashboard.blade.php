@@ -108,7 +108,7 @@
                 </button>
 
                 <x-ws.badge tone="gold" icon="calendar" class="hidden sm:inline-flex px-3 py-1.5">
-                    High Wedding Season &bull; {{ $inquiryStats['confirmed'] ?? 0 }} Confirmed Bookings
+                    High Wedding Season &bull; {{ $bookingStats['confirmed'] ?? ($inquiryStats['confirmed'] ?? 0) }} Confirmed Bookings
                 </x-ws.badge>
             </div>
 

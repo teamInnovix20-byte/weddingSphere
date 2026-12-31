@@ -406,6 +406,10 @@ function initVendorProfile(root) {
             const data = await res.json();
 
             if (!res.ok) {
+                if (res.status === 401 && data.redirect_url) {
+                    window.location.assign(data.redirect_url);
+                    return;
+                }
                 const firstErr = data.errors
                     ? Object.values(data.errors).flat()[0]
                     : data.message || 'Please check the highlighted fields.';
@@ -426,9 +430,17 @@ function initVendorProfile(root) {
                 updateDateStatus(data.wedding_date);
                 renderCalendar();
             }
+            showToast(`Booking request ${data.reference_code || ''} saved!`);
+
+            if (data.redirect_url) {
+                window.setTimeout(() => {
+                    window.location.assign(data.redirect_url);
+                }, 700);
+                return;
+            }
+
             const msgField = $('[data-booking-message]', bookingForm);
             if (msgField) msgField.value = '';
-            showToast(`Booking request ${data.reference_code || ''} saved!`);
         } catch {
             if (errBox) {
                 errBox.textContent = 'Network error. Please try again.';
