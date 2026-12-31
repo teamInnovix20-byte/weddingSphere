@@ -44,7 +44,7 @@
         <div class="flex items-center justify-between bg-[#efe3e0] px-6 py-2.5 text-[9.5px] text-muted"><span class="inline-flex items-center gap-1.5 font-semibold"><x-ws.icon name="circle-check" :size="11" /> WeddingSphere — Secure Digital Invitation Registry</span><span class="font-bold uppercase tracking-[.08em]">Colombo &amp; Nuwara Eliya • 2025</span></div>
     </x-ws.card>
 
-    <p class="mt-5 flex justify-center gap-6 text-[11px] text-muted"><a href="#" class="inline-flex items-center gap-1.5 hover:text-wine"><x-ws.icon name="info" :size="12" /> Frequently Asked Questions</a><span>•</span><a href="#" class="inline-flex items-center gap-1.5 hover:text-wine"><x-ws.icon name="bed" :size="12" /> Travel &amp; Lodging Guides</a></p>
+    <p class="mt-5 flex justify-center gap-6 text-[11px] text-muted"><a href="#" class="inline-flex items-center gap-1.5 hover:text-wine"><x-ws.icon name="info" :size="12" /> Frequently Asked Questions</a></p>
 </div>
 @endsection
 
