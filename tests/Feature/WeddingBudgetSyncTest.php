@@ -339,13 +339,7 @@ class WeddingBudgetSyncTest extends TestCase
             ->assertSee('Exceeds Remaining Wedding Budget')
             ->assertSee('by LKR 150,000');
 
-        // Booking request page & index page both show remaining budget
-        $this->actingAs($couple)
-            ->get(route('workspace.bookings.request'))
-            ->assertOk()
-            ->assertSee('Remaining wedding budget')
-            ->assertSee('LKR 100,000');
-
+        // My Bookings index shows remaining budget (requests start on the vendor profile)
         $this->actingAs($couple)
             ->get(route('workspace.bookings.index'))
             ->assertOk()

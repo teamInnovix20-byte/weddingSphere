@@ -406,6 +406,10 @@ function initVendorProfile(root) {
             const data = await res.json();
 
             if (!res.ok) {
+                if (res.status === 401 && data.redirect_url) {
+                    window.location.assign(data.redirect_url);
+                    return;
+                }
                 const firstErr = data.errors
                     ? Object.values(data.errors).flat()[0]
                     : data.message || 'Please check the highlighted fields.';

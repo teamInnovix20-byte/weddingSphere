@@ -11,6 +11,7 @@ use App\Models\VendorPackage;
 use App\Models\VendorUnavailableDate;
 use App\Models\Wedding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class BookingWorkflowTest extends TestCase
@@ -402,5 +403,102 @@ class BookingWorkflowTest extends TestCase
             ->assertSessionHasErrors('booking');
 
         $this->assertDatabaseCount('vendor_reviews', 1);
+    }
+
+    public function test_vendor_booking_requests_page_tabs_counts_and_confirm_flow(): void
+    {
+        $couple = User::factory()->create(['role' => 'couple', 'name' => 'Nimali & Kasun']);
+        [$vendorOwner, $vendor, $package] = $this->createVendorWithPackage();
+
+        $makeBooking = function (int $months) use ($couple, $vendor, $package): Booking {
+            $this->submitBookingViaVendorProfile($couple, $vendor, $package, [
+                'wedding_date' => now()->addMonths($months)->toDateString(),
+            ])->assertRedirect();
+
+            return Booking::query()->latest('id')->firstOrFail();
+        };
+
+        $pending = $makeBooking(2);
+        $accepted = $makeBooking(3);
+        $toConfirm = $makeBooking(4);
+        $rejected = $makeBooking(5);
+        $cancelled = $makeBooking(6);
+
+        // Accept -> deposit -> vendor confirm for one booking
+        $this->actingAs($vendorOwner)->patch(route('vendor.booking-requests.accept', $accepted))->assertRedirect(route('vendor.bookings').'#vendor-booking-requests');
+        $this->actingAs($vendorOwner)->patch(route('vendor.booking-requests.accept', $toConfirm))->assertRedirect();
+        $this->actingAs($couple)->post(route('workspace.bookings.deposit.store', $toConfirm), [
+            'method' => 'bank_transfer',
+            'payer_name' => 'Nimali Perera',
+            'payer_email' => 'nimali@example.lk',
+            'payer_phone' => '+94 77 333 4444',
+            'terms_accepted' => '1',
+        ])->assertRedirect();
+        $toConfirm->refresh();
+        $this->assertSame(Booking::STATUS_DEPOSIT_PAID, $toConfirm->status);
+
+        // Deposit-paid booking appears under Pending with Confirm Booking
+        $pendingPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'pending']))
+            ->assertOk()
+            ->assertDontSee('Incoming Booking Inquiries');
+        $pendingSection = Str::between($pendingPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString('All (5)', $pendingSection);
+        $this->assertStringContainsString('Pending (5)', $pendingSection);
+        $this->assertStringContainsString('Confirmed (0)', $pendingSection);
+        $this->assertStringContainsString('Declined (0)', $pendingSection);
+        $this->assertStringContainsString($toConfirm->reference_code, $pendingSection);
+        $this->assertStringContainsString('Confirm Booking', $pendingSection);
+        $this->assertStringContainsString($pending->reference_code, $pendingSection);
+
+        $this->actingAs($vendorOwner)
+            ->patch(route('vendor.booking-requests.confirm', $toConfirm))
+            ->assertRedirect(route('vendor.bookings').'#vendor-booking-requests');
+        $toConfirm->refresh();
+        $this->assertSame(Booking::STATUS_CONFIRMED, $toConfirm->status);
+
+        // Reject one (reason required) and cancel one as the couple
+        $this->actingAs($vendorOwner)->patch(route('vendor.booking-requests.reject', $rejected), [
+            'rejection_reason' => 'Already committed elsewhere that week.',
+        ])->assertRedirect();
+        $this->actingAs($couple)->delete(route('workspace.bookings.cancel', $cancelled))->assertRedirect();
+
+        // Confirmed tab
+        $confirmedPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'confirmed']))
+            ->assertOk();
+        $confirmedSection = Str::between($confirmedPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString('Pending (2)', $confirmedSection);
+        $this->assertStringContainsString('Confirmed (1)', $confirmedSection);
+        $this->assertStringContainsString('Declined (2)', $confirmedSection);
+        $this->assertStringContainsString($toConfirm->reference_code, $confirmedSection);
+        $this->assertStringNotContainsString($pending->reference_code, $confirmedSection);
+        $this->assertStringNotContainsString('Confirm Booking', $confirmedSection);
+
+        // Declined tab (rejected + cancelled) shows the rejection reason
+        $declinedPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'declined']))
+            ->assertOk();
+        $declinedSection = Str::between($declinedPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString($rejected->reference_code, $declinedSection);
+        $this->assertStringContainsString('Already committed elsewhere that week.', $declinedSection);
+        $this->assertStringContainsString($cancelled->reference_code, $declinedSection);
+        $this->assertStringNotContainsString($pending->reference_code, $declinedSection);
+
+        // All tab + invalid status falls back to all
+        $allPage = $this->actingAs($vendorOwner)
+            ->get(route('vendor.bookings', ['status' => 'bogus']))
+            ->assertOk();
+        $allSection = Str::between($allPage->getContent(), 'id="vendor-booking-requests"', '</section>');
+        $this->assertStringContainsString('All (5)', $allSection);
+        $this->assertStringContainsString($pending->reference_code, $allSection);
+        $this->assertStringContainsString($toConfirm->reference_code, $allSection);
+
+        // Dashboard no longer shows Incoming Booking Inquiries
+        $this->actingAs($vendorOwner)
+            ->get(route('vendor.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Incoming Booking Inquiries')
+            ->assertSee('Booking Requests');
     }
 }

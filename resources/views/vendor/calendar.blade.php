@@ -39,7 +39,7 @@
                     Master Booking Calendar
                 </h1>
                 <p class="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                    Manage confirmed wedding dates, review pending inquiry holds, and manually block unavailable dates for <strong>{{ $vendor->business_name }}</strong>. Any blocked date automatically prevents double-bookings on your public storefront.
+                    Manage confirmed wedding dates, review pending booking holds, and manually block unavailable dates for <strong>{{ $vendor->business_name }}</strong>. Any blocked date automatically prevents double-bookings on your public storefront.
                 </p>
             </div>
 
@@ -110,7 +110,7 @@
             <div class="mt-4 flex flex-wrap items-center gap-4 border-b border-line/60 pb-4 text-[11px] font-medium text-muted">
                 <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-wine-dark"></i> Blocked / Unavailable</span>
                 <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-[#2f7544]"></i> Confirmed Celebration</span>
-                <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-gold-ink"></i> Pending Inquiry Hold</span>
+                <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-gold-ink"></i> Pending Booking Hold</span>
                 <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full border border-line bg-white"></i> Open Slot</span>
             </div>
 
@@ -159,7 +159,7 @@
                             @elseif ($hasBlock)
                                 <span class="size-2 rounded-full bg-wine-dark" title="Blocked Date"></span>
                             @elseif ($hasPending)
-                                <span class="size-2 rounded-full bg-gold-ink" title="Pending Inquiry Hold"></span>
+                                <span class="size-2 rounded-full bg-gold-ink" title="Pending Booking Hold"></span>
                             @endif
                         </div>
 

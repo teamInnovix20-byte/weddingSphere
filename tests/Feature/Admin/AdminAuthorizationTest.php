@@ -6,12 +6,14 @@ use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Models\Invoice;
+use App\Models\ModerationReport;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorActivationCheck;
 use App\Models\VendorApplication;
 use App\Models\VendorApplicationDocument;
 use App\Models\VendorCategory;
+use App\Models\VendorReview;
 use App\Models\VendorPayout;
 use App\Models\VendorPayoutAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,7 +35,7 @@ class AdminAuthorizationTest extends TestCase
     {
         $adminRoutes = $this->adminRoutes();
 
-        $this->assertCount(72, $adminRoutes);
+        $this->assertCount(83, $adminRoutes);
         $this->assertEqualsCanonicalizing([
             'admin.overview',
             'admin.analytics',
@@ -106,6 +108,17 @@ class AdminAuthorizationTest extends TestCase
             'admin.audit',
             'admin.audit.verify',
             'admin.audit.export',
+            'admin.reviews-reports',
+            'admin.reviews-reports.reviews.moderate',
+            'admin.reviews-reports.reviews.export',
+            'admin.reviews-reports.reports.store',
+            'admin.reviews-reports.reports.update',
+            'admin.reviews-reports.reports.export',
+            'admin.platform-settings',
+            'admin.platform-settings.global.update',
+            'admin.platform-settings.categories.update',
+            'admin.platform-settings.vendors.update',
+            'admin.platform-settings.export',
         ], $adminRoutes->map(fn (RoutingRoute $route): ?string => $route->getName())->filter()->values()->all());
 
         foreach ($adminRoutes as $route) {
@@ -491,6 +504,32 @@ class AdminAuthorizationTest extends TestCase
             'status' => VendorPayout::STATUS_PROCESSING,
         ]);
 
+        $review = VendorReview::query()->create([
+            'vendor_id' => $vendor->getKey(),
+            'user_id' => $couple->getKey(),
+            'couple_name' => $couple->name,
+            'event_meta' => 'Poruwa Ceremony',
+            'title' => 'Authorization Test Review',
+            'body' => 'Review created to verify admin moderation route authorization.',
+            'rating' => 5.00,
+            'is_verified' => true,
+            'moderation_status' => VendorReview::STATUS_PUBLISHED,
+        ]);
+
+        $report = ModerationReport::query()->create([
+            'reference_code' => 'WS-RPT-AUTH-001',
+            'reporter_id' => $admin->getKey(),
+            'target_type' => 'review',
+            'target_id' => $review->getKey(),
+            'vendor_id' => $vendor->getKey(),
+            'vendor_review_id' => $review->getKey(),
+            'category' => 'fake_review',
+            'severity' => ModerationReport::SEVERITY_MEDIUM,
+            'status' => ModerationReport::STATUS_OPEN,
+            'title' => 'Authorization Test Report',
+            'description' => 'Report created to verify admin moderation route authorization.',
+        ]);
+
         return [
             'admin' => $admin,
             'couple' => $couple,
@@ -510,6 +549,8 @@ class AdminAuthorizationTest extends TestCase
             'payout' => $payout->payout_reference,
             'area' => array_key_first(VendorActivationCheck::AREAS),
             'notification' => (string) Str::uuid(),
+            'review' => $review->getKey(),
+            'report' => $report->getKey(),
         ];
     }
 }

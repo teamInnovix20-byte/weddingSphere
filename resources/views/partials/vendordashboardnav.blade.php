@@ -11,10 +11,13 @@
     $pendingBookings = $authUser !== null && $authUser->role === 'vendor'
         ? \App\Models\Booking::query()
             ->whereHas('vendor', fn ($q) => $q->where('user_id', $authUser->id))
-            ->where('status', \App\Models\Booking::STATUS_PENDING_APPROVAL)
+            ->whereIn('status', [
+                \App\Models\Booking::STATUS_PENDING_APPROVAL,
+                \App\Models\Booking::STATUS_DEPOSIT_PAID,
+            ])
             ->count()
         : 0;
-    $pendingCount = (int) ($inquiryStats['new'] ?? 0) + $pendingBookings;
+    $pendingCount = $pendingBookings;
     $chatUnread = ($authUser !== null && $authUser->role === 'vendor')
         ? app(\App\Services\ChatService::class)->unreadTotal($authUser)
         : 0;
@@ -36,7 +39,7 @@
 
     $navItems = [
         ['name' => 'Overview / Dashboard',        'icon' => 'layout-grid',   'url' => $link('vendor.dashboard'), 'route' => 'vendor.dashboard'],
-        ['name' => 'Booking Requests & Inquiries', 'icon' => 'calendar-check','url' => $link('vendor.bookings'), 'badge' => $pendingCount > 0 ? $pendingCount : null, 'route' => 'vendor.bookings*'],
+        ['name' => 'Booking Requests', 'icon' => 'calendar-check','url' => $link('vendor.bookings'), 'badge' => $pendingCount > 0 ? $pendingCount : null, 'route' => 'vendor.bookings*'],
         ['name' => 'Master Booking Calendar',      'icon' => 'calendar',      'url' => $link('vendor.calendar'), 'route' => 'vendor.calendar*'],
     ];
 

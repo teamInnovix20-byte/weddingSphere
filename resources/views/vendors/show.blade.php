@@ -582,10 +582,32 @@
                             </div>
                         @endif
 
-                        <button type="submit" data-booking-submit
-                                class="btn btn-primary h-11 rounded-lg text-[12.5px] shadow-sm">
-                            <x-icon name="send" :size="14" /> Send Direct Booking Request
-                        </button>
+                        @if (auth()->check() && auth()->user()?->role === 'couple')
+                            <p class="text-[10.5px] leading-snug text-muted">
+                                Your request will be tracked in
+                                <a href="{{ route('workspace.bookings.index') }}" class="font-semibold text-wine-dark hover:underline">My Bookings</a>
+                                where you can pay the deposit after the vendor accepts.
+                            </p>
+                        @endif
+
+                        @if ($authUser && ! in_array((string) ($authUser->role ?? ''), ['vendor', 'admin'], true))
+                            <button type="submit" data-booking-submit
+                                    class="btn btn-primary h-11 rounded-lg text-[12.5px] shadow-sm">
+                                <x-icon name="send" :size="14" /> Send Direct Booking Request
+                            </button>
+                        @elseif (! $authUser)
+                            <a href="{{ route('login') }}" data-booking-submit
+                               class="btn btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg text-[12.5px] shadow-sm">
+                                <x-icon name="send" :size="14" /> Sign in to send a booking request
+                            </a>
+                            <p class="text-[10.5px] leading-snug text-muted">
+                                Booking requests are tracked in My Bookings, so please sign in as a couple first.
+                            </p>
+                        @else
+                            <p class="rounded-xl border border-line/70 bg-[#fbf8f6] px-3.5 py-2.5 text-[11px] leading-snug text-muted">
+                                Only couple accounts can send booking requests from a vendor profile.
+                            </p>
+                        @endif
 
                         @if (! auth()->check() || auth()->user()?->role === 'couple')
                             <a href="{{ route('workspace.messages', ['vendor' => $vendor->slug]) }}"
@@ -613,9 +635,9 @@
                     </ul>
                 </div>
 
-                {{-- Saved Booking Requests for This Studio (persisted in vendor_inquiries) --}}
+                {{-- Saved Booking Requests for This Studio (persisted Booking records) --}}
                 <div data-recent-inquiries-section
-                     @if ($recentInquiries->isEmpty() && ($recentBookings ?? collect())->isEmpty()) hidden @endif
+                     @if (($recentBookings ?? collect())->isEmpty()) hidden @endif
                      class="rounded-2xl border border-line/70 bg-white p-5 shadow-[0_10px_28px_rgba(92,19,46,.05)]">
                     <div class="flex items-center justify-between gap-2">
                         <div>
@@ -623,7 +645,7 @@
                             <h3 class="mt-0.5 text-[13.5px] font-bold text-ink">Your Recent Requests</h3>
                         </div>
                         <span class="rounded-full bg-chip px-2 py-0.5 text-[10px] font-bold text-wine-dark" data-recent-inquiries-count>
-                            {{ $recentInquiries->count() + ($recentBookings ?? collect())->count() }}
+                            {{ ($recentBookings ?? collect())->count() }}
                         </span>
                     </div>
 
@@ -661,40 +683,6 @@
                                 <a href="{{ route('workspace.bookings.index', ['highlight' => $bk->reference_code]) }}" class="mt-2 inline-block font-semibold text-wine-dark hover:underline">
                                     Track in My Bookings
                                 </a>
-                            </div>
-                        @endforeach
-                        @foreach ($recentInquiries as $inq)
-                            @php
-                                $statusMeta = match ($inq->status) {
-                                    'confirmed' => ['label' => 'Confirmed', 'cls' => 'bg-success-bg text-success-ink'],
-                                    'declined' => ['label' => 'Declined', 'cls' => 'bg-[#fde3e3] text-[#b3303f]'],
-                                    default => ['label' => 'Pending Review', 'cls' => 'bg-gold-bg text-gold-ink'],
-                                };
-                            @endphp
-                            <div class="rounded-xl border border-line/70 bg-[#fbf8f6] p-3 text-[11px]">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="font-mono text-[10.5px] font-bold text-wine-dark">
-                                        {{ $inq->reference_code ?: 'WS-INQ-#'.$inq->id }}
-                                    </span>
-                                    <span class="rounded-full px-2 py-0.5 text-[9.5px] font-bold {{ $statusMeta['cls'] }}">
-                                        {{ $statusMeta['label'] }}
-                                    </span>
-                                </div>
-                                <p class="mt-1.5 font-semibold text-ink">
-                                    {{ $inq->package_name ?: ($inq->package_tier ? $inq->package_tier.' Package' : 'Custom Package') }}
-                                </p>
-                                <p class="mt-0.5 text-muted">
-                                    {{ $inq->wedding_date ? $inq->wedding_date->format('M d, Y') : 'Date flexible' }}
-                                    @if ($inq->event_venue)
-                                        &bull; {{ $inq->event_venue }}
-                                    @endif
-                                </p>
-                                @if ($inq->package_price !== null)
-                                    <div class="mt-1.5 flex items-center justify-between border-t border-line/60 pt-1.5 text-[10.5px]">
-                                        <span class="font-semibold text-ink">LKR {{ number_format((float) $inq->package_price) }}</span>
-                                        <span class="text-muted">Deposit: LKR {{ number_format((float) $inq->deposit_amount) }}</span>
-                                    </div>
-                                @endif
                             </div>
                         @endforeach
                     </div>

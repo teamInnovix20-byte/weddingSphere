@@ -143,7 +143,7 @@
                     </span>
                     <p class="text-[12px] text-ink">
                         <strong class="font-bold">Artisan Profile Strength: {{ $profileStrength >= 80 ? 'Impressive' : 'In Progress' }}</strong>
-                        <span class="text-muted">&mdash; Complete all storefront readiness checks to maximize couple inquiries.</span>
+                        <span class="text-muted">&mdash; Complete all storefront readiness checks to maximize couple booking requests.</span>
                     </p>
                 </div>
                 <span class="text-[9.5px] font-bold uppercase tracking-[.08em] text-muted-2">
@@ -171,14 +171,14 @@
          2. FIVE KPI STAT CARDS
          ================================================================ --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <x-ws.stat-card label="Action Required" value="{{ str_pad((string) ($inquiryStats['new'] + ($bookingStats['pending'] ?? 0)), 2, '0', STR_PAD_LEFT) }}" icon="calendar-check" iconTone="gold">
-            <p class="mt-1 text-[11.5px] font-semibold text-ink">Pending Requests & Inquiries</p>
+        <x-ws.stat-card label="Action Required" value="{{ str_pad((string) ($bookingStats['action_required'] ?? (($bookingStats['pending'] ?? 0) + ($bookingStats['deposit_paid'] ?? 0))), 2, '0', STR_PAD_LEFT) }}" icon="calendar-check" iconTone="gold">
+            <p class="mt-1 text-[11.5px] font-semibold text-ink">Pending Booking Requests</p>
             <p class="mt-0.5 text-[10.5px] text-muted">SLA countdown: &lt;24h decision</p>
         </x-ws.stat-card>
 
-        <x-ws.stat-card label="Full Season" value="{{ str_pad((string) ($inquiryStats['confirmed'] + ($bookingStats['confirmed'] ?? 0)), 2, '0', STR_PAD_LEFT) }}" icon="rings" iconTone="rose">
+        <x-ws.stat-card label="Full Season" value="{{ str_pad((string) ($bookingStats['confirmed'] ?? 0), 2, '0', STR_PAD_LEFT) }}" icon="rings" iconTone="rose">
             <p class="mt-1 text-[11.5px] font-semibold text-ink">Confirmed Nuptials</p>
-            <p class="mt-0.5 text-[10.5px] text-[#2f7544]">{{ $inquiryStats['total'] + ($bookingStats['total'] ?? 0) }} total requests received</p>
+            <p class="mt-0.5 text-[10.5px] text-[#2f7544]">{{ $bookingStats['total'] ?? 0 }} total booking requests received</p>
         </x-ws.stat-card>
 
         <x-ws.stat-card label="Immediate Ops" value="{{ str_pad((string) $upcomingThirtyDays, 2, '0', STR_PAD_LEFT) }}" icon="clock" iconTone="gold">
@@ -339,28 +339,39 @@
          ================================================================ --}}
     <div class="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
 
-        {{-- LEFT COLUMN: Compact Inquiries Snapshot + Activity Summary --}}
+        {{-- LEFT COLUMN: Compact Booking Requests Snapshot + Activity Summary --}}
         <div class="flex flex-col gap-6">
-            {{-- Compact Recent Inquiries Preview (Full list lives on /vendor/bookings) --}}
-            <x-ws.card class="flex flex-1 flex-col p-6" aria-labelledby="incoming-inquiries-heading">
+            {{-- Compact Booking Requests Preview (Full list lives on /vendor/bookings) --}}
+            @php
+                $previewPriority = [
+                    \App\Models\Booking::STATUS_PENDING_APPROVAL => 0,
+                    \App\Models\Booking::STATUS_DEPOSIT_PAID => 1,
+                    \App\Models\Booking::STATUS_ACCEPTED => 2,
+                    \App\Models\Booking::STATUS_CONFIRMED => 3,
+                ];
+                $previewRequests = ($vendorBookingRequests ?? collect())
+                    ->sortBy(fn ($b) => $previewPriority[$b->status] ?? 4)
+                    ->take(2);
+            @endphp
+            <x-ws.card class="flex flex-1 flex-col p-6" aria-labelledby="booking-requests-preview-heading">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5">
-                        <h2 id="incoming-inquiries-heading" class="font-serif text-[20px] font-bold text-ink">
-                            Incoming Booking Inquiries
+                        <h2 id="booking-requests-preview-heading" class="font-serif text-[20px] font-bold text-ink">
+                            Booking Requests
                         </h2>
-                        <x-ws.badge tone="wine">{{ $inquiryStats['new'] }} Pending</x-ws.badge>
+                        <x-ws.badge tone="wine">{{ $bookingStats['pending_total'] ?? 0 }} Pending</x-ws.badge>
                     </div>
                     <a href="{{ route('vendor.bookings') }}"
                        class="text-[11.5px] font-semibold text-wine-dark hover:text-wine hover:underline">
-                        View All ({{ $inquiryStats['total'] }}) &rarr;
+                        View All ({{ $bookingStats['total'] ?? 0 }}) &rarr;
                     </a>
                 </div>
 
-                @if ($inquiries->isEmpty())
+                @if ($previewRequests->isEmpty())
                     <div class="mt-5 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-[#fbf8f6] px-5 py-8 text-center">
-                        <p class="text-[13px] font-semibold text-ink">No booking inquiries received yet</p>
+                        <p class="text-[13px] font-semibold text-ink">No booking requests received yet</p>
                         <p class="mt-1 max-w-[360px] text-[12px] text-muted">
-                            When couples submit requests on your public storefront, the latest inquiries appear here and in Booking Requests &amp; Inquiries.
+                            When couples send a booking request on your public storefront, it appears here and in Booking Requests.
                         </p>
                         <x-ws.btn variant="outline" size="sm" href="{{ route('vendor.bookings') }}" class="mt-4">
                             Open Booking Requests
@@ -368,68 +379,60 @@
                     </div>
                 @else
                     <div class="mt-4 space-y-3">
-                        @foreach ($inquiries->take(2) as $inquiry)
-                            @php
-                                $badge = match ($inquiry->status) {
-                                    'confirmed' => ['label' => 'Confirmed & Date Locked', 'tone' => 'green'],
-                                    'declined' => ['label' => 'Declined', 'tone' => 'red'],
-                                    default => ['label' => 'New Inquiry', 'tone' => 'gold'],
-                                };
-                            @endphp
+                        @foreach ($previewRequests as $req)
+                            @php $meta = $req->statusMeta(); @endphp
                             <article class="rounded-xl border border-line/80 bg-[#fffdfb] p-4 transition hover:border-wine/30">
                                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                                     <div class="min-w-0 space-y-1">
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <h3 class="text-[14px] font-bold text-ink">{{ $inquiry->couple_name }}</h3>
+                                            <h3 class="text-[14px] font-bold text-ink">{{ $req->customer_name }}</h3>
                                             <span class="rounded bg-chip px-2 py-0.5 font-mono text-[10px] font-bold text-wine-dark">
-                                                {{ $inquiry->reference_code ?: 'WS-INQ-#'.$inquiry->id }}
+                                                {{ $req->reference_code }}
                                             </span>
-                                            <x-ws.badge :tone="$badge['tone']">{{ $badge['label'] }}</x-ws.badge>
+                                            <x-ws.badge :tone="$meta['tone']" class="normal-case">{{ $meta['label'] }}</x-ws.badge>
                                         </div>
                                         <p class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted">
-                                            @if ($inquiry->wedding_date)
-                                                <span class="font-semibold text-ink">{{ $inquiry->wedding_date->format('D, M d, Y') }}</span>
+                                            @if ($req->event_date)
+                                                <span class="font-semibold text-ink">{{ $req->event_date->format('D, M d, Y') }}</span>
                                             @endif
-                                            @if ($inquiry->event_venue)
-                                                <span>&bull; {{ $inquiry->event_venue }}</span>
+                                            @if ($req->venue_name)
+                                                <span>&bull; {{ $req->venue_name }}</span>
                                             @endif
-                                            @if ($inquiry->package_price !== null)
-                                                <span class="font-semibold text-wine-dark">&bull; LKR {{ number_format((float) $inquiry->package_price) }}</span>
-                                            @endif
+                                            <span class="font-semibold text-wine-dark">&bull; LKR {{ number_format((float) $req->total_amount) }}</span>
                                         </p>
                                     </div>
 
                                     <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                                        @if ($inquiry->status !== 'confirmed')
-                                            <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
+                                        @if ($req->canBeDecidedByVendor())
+                                            <form method="POST" action="{{ route('vendor.booking-requests.accept', $req) }}">
                                                 @csrf
                                                 @method('PATCH')
-                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg bg-[#1f5a2c] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#174621] cursor-pointer">
+                                                    Accept Booking
+                                                </button>
+                                            </form>
+                                        @elseif ($req->canBeConfirmedByVendor())
+                                            <form method="POST" action="{{ route('vendor.booking-requests.confirm', $req) }}">
+                                                @csrf
+                                                @method('PATCH')
                                                 <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg bg-wine-dark px-2.5 text-[11px] font-semibold text-white transition hover:bg-wine cursor-pointer">
-                                                    <x-ws.icon name="check" :size="12" /> Confirm &amp; Lock Date
+                                                    Confirm Booking
                                                 </button>
                                             </form>
                                         @endif
-
-                                        @if ($inquiry->status !== 'declined')
-                                            <form method="POST" action="{{ route('vendor.inquiries.update', $inquiry) }}">
-                                                @csrf
-                                                @method('PATCH')
-                                                <input type="hidden" name="status" value="declined">
-                                                <button type="submit" class="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[11px] font-semibold text-muted transition hover:border-[#b3303f]/40 hover:text-[#b3303f] cursor-pointer">
-                                                    Decline
-                                                </button>
-                                            </form>
-                                        @endif
+                                        <a href="{{ route('vendor.bookings') }}#vendor-booking-requests"
+                                           class="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[11px] font-semibold text-muted transition hover:border-wine/40 hover:text-wine-dark">
+                                            Details
+                                        </a>
                                     </div>
                                 </div>
                             </article>
                         @endforeach
                     </div>
 
-                    @if ($inquiries->count() > 2)
+                    @if (($bookingStats['total'] ?? 0) > 2)
                         <p class="mt-3 text-right text-[11px] text-muted">
-                            Showing latest 2 of {{ $inquiryStats['total'] }} inquiries &bull;
+                            Showing latest 2 of {{ $bookingStats['total'] ?? 0 }} booking requests &bull;
                             <a href="{{ route('vendor.bookings') }}" class="font-semibold text-wine-dark hover:underline">Manage all &rarr;</a>
                         </p>
                     @endif
@@ -456,7 +459,7 @@
                                 <span class="text-[10.5px] text-muted-2">Live</span>
                             </div>
                             <p class="mt-0.5 text-[11.5px] text-muted">
-                                {{ $formattedEscrow }} in confirmed 20% milestone deposits tracked across {{ $inquiryStats['confirmed'] }} booking(s).
+                                {{ $formattedEscrow }} in confirmed 20% milestone deposits tracked across {{ $bookingStats['confirmed'] ?? 0 }} booking(s).
                             </p>
                         </div>
                     </div>
@@ -471,7 +474,7 @@
                                 <a href="{{ route('vendor.messages') }}" class="text-[10.5px] font-semibold text-wine-dark hover:underline">Open Messages &rarr;</a>
                             </div>
                             <p class="mt-0.5 text-[11.5px] text-muted">
-                                {{ $inquiryStats['total'] }} total client inquiries &bull; {{ number_format((float) $vendor->rating, 2) }}&#9733; rating ({{ $vendor->reviews_count }} reviews).
+                                {{ $bookingStats['total'] ?? 0 }} total booking requests &bull; {{ number_format((float) $vendor->rating, 2) }}&#9733; rating ({{ $vendor->reviews_count }} reviews).
                             </p>
                         </div>
                     </div>
@@ -510,7 +513,7 @@
                                 : ($isPendingHold ? 'bg-gold-bg text-gold-ink' : 'bg-bg-soft/70 text-ink hover:bg-chip');
                         @endphp
                         <span class="flex h-8 items-center justify-center rounded-lg transition {{ $cellCls }}"
-                              title="{{ $isBlocked ? 'Confirmed / Blocked Date' : ($isPendingHold ? 'Pending Inquiry Hold' : 'Open Slot') }}">
+                              title="{{ $isBlocked ? 'Confirmed / Blocked Date' : ($isPendingHold ? 'Pending Booking Hold' : 'Open Slot') }}">
                             {{ $day }}
                         </span>
                     @endfor

@@ -190,10 +190,12 @@ class VendorPackagesTest extends TestCase
             ->assertSee('LKR 310,000')
             ->assertSee('Fine Art Heirloom Album');
 
-        $this->postJson(route('vendors.inquire', $vendor), [
+        $couple = User::factory()->create(['role' => 'couple']);
+        $this->actingAs($couple)->postJson(route('vendors.inquire', $vendor), [
             'couple_name' => 'Nethmi & Kasun',
             'email' => 'nethmi@example.lk',
             'phone' => '+94 77 444 5566',
+            'wedding_date' => now()->addMonths(3)->toDateString(),
             'package_tier' => 'Bespoke Tea Country Package',
             'message' => 'We would love to reserve your Bespoke Tea Country Package for our wedding.',
         ])

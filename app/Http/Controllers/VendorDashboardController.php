@@ -189,9 +189,15 @@ class VendorDashboardController extends Controller
         $bookingStats = [
             'total' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->count(),
             'pending' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_PENDING_APPROVAL)->count(),
-            'deposit_paid' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)->count(),
+            'accepted' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_ACCEPTED)->count(),
+            'deposit_paid' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_DEPOSIT_PAID)->count(),
+            'deposit_recorded' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)->count(),
             'confirmed' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_CONFIRMED)->count(),
+            'rejected' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_REJECTED)->count(),
+            'cancelled' => Booking::query()->whereIn('vendor_id', $ownedVendorIds)->where('status', Booking::STATUS_CANCELLED)->count(),
         ];
+        $bookingStats['action_required'] = $bookingStats['pending'] + $bookingStats['deposit_paid'];
+        $bookingStats['pending_total'] = $bookingStats['pending'] + $bookingStats['accepted'] + $bookingStats['deposit_paid'];
 
         $totalBlockedCount = VendorUnavailableDate::query()
             ->whereIn('vendor_id', $ownedVendorIds)
@@ -576,7 +582,10 @@ class VendorDashboardController extends Controller
     }
 
     /**
-     * Render the dedicated Booking Requests & Inquiries page.
+     * Render the dedicated Booking Requests page (real Booking rows only).
+     *
+     * Tabs: all | pending (pending_approval + accepted + deposit_paid)
+     *       confirmed | declined (rejected + cancelled)
      */
     public function bookings(Request $request): View|RedirectResponse
     {
@@ -588,57 +597,59 @@ class VendorDashboardController extends Controller
         }
 
         $ownedVendorIds = Vendor::query()->where('user_id', $user->id)->pluck('id');
-        $inquiryStats = $this->ownedInquiryStats($ownedVendorIds);
+
+        $pendingStatuses = [
+            Booking::STATUS_PENDING_APPROVAL,
+            Booking::STATUS_ACCEPTED,
+            Booking::STATUS_DEPOSIT_PAID,
+        ];
+        $declinedStatuses = [
+            Booking::STATUS_REJECTED,
+            Booking::STATUS_CANCELLED,
+        ];
+
+        $bookingQuery = fn () => Booking::query()->whereIn('vendor_id', $ownedVendorIds);
+
+        $bookingStats = [
+            'total' => $bookingQuery()->count(),
+            'pending_approval' => $bookingQuery()->where('status', Booking::STATUS_PENDING_APPROVAL)->count(),
+            'accepted' => $bookingQuery()->where('status', Booking::STATUS_ACCEPTED)->count(),
+            'deposit_paid' => $bookingQuery()->where('status', Booking::STATUS_DEPOSIT_PAID)->count(),
+            'confirmed' => $bookingQuery()->where('status', Booking::STATUS_CONFIRMED)->count(),
+            'rejected' => $bookingQuery()->where('status', Booking::STATUS_REJECTED)->count(),
+            'cancelled' => $bookingQuery()->where('status', Booking::STATUS_CANCELLED)->count(),
+        ];
+
+        $bookingTabCounts = [
+            'all' => $bookingStats['total'],
+            'pending' => $bookingStats['pending_approval'] + $bookingStats['accepted'] + $bookingStats['deposit_paid'],
+            'confirmed' => $bookingStats['confirmed'],
+            'declined' => $bookingStats['rejected'] + $bookingStats['cancelled'],
+        ];
 
         $statusFilter = trim((string) $request->query('status', 'all'));
-        if (! in_array($statusFilter, ['all', 'new', 'confirmed', 'declined'], true)) {
+        if (! in_array($statusFilter, ['all', 'pending', 'confirmed', 'declined'], true)) {
             $statusFilter = 'all';
         }
 
-        $inquiriesQuery = VendorInquiry::query()
-            ->with('vendor:id,business_name,slug')
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->latest();
+        $requestsQuery = $bookingQuery()
+            ->with(['vendor:id,business_name,slug', 'depositPayment'])
+            ->latest('created_at')
+            ->latest('id');
 
-        if ($statusFilter !== 'all') {
-            $inquiriesQuery->where('status', $statusFilter);
+        if ($statusFilter === 'pending') {
+            $requestsQuery->whereIn('status', $pendingStatuses);
+        } elseif ($statusFilter === 'confirmed') {
+            $requestsQuery->where('status', Booking::STATUS_CONFIRMED);
+        } elseif ($statusFilter === 'declined') {
+            $requestsQuery->whereIn('status', $declinedStatuses);
         }
 
-        $inquiries = $inquiriesQuery->limit(50)->get();
+        $vendorBookingRequests = $requestsQuery->limit(50)->get();
 
-        $escrowRevenue = (float) VendorInquiry::query()
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->where('status', 'confirmed')
-            ->get(['package_price', 'deposit_amount'])
-            ->sum(function ($inq): float {
-                if ($inq->deposit_amount !== null) {
-                    return (float) $inq->deposit_amount;
-                }
-
-                return $inq->package_price !== null ? round((float) $inq->package_price * 0.20, 2) : 0.0;
-            });
-
-        $escrowRevenue += (float) Booking::query()
-            ->whereIn('vendor_id', $ownedVendorIds)
+        $escrowRevenue = (float) $bookingQuery()
             ->where('payment_status', Booking::PAYMENT_DEPOSIT_PAID)
             ->sum('deposit_amount');
-
-        $vendorBookingRequests = Booking::query()
-            ->with(['vendor:id,business_name,slug', 'depositPayment'])
-            ->whereIn('vendor_id', $ownedVendorIds)
-            ->latest('created_at')
-            ->latest('id')
-            ->limit(50)
-            ->get();
-
-        $selectedId = $request->integer('inquiry');
-        $selectedInquiry = $selectedId > 0
-            ? VendorInquiry::query()
-                ->with('vendor:id,business_name,slug')
-                ->whereIn('vendor_id', $ownedVendorIds)
-                ->whereKey($selectedId)
-                ->first()
-            : null;
 
         $type = array_key_exists($vendor->vendor_type, self::MODULES_BY_TYPE)
             ? $vendor->vendor_type
@@ -649,10 +660,9 @@ class VendorDashboardController extends Controller
             'vendor' => $vendor,
             'classification' => Vendor::CLASSIFICATIONS[$type] ?? Vendor::CLASSIFICATIONS['portfolio'],
             'categoryLabel' => Vendor::allCategoryLabels()[$vendor->category] ?? ucfirst(str_replace('-', ' ', $vendor->category)),
-            'inquiries' => $inquiries,
             'vendorBookingRequests' => $vendorBookingRequests,
-            'selectedInquiry' => $selectedInquiry,
-            'inquiryStats' => $inquiryStats,
+            'bookingStats' => $bookingStats,
+            'bookingTabCounts' => $bookingTabCounts,
             'ownedVendorsCount' => $ownedVendorIds->count(),
             'statusFilter' => $statusFilter,
             'escrowRevenue' => $escrowRevenue,
@@ -661,8 +671,8 @@ class VendorDashboardController extends Controller
     }
 
     /**
-     * Legacy Client Inquiries & Chat URL: consolidated into Booking Requests & Inquiries
-     * (inquiries + booking approvals) while chat lives on the dedicated Messages page.
+     * Legacy Client Inquiries & Chat URL: consolidated into the Booking
+     * Requests page while chat lives on the dedicated Messages page.
      */
     public function clientInquiries(Request $request): RedirectResponse
     {
@@ -670,11 +680,10 @@ class VendorDashboardController extends Controller
             return redirect()->route('vendor.register');
         }
 
-        $inquiryId = $request->integer('inquiry');
+        $status = trim((string) $request->query('status', ''));
 
         return redirect()->route('vendor.bookings', array_filter([
-            'inquiry' => $inquiryId > 0 ? $inquiryId : null,
-            'status' => $request->query('status'),
+            'status' => in_array($status, ['pending', 'confirmed', 'declined'], true) ? $status : null,
         ]));
     }
 

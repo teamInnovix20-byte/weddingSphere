@@ -6,11 +6,9 @@ use App\Models\Booking;
 use App\Models\Vendor;
 use App\Models\VendorCategory;
 use App\Models\VendorCompare;
-use App\Models\VendorInquiry;
 use App\Models\VendorPackage;
 use App\Models\VendorSearch;
 use App\Models\VendorView;
-use App\Notifications\InquiryReceived;
 use App\Services\BookingService;
 use App\Services\WeddingBudgetSyncService;
 use Carbon\Carbon;
@@ -317,30 +315,6 @@ class ExploreVendorsController extends Controller
             ? app(WeddingBudgetSyncService::class)->summaryForWedding($defaultWedding)
             : null;
 
-        $sessionInquiryIds = collect($request->session()->get('recent_inquiry_ids', []))
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn (int $id) => $id > 0)
-            ->unique()
-            ->values()
-            ->all();
-
-        $recentInquiries = ($authUser || $sessionInquiryIds !== [])
-            ? $vendor->inquiries()
-                ->where(function ($query) use ($authUser, $sessionInquiryIds): void {
-                    if ($authUser) {
-                        $query->where('user_id', $authUser->id);
-                        if ($sessionInquiryIds !== []) {
-                            $query->orWhereIn('id', $sessionInquiryIds);
-                        }
-                    } else {
-                        $query->whereIn('id', $sessionInquiryIds);
-                    }
-                })
-                ->latest()
-                ->limit(5)
-                ->get()
-            : collect();
-
         $recentBookings = $authUser
             ? Booking::query()
                 ->where('vendor_id', $vendor->id)
@@ -364,7 +338,6 @@ class ExploreVendorsController extends Controller
             'selectedDate' => $defaultDate,
             'defaultVenue' => $defaultWedding?->venue_name ?? '',
             'isAvailableOnSelectedDate' => $defaultDate ? ! in_array($defaultDate, $lockedDates, true) : true,
-            'recentInquiries' => $recentInquiries,
             'recentBookings' => $recentBookings,
             'budgetSummary' => $budgetSummary,
             'activeWedding' => $defaultWedding,
@@ -502,6 +475,8 @@ class ExploreVendorsController extends Controller
             'phone.required' => 'Please enter a contact phone number.',
             'wedding_date.after_or_equal' => 'Wedding date cannot be in the past.',
             'package_tier.in' => 'Please choose one of the listed vendor packages.',
+            'message.required' => 'Please include a short note about your wedding.',
+            'message.min' => 'Please write at least 10 characters in your message.',
         ]);
 
         if (! empty($validated['wedding_date'])
@@ -527,12 +502,29 @@ class ExploreVendorsController extends Controller
         $venue = isset($validated['event_venue']) ? trim($validated['event_venue']) : '';
         $message = isset($validated['message']) ? trim((string) $validated['message']) : '';
 
-        // Signed-in couples create a real Booking (visible in My Bookings and
-        // in the vendor's booking-request workflow). Guests and other roles
-        // keep the legacy VendorInquiry path below.
+        // Booking requests are created only by signed-in couples from the
+        // vendor profile. They become real Booking rows visible in My
+        // Bookings and in the vendor's Booking Requests workflow.
         $user = $request->user();
         $isCoupleBooking = $user !== null
             && ! in_array((string) ($user->role ?? ''), ['vendor', 'admin'], true);
+
+        if (! $isCoupleBooking) {
+            $message = $user === null
+                ? 'Please sign in as a couple to send a booking request. Your request will be tracked in My Bookings once the vendor accepts.'
+                : 'Only couple accounts can send booking requests from a vendor profile.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'redirect_url' => $user === null ? route('login') : null,
+                ], $user === null ? 401 : 403);
+            }
+
+            return $user === null
+                ? redirect()->route('login')->with('status', $message)
+                : back()->withErrors(['wedding_date' => $message])->withInput();
+        }
 
         if ($isCoupleBooking) {
             $wedding = $user->weddings()->latest('wedding_date')->first();
@@ -628,69 +620,9 @@ class ExploreVendorsController extends Controller
                 ->with('inquiry_success', $successMsg);
         }
 
-        $inquiry = DB::transaction(function () use ($vendor, $request, $validated, $selectedPackage, $venue, $message): VendorInquiry {
-            $record = VendorInquiry::create([
-                'vendor_id' => $vendor->id,
-                'user_id' => $request->user()?->id,
-                'wedding_id' => $request->user()?->weddings()->latest('wedding_date')->value('id'),
-                'couple_name' => trim($validated['couple_name']),
-                'email' => strtolower(trim($validated['email'])),
-                'phone' => trim($validated['phone']),
-                'wedding_date' => $validated['wedding_date'] ?? null,
-                'event_venue' => $venue !== '' ? $venue : null,
-                'package_tier' => $selectedPackage['tier'],
-                'package_name' => $selectedPackage['name'],
-                'package_price' => (float) $selectedPackage['price'],
-                'deposit_amount' => (float) $selectedPackage['deposit'],
-                'message' => $message !== '' ? $message : null,
-                'status' => 'new',
-            ]);
-
-            $record->reference_code = sprintf('WS-INQ-%s-%04d', now()->format('Y'), $record->id);
-            $record->save();
-
-            return $record;
-        });
-
-        $vendor->loadMissing('user');
-        if ($vendor->user !== null) {
-            $vendor->user->notify(InquiryReceived::fromInquiry($inquiry->fresh()));
-        }
-
-        // Track submitted inquiry ID in session so guests and signed-in couples see saved requests across reloads
-        $recentIds = collect($request->session()->get('recent_inquiry_ids', []))
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn (int $id) => $id > 0)
-            ->prepend($inquiry->id)
-            ->unique()
-            ->take(20)
-            ->values()
-            ->all();
-        $request->session()->put('recent_inquiry_ids', $recentIds);
-
-        $successMsg = "Direct booking request {$inquiry->reference_code} sent to {$vendor->business_name}. They will reply to {$inquiry->email}.";
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'ok' => true,
-                'inquiry_id' => $inquiry->id,
-                'reference_code' => $inquiry->reference_code,
-                'package_tier' => $inquiry->package_tier,
-                'package_name' => $inquiry->package_name,
-                'package_price' => (float) $inquiry->package_price,
-                'deposit_amount' => (float) $inquiry->deposit_amount,
-                'wedding_date' => $inquiry->wedding_date?->toDateString(),
-                'wedding_date_formatted' => $inquiry->wedding_date?->format('M d, Y'),
-                'event_venue' => $inquiry->event_venue,
-                'status' => $inquiry->status,
-                'created_at_human' => 'Just now',
-                'message' => $successMsg,
-            ], 201);
-        }
-
-        return back()
-            ->with('inquiry_success', $successMsg)
-            ->with('inquiry_reference', $inquiry->reference_code);
+        // Unreachable for signed-in couples (the Booking branch above always
+        // returns); non-couple accounts were rejected by the guard above.
+        abort(403);
     }
 
     /**

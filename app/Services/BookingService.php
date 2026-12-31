@@ -137,7 +137,7 @@ class BookingService
                     $booking->customer_name.' requested '.$booking->package_name_snapshot.' for '.$booking->event_date->format('M j, Y').'.',
                     'gold',
                     'Pending Approval',
-                    route('vendor.dashboard').'#vendor-booking-requests',
+                    route('vendor.bookings').'#vendor-booking-requests',
                     'Review Request',
                 ));
             }
@@ -316,7 +316,7 @@ class BookingService
                     $locked->customer_name.' recorded the 20% deposit ('.$payment->transaction_reference.'). You can now confirm this booking.',
                     'green',
                     'Deposit Paid',
-                    route('vendor.dashboard').'#vendor-booking-requests',
+                    route('vendor.bookings').'#vendor-booking-requests',
                     'Confirm Booking',
                 ));
             }
