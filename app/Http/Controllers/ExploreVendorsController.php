@@ -297,7 +297,7 @@ class ExploreVendorsController extends Controller
 
         $pendingDates = array_values(array_unique([...$pendingDates, ...$bookingPendingDates]));
 
-        $reviews = $vendor->reviews()->latest()->get();
+        $reviews = $vendor->reviews()->published()->latest()->get();
         $ratingValue = max(0.0, min(5.0, (float) $vendor->rating));
         $ratingBreakdown = [
             ['label' => 'Professionalism & Etiquette', 'score' => min(5.0, round($ratingValue + 0.08, 1))],
