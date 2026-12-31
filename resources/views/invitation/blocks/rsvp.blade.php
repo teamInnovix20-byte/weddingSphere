@@ -126,19 +126,6 @@
                         </div>
                     </div>
 
-                    @if (! empty($transportOptions))
-                        <div>
-                            <p class="text-[12px] font-bold text-[var(--inv-ink)]">Travel &amp; Transport</p>
-                            <div class="mt-2 space-y-1 rounded-xl bg-[var(--inv-soft)] p-3 text-[11px] text-[var(--inv-ink)]">
-                                @foreach ($transportOptions as $value => $label)
-                                    <label class="flex items-center gap-2">
-                                        <input type="radio" name="transport_preference" value="{{ $value }}" @checked($value === 'shuttle')>
-                                        {{ $label }}
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
                 </div>
 
                 @if (! empty($rsvpSettings['show_wishes']))
