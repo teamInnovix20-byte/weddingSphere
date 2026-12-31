@@ -68,7 +68,7 @@
 
                         @if (! empty($rsvpSettings['allow_decline']))
                             <button type="button" data-attend="no" aria-pressed="false" class="flex items-center gap-3 rounded-xl bg-[var(--inv-soft)] p-4 text-left text-[var(--inv-ink)] transition hover:brightness-[.97]">
-                                <span class="flex size-8 items-center justify-center rounded-full border border-[var(--inv-metallic)]/50"></span>
+                                <span class="flex size-8 items-center justify-center rounded-full border border-[var(--inv-metallic)]/50"><x-ws.icon name="x" :size="17" /></span>
                                 <span>
                                     <b class="block text-[13px]">Regretfully Decline</b>
                                     <span class="text-[10.5px] text-[var(--inv-ink)]/55">Sending blessings from afar</span>
